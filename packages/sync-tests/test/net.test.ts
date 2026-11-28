@@ -11,7 +11,7 @@ describe("two editors on the real server app", () => {
     expect(Object.keys(alice.shell.doc().walls)).toHaveLength(4);
     expect(bob.shell.doc()).toEqual(alice.shell.doc());
     expect(seqOf(bob)).toBe(seqOf(alice));
-    expect(alice.shell.view().project).toEqual({ name: "Apartment", status: "saved", dirty: false, canEdit: true });
+    expect(alice.shell.view().project).toEqual({ name: "Apartment", status: "saved", dirty: false, canEdit: true, canSaveFile: false });
     expect(submitIds(alice)).toHaveLength(4);
     expect(net.fatal).toEqual([]);
   });

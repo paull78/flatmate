@@ -38,6 +38,10 @@ function label(e: Event): string {
       return `command ${e.command.type}`;
     case "rasterised":
       return `rasterised ${e.requestId}`;
+    case "openStarting":
+      return `openStarting ${e.name}`;
+    case "openDrawing":
+      return `openDrawing ${e.fileName}`;
   }
 }
 
@@ -63,6 +67,8 @@ function effectLabel(e: Effect): string {
       return `saveFile ${e.name}`;
     case "rasterise":
       return `rasterise ${e.requestId}`;
+    case "chooseDrawingFile":
+      return "chooseDrawingFile";
     default:
       return assertNever(e);
   }
@@ -85,6 +91,10 @@ const uiActionTypes: Record<UiAction["type"], true> = {
   createProject: true,
   openProject: true,
   showProjectList: true,
+  saveDrawing: true,
+  openDrawingFile: true,
+  replaceDrawing: true,
+  keepDrawing: true,
   cardSeen: true,
   cardHover: true,
   cardOrbit: true,
@@ -184,7 +194,8 @@ const view: ViewModel = {
   cursor: "crosshair",
   snap: { kind: "endpoint", at: { x: 3, y: 0 } },
   presence: [],
-  project: { name: "Apartment", status: "saved", dirty: false, canEdit: true },
+  project: { name: "Apartment", status: "saved", dirty: false, canEdit: true, canSaveFile: false },
+  replaceNote: null,
   projectList: null,
   toast: null,
   canUndo: true,
@@ -241,10 +252,13 @@ describe("ports", () => {
       { type: "viewportResized", size: { width: 800, height: 600 }, devicePixelRatio: 2 },
       { type: "command", command: { type: "renameZone", id: "L1", name: "Kitchen" } },
       { type: "rasterised", requestId: "r9", image: null },
+      { type: "openStarting", name: "Studio", stored: null },
+      { type: "openDrawing", fileName: "a.json", name: null, stored: null },
     ];
     expect(events.map(label)).toEqual([
       "pointerDown 1,2", "pointerLeave", "wheel 5", "key w", "ui pickTool", "timer toast",
       "workspace failed", "save w1", "server connection", "resize 800", "command renameZone", "rasterised r9",
+      "openStarting Studio", "openDrawing a.json",
     ]);
   });
 
@@ -260,9 +274,10 @@ describe("ports", () => {
       { type: "cancelTimer", timerId: "toast" },
       { type: "saveFile", name: "Flat.svg", content: { kind: "image", image: null } },
       { type: "rasterise", requestId: "r9", page: { widthMm: 10, heightMm: 10, primitives: [] }, size: { w: 300, h: 300 } },
+      { type: "chooseDrawingFile" },
     ];
     expect(effects.map(effectLabel)).toEqual([
-      "render 0", "workspace list", "save w", "submit c", "presence p", "start toast 3000", "cancel toast", "saveFile Flat.svg", "rasterise r9",
+      "render 0", "workspace list", "save w", "submit c", "presence p", "start toast 3000", "cancel toast", "saveFile Flat.svg", "rasterise r9", "chooseDrawingFile",
     ]);
   });
 
@@ -270,7 +285,7 @@ describe("ports", () => {
     expect(Object.keys(serverEventTypes)).toEqual([
       "welcome", "snapshot", "openFailed", "projectDeleted", "changes", "ack", "rejected", "presence", "presenceLeft", "connection",
     ]);
-    expect(Object.keys(uiActionTypes)).toEqual(["createProject", "openProject", "showProjectList", "cardSeen", "cardHover", "cardOrbit", "cardNextLayout", "setCardOrder", "deleteProject", "pickTool", "selectEntity", "setField", "setWallThickness", "setColumnSize", "setSnapStep", "setActiveState", "pickUnderPointer", "hoverUnderPointer", "closeUnderPointer", "selectHole", "hoverHole", "setViewedLevel", "pickKind", "pickPreset", "setArmedSize", "chipHover", "chipClick", "pickOpeningKind", "pickDeckPreset", "pickMotif", "setFinishesOn", "toggleFinish", "addState", "renameState", "deleteState", "openExport", "closeExport", "setExport", "download", "setSheetSetting", "selectSheet", "addSheet", "addMissingSheet", "addMissingSection", "duplicateSheet", "deleteSheet", "moveSheet", "tickSheet", "tickAllSheets", "setSheet", "renameSheet", "setSheetDrawing", "setSheetSection", "toggleSheetPane", "frameSheet", "typeReport", "leaveReport", "openSheet", "undo", "redo", "deleteSelection", "duplicate", "breakApart", "split", "pickSet", "importUnderlay", "removeUnderlay", "importLogo", "removeLogo", "setUnderlayFade", "toggleUnderlay", "toggle3d", "toggleRoof3d", "set3dSize", "turn3d", "orbit3d", "reset3d", "showSection", "closeSection", "setSectionMarks", "setDockHeight", "resetDockHeight", "toggleLargerDock", "setDockShare", "swapFrames"]);
+    expect(Object.keys(uiActionTypes)).toEqual(["createProject", "openProject", "showProjectList", "saveDrawing", "openDrawingFile", "replaceDrawing", "keepDrawing", "cardSeen", "cardHover", "cardOrbit", "cardNextLayout", "setCardOrder", "deleteProject", "pickTool", "selectEntity", "setField", "setWallThickness", "setColumnSize", "setSnapStep", "setActiveState", "pickUnderPointer", "hoverUnderPointer", "closeUnderPointer", "selectHole", "hoverHole", "setViewedLevel", "pickKind", "pickPreset", "setArmedSize", "chipHover", "chipClick", "pickOpeningKind", "pickDeckPreset", "pickMotif", "setFinishesOn", "toggleFinish", "addState", "renameState", "deleteState", "openExport", "closeExport", "setExport", "download", "setSheetSetting", "selectSheet", "addSheet", "addMissingSheet", "addMissingSection", "duplicateSheet", "deleteSheet", "moveSheet", "tickSheet", "tickAllSheets", "setSheet", "renameSheet", "setSheetDrawing", "setSheetSection", "toggleSheetPane", "frameSheet", "typeReport", "leaveReport", "openSheet", "undo", "redo", "deleteSelection", "duplicate", "breakApart", "split", "pickSet", "importUnderlay", "removeUnderlay", "importLogo", "removeLogo", "setUnderlayFade", "toggleUnderlay", "toggle3d", "toggleRoof3d", "set3dSize", "turn3d", "orbit3d", "reset3d", "showSection", "closeSection", "setSectionMarks", "setDockHeight", "resetDockHeight", "toggleLargerDock", "setDockShare", "swapFrames"]);
     expect(Object.keys(workspaceEventTypes)).toEqual(["projects", "created", "drawing", "failed"]);
     expect(Object.keys(workspaceOpTypes)).toEqual(["list", "create", "delete", "open", "close", "read"]);
     expect(Object.keys(noticeTypes)).toEqual(["accepted", "rejected", "remoteChange", "resynced", "offline"]);

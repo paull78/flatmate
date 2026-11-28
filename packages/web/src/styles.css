@@ -149,6 +149,97 @@ select:focus-visible {
   text-transform: uppercase;
 }
 
+/* The name and its status in one row; with local mode's Open… and Save, the status goes under the name so the name
+   keeps the room (spec: collaboration). */
+.project-title {
+  display: contents;
+}
+
+.project-head.has-file .project-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.project-head.has-file .project-status {
+  margin-left: 0;
+  line-height: 1.2;
+}
+
+/* Local mode's Open… and Save: small text buttons at the head's right end. */
+.project-file {
+  display: flex;
+  flex: none;
+  gap: var(--fm-s1);
+}
+
+.project-file-button {
+  height: 24px;
+  padding: 0 var(--fm-s2);
+  border: 0;
+  border-radius: var(--fm-radius-control);
+  background: var(--fm-field);
+  color: var(--fm-text);
+  font: 500 var(--fm-small) / 1 var(--fm-font);
+  cursor: pointer;
+}
+
+.project-file-button:hover {
+  background: var(--fm-field-hover);
+}
+
+/* A file opened over unsaved edits: the note asking first, over the middle of the window (spec: collaboration). */
+.replace-note {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 50;
+  width: 320px;
+  padding: var(--fm-s4);
+  transform: translate(-50%, -50%);
+  border-radius: var(--fm-radius-float);
+  background: var(--fm-panel);
+  box-shadow: var(--fm-shadow-float);
+  color: var(--fm-text);
+  font: 13px/1.4 var(--fm-font);
+}
+
+.replace-note p {
+  margin: 0 0 var(--fm-s3);
+}
+
+.replace-note-file {
+  display: block;
+  margin-top: var(--fm-s1);
+  overflow: hidden;
+  color: var(--fm-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.replace-note-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--fm-s2);
+}
+
+.replace-note-actions button {
+  height: var(--fm-row);
+  padding: 0 var(--fm-s3);
+  border: 0;
+  border-radius: var(--fm-radius-control);
+  background: var(--fm-field);
+  color: var(--fm-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.replace-note-actions .replace-note-primary {
+  background: var(--fm-accent);
+  color: #ffffff;
+}
+
 .collaborators {
   display: flex;
   margin: 0 0 0 auto;
@@ -2653,4 +2744,93 @@ select:focus-visible {
 }
 .under-pointer button[aria-current="true"] {
   font-weight: 600;
+}
+
+/* The demo build (spec demo): one line over the app, which keeps the rest of the window. */
+.demo-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.demo-app {
+  flex: 1;
+  min-height: 0;
+}
+
+.demo-line {
+  flex: none;
+  display: flex;
+  gap: var(--fm-s2);
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 var(--fm-s4);
+  border-bottom: 1px solid var(--fm-line);
+  background: var(--fm-panel);
+  color: var(--fm-muted);
+  font: 12px/1 var(--fm-font);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.demo-line a {
+  color: var(--fm-accent);
+  text-decoration: none;
+}
+
+.demo-line a:hover {
+  text-decoration: underline;
+}
+
+/* The phone note (spec demo): over the whole demo on a device with no mouse or trackpad. */
+.phone-note {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: var(--fm-s4);
+  background: var(--fm-bg);
+}
+
+.phone-note-card {
+  max-width: 320px;
+  padding: var(--fm-s5);
+  border-radius: var(--fm-radius-float);
+  background: var(--fm-panel);
+  box-shadow: var(--fm-shadow-float);
+  color: var(--fm-text);
+  font: 15px/1.4 var(--fm-font);
+  text-align: center;
+}
+
+.phone-note-card p {
+  margin: 0 0 var(--fm-s4);
+}
+
+.phone-note-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--fm-s2);
+}
+
+.phone-note-actions button,
+.phone-note-actions a {
+  display: block;
+  padding: var(--fm-s3);
+  border: 0;
+  border-radius: var(--fm-radius-control);
+  font: inherit;
+  text-decoration: none;
+}
+
+.phone-note-actions button {
+  background: var(--fm-accent);
+  color: #ffffff;
+}
+
+.phone-note-actions a {
+  background: var(--fm-field);
+  color: var(--fm-text);
 }

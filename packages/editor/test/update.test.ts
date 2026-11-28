@@ -176,12 +176,13 @@ describe("update", () => {
     expect(shell.state.camera.dpr).toBe(2);
   });
 
-  it("ignores save results and Cmd+S (local files are follow-up X1)", () => {
+  it("ignores save results; Cmd+S saves a local drawing to a file (save-drawing.test.ts)", () => {
     const shell = FakeShell.local();
     const before = shell.state;
     shell.send({ type: "saveResult", writeId: "w1", ok: true });
-    shell.key("s", { meta: true });
     expect(shell.state).toBe(before);
+    shell.key("s", { meta: true });
+    expect(shell.view().project?.status).toBe("saved to file");
   });
 
   // Added in review: each test below kills a routing mutation the plan's tests let survive.

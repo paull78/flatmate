@@ -66,6 +66,8 @@ What Flatmate does not do yet and is meant to: one paragraph per feature, with w
 
 **Wall editing, the rest.** A box selection that also takes decks, columns and named areas, a wall-hung piece that follows its wall when the wall moves, typing a wall's clear distance to its neighbour, drawing a wall by its face with Tab to pick the side, arrow nudges for walls (`packages/editor/src/tools/nudge.ts` nudges pieces, columns, decks and holes), and Split's typed distance from the nearer end. Each extends the tools in `packages/editor/src/tools/`.
 
+**Framing what's drawn.** Opening a drawing frames its walls' joints with a 48 px margin, so a roof's overhang and the section marks can sit a few pixels from the canvas's edge. Framing the whole drawn extent needs a box from the scene (`packages/editor/src/camera.ts`'s `frameBox` fed by the scene's bounds), not from the joints.
+
 **Interior wall crossings.** A wall drawn across another splits both, with deterministic ids. Walls may only meet at joints today, so it touches ids, dependencies and label merges.
 
 **Click cycling.** Repeated clicks on one spot step through everything under the pointer, in the right-click list's order, replacing the special cycles for stacks, holes, stacked openings and areas. It needs the hit list to keep the last click's place.
@@ -96,7 +98,7 @@ What Flatmate does not do yet and is meant to: one paragraph per feature, with w
 
 **Local-folder workspace.** A workspace over a local folder through the File System Access API (Chromium only): it lists `*.flatmate.json` files, creates, opens and saves them whole, never talks to the server; one tab per file, the last save wins. It needs a folder adapter for the workspace port in `@fm/web`, with every file opened as a `LocalDocument` (`packages/editor/src/document/local-document.ts`).
 
-**Saving to a file.** A drawing saved to a file, with autosave, Cmd+S, and Cancel or Discard when leaving with unsaved work. `saveSnapshot` (`packages/editor/src/ports/effects.ts`) is declared and never emitted, and `saveResult` (`ports/events.ts`) is ignored; it needs the editor to emit the one and handle the other, and a shell adapter that writes the file.
+**Saving to a file in server mode.** Local mode already saves a drawing as a downloaded `<name>.flatmate.json` and opens one (collaboration). What's left is server mode and a written file rather than a download: autosave, Cmd+S, and Cancel or Discard when leaving with unsaved work. `saveSnapshot` (`packages/editor/src/ports/effects.ts`) is declared and never emitted, and `saveResult` (`ports/events.ts`) is ignored; it needs the editor to emit the one and handle the other, and a shell adapter that writes the file.
 
 **Offline editing.** Edits without a server need a queue and a rebase policy; a shared document allows one edit waiting for the server.
 
@@ -106,6 +108,6 @@ What Flatmate does not do yet and is meant to: one paragraph per feature, with w
 
 ## Graphics and a native shell
 
-**Renderer leftovers.** Input coalescing, reusing the WebGL 2D buffers, a WebGPU 3D renderer, GLSL generated from WGSL, and an exact angle comparator in place of `atan2` in `packages/domain/src/queries/outlines.ts`.
+**Renderer leftovers.** Input coalescing, reusing the WebGL 2D buffers, a WebGPU 3D renderer, GLSL generated from WGSL, and an exact angle comparator in place of `atan2` in `packages/domain/src/queries/outlines.ts`. The web app's main chunk is 927 kB, over Vite's 500 kB warning; splitting it (the 3D panel, the sheets view and the exporters loaded when first opened) would bring it back under.
 
 **A native shell.** One Rust and wgpu shell for macOS, Windows and Linux, running the TypeScript core in an embedded JS engine and talking to the unchanged server over WebSocket; after the features settle. Canvas2D stays the web default.

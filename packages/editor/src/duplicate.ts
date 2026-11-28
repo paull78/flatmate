@@ -238,6 +238,8 @@ function gateAction(event: Event): "keep" | "ignore" | "cancel" | "drop" {
     case "timerFired":
     case "serverEvent": // remote notices reach the ghost through selectRemote and cancelGestures (gestures.ts)
     case "workspaceEvent":
+    case "openStarting":
+    case "openDrawing":
       return "keep";
     case "key": {
       const command = event.mods.meta || event.mods.ctrl;

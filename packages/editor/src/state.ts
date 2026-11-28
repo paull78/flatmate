@@ -91,6 +91,7 @@ export type EditorState = {
     cardFlip: { id: string; from: string; to: string; startedAt: number; t: number } | null; // the hovered card's change of layout, in 3D
   };
   toast: { text: string; until: number } | null;
+  pendingOpen: { name: string; doc: Document } | null; // a file opened over unsaved edits, held while the replace note asks (spec: collaboration)
   // The reason at the pointer after a refused press or release, or a rest on a red spot (clarity.02, .07): anchor in screen px, so a zoom leaves it. Never sent.
   plate: { text: string; anchor: Point; sticky: boolean; advice?: string } | null; // sticky: a refused click's, which a move under 24 px keeps; advice: a rest's second line (sizing.09)
   refused: string | null; // this event's refusal, for update's wrapper (plate.ts), which always empties it
@@ -147,6 +148,7 @@ export function initialState(opts: InitOptions, host: Host): EditorState {
     flip: null,
     workspace: { projects: [], order: "name", loading: opts.mode === "server", error: null, opening: null, cards: {}, hover: null, layouts: {}, cardFlip: null },
     toast: null,
+    pendingOpen: null,
     plate: null,
     refused: null,
     warningBlink: 0,

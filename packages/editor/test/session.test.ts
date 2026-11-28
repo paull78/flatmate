@@ -91,7 +91,7 @@ describe("session: project list and opening (spec: collaboration)", () => {
     server(shell, snapshotFor(lastOpen(shell)));
     expect(shell.state.document?.kind).toBe("shared");
     expect(shell.view().projectList).toBeNull();
-    expect(shell.view().project).toEqual({ name: "Apartment", status: "saved", dirty: false, canEdit: true });
+    expect(shell.view().project).toEqual({ name: "Apartment", status: "saved", dirty: false, canEdit: true, canSaveFile: false });
     expect(shell.state.workspace.opening).toBeNull();
     expect(Object.keys(shell.doc().walls)).toHaveLength(4);
   });

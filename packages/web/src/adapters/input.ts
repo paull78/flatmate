@@ -130,7 +130,7 @@ export function sheetsViewPasses(target: object | null, key: string, mods: Mods)
 export function shouldPreventDefault(key: string, mods: Mods): boolean {
   if (mods.meta || mods.ctrl) {
     const k = key.toLowerCase();
-    return k === "z" || k === "y" || k === "s" || k === "d";
+    return k === "z" || k === "y" || k === "s" || k === "d" || k === "o";
   }
   return key === " " || key === "Backspace" || key === "Enter" || ARROW_KEYS.has(key);
 }

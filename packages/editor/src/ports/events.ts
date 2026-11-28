@@ -16,6 +16,10 @@ export type UiAction =
   | { type: "createProject"; name: string }
   | { type: "openProject"; id: string }
   | { type: "showProjectList" }
+  | { type: "saveDrawing" } // local mode: the drawing downloaded as <name>.flatmate.json (spec: collaboration)
+  | { type: "openDrawingFile" } // local mode's Open…: asks the shell for a file, which comes back as openDrawing
+  | { type: "replaceDrawing" } // the replace note's Replace: the held file opens over the unsaved edits
+  | { type: "keepDrawing" } // the replace note's Cancel: the edits stay, the held file goes
   | { type: "cardSeen"; id: string } // a project card came into view (cards.02)
   | { type: "cardHover"; id: string | null } // the mouse on a card, or off every card: its 3D view starts at the default angles
   | { type: "setCardOrder"; order: CardOrder } // the list's order: this viewer's, remembered by the shell (cards.05)
@@ -140,6 +144,9 @@ export type Event =
   | { type: "serverEvent"; event: ServerEvent }
   | { type: "viewportResized"; size: Size; devicePixelRatio: number }
   | { type: "command"; command: Command } // a domain command from a shell without pointer input (MCP, spec: mcp)
-  | { type: "rasterised"; requestId: string; image: ImageHandle }; // the answer to a rasterise effect (export.18)
+  | { type: "rasterised"; requestId: string; image: ImageHandle } // the answer to a rasterise effect (export.18)
+  | { type: "openStarting"; name: string; stored: StoredDocument | null }
+  // A file picked with Open… (spec: collaboration): its `name`, if it has one, and its stored document, null when unreadable.
+  | { type: "openDrawing"; fileName: string; name: string | null; stored: StoredDocument | null }; // a drawing to open at start, local mode only (spec: collaboration)
 
 export type PointerInput = Extract<Event, { type: "pointerDown" | "pointerMove" | "pointerUp" }>;

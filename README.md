@@ -31,6 +31,8 @@ You draw walls, rooms, doors and windows, furniture, lofts, stairs and the roof 
 
 ## Run it
 
+To try it first with nothing to install, open the demo at [flatmate.ottana.net/try](https://flatmate.ottana.net/try/?sample=studio-20ft): one drawing in your browser tab, which Save downloads as a file and Open… brings back, with no collaboration.
+
 Requirements: Node 22 or later and pnpm 10.
 
 ```bash

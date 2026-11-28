@@ -6,6 +6,11 @@ export function createLocalDocument(project: ProjectInfo, openId: string, doc: D
   return { kind: "local", project, openId, doc, revision: 0, saving: { kind: "none" } };
 }
 
+/** The drawing as just downloaded to a file: clean until its next commit, undo or redo (spec: collaboration). */
+export function markSavedToFile(d: LocalDocument): LocalDocument {
+  return { ...d, saving: { kind: "file", revision: d.revision } };
+}
+
 /**
  * Accepted at once and never rejected: callers validate every patch first (execute for commands,
  * runHistory's tentative check for undo and redo) and nobody else writes to a local document

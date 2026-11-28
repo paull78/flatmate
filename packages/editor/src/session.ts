@@ -255,7 +255,7 @@ function showList(state: EditorState, host: Host): Step {
  * Opening or leaving a drawing clears gestures, selection, presence and history (spec: collaboration), and goes back to the
  * floor level; a reconnect's reload keeps the drawing open, so it keeps the level.
  */
-function closeDocument(state: EditorState): EditorState {
+export function closeDocument(state: EditorState): EditorState {
   return {
     ...state,
     document: null,

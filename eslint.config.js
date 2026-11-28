@@ -67,6 +67,7 @@ export default [
     ignores: [
       "**/node_modules/**",
       "**/dist/**",
+      "**/dist-demo/**",
       "**/test-results/**",
       "**/playwright-report/**",
       "data/**",

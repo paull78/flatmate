@@ -45,6 +45,7 @@ function harness(withServer: boolean) {
       log.push(`save ${name}`);
     },
     rasterise: (requestId, _page, size) => log.push(`rasterise ${requestId} ${size.w}x${size.h}`),
+    chooseDrawingFile: () => void log.push("choose drawing file"),
   });
   runner.setRenderer(renderer);
   return { run: runner.run, runner, log, rendered, views, serverEffects, saved };
@@ -80,6 +81,12 @@ describe("effect runner", () => {
     const h = harness(false);
     h.run([{ type: "saveFile", name: "Flat.svg", content: { kind: "svg", primitives: [], frame: { min: { x: 0, y: 0 }, max: { x: 1, y: 1 }, zoom: 10 } } }]);
     expect(h.log).toEqual(["save Flat.svg"]);
+  });
+
+  it("hands chooseDrawingFile to the file picker, at once (spec: collaboration)", () => {
+    const h = harness(false);
+    h.run([{ type: "chooseDrawingFile" }]);
+    expect(h.log).toEqual(["choose drawing file"]);
   });
 
   it("hands rasterise to the rasteriser (export.18)", () => {

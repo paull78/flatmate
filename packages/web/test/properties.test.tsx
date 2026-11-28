@@ -151,7 +151,7 @@ describe("PropertiesPanel sections and controls (ux-polish item 6)", () => {
   });
 
   it("disables every control when the drawing cannot be edited", () => {
-    const view = viewFixture({ properties: murphy, project: { name: "x", status: "saved", dirty: false, canEdit: false } });
+    const view = viewFixture({ properties: murphy, project: { name: "x", status: "saved", dirty: false, canEdit: false, canSaveFile: false } });
     const tree = render(view, []);
     const editable = findAll(tree, (p) => "onClick" in p || "onCommit" in p);
     expect(editable.length).toBeGreaterThan(0);

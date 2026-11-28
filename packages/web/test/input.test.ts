@@ -171,6 +171,7 @@ describe("keys", () => {
     expect(shouldPreventDefault("z", { ...NO_MODS, meta: true })).toBe(true);
     expect(shouldPreventDefault("Z", { ...NO_MODS, meta: true, shift: true })).toBe(true);
     expect(shouldPreventDefault("s", { ...NO_MODS, ctrl: true })).toBe(true);
+    expect(shouldPreventDefault("o", { ...NO_MODS, meta: true })).toBe(true); // Open…, not the browser's own (spec: collaboration)
     expect(shouldPreventDefault("c", { ...NO_MODS, meta: true })).toBe(false);
     expect(shouldPreventDefault("d", { ...NO_MODS, meta: true })).toBe(true); // duplicate, not a bookmark (AC-11)
     expect(shouldPreventDefault("D", { ...NO_MODS, ctrl: true, shift: true })).toBe(true);

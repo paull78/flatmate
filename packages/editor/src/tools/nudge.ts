@@ -118,6 +118,8 @@ function gateAction(event: Event): "keep" | "flush" | "cancel" {
     case "timerFired":
     case "serverEvent": // remote notices reach the run through selectRemote and cancelGestures (gestures.ts)
     case "workspaceEvent":
+    case "openStarting":
+    case "openDrawing":
       return "keep";
     case "pointerDown":
       return event.button === 1 ? "keep" : "flush"; // a middle-button press pans (pointer.ts); the hit test reads the committed run

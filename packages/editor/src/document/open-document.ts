@@ -57,7 +57,7 @@ export function onEvent(d: OpenDocument, event: ServerEvent, host: Host): DocSte
 export function status(d: OpenDocument): DocumentStatus {
   switch (d.kind) {
     case "local":
-      return "not saved"; // saving: none; X1 adds the file statuses
+      return d.saving.kind === "file" && d.saving.revision === d.revision ? "saved to file" : "not saved";
     case "shared":
       return sharedStatus(d);
     default:
@@ -69,7 +69,7 @@ export function status(d: OpenDocument): DocumentStatus {
 export function isDirty(d: OpenDocument): boolean {
   switch (d.kind) {
     case "local":
-      return d.revision > 0;
+      return d.revision !== (d.saving.kind === "file" ? d.saving.revision : 0);
     case "shared":
       return d.inFlight !== null;
     default:

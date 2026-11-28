@@ -7,6 +7,7 @@ import { Select } from "../src/panels/controls";
 import { PresenceHead } from "../src/panels/PresenceHead";
 import { ProjectHead } from "../src/panels/ProjectHead";
 import { PropertiesPanel } from "../src/panels/PropertiesPanel";
+import { ReplaceNote } from "../src/panels/ReplaceNote";
 import { SurroundingsMenu } from "../src/panels/SurroundingsMenu";
 import { Toast } from "../src/panels/Toast";
 import { View3dPanel } from "../src/panels/View3dPanel";
@@ -63,12 +64,32 @@ describe("the shell (ux-polish item 7)", () => {
     const left = html.slice(html.indexOf('data-testid="palette-column"'), html.indexOf('class="canvas-host'));
     expect(left).toMatch(/data-testid="project-head".*data-testid="palette"/);
 
-    const head = renderToStaticMarkup(<ProjectHead view={viewFixture({ project: { name: "Apartment", status: "saved", dirty: false, canEdit: true } })} />);
+    const head = renderToStaticMarkup(<ProjectHead view={viewFixture({ project: { name: "Apartment", status: "saved", dirty: false, canEdit: true, canSaveFile: false } })} send={() => {}} />);
     expect(head).toContain('data-testid="project-name">Apartment<');
     expect(head).toContain('data-testid="project-status" data-status="saved">saved<');
-    const none = renderToStaticMarkup(<ProjectHead view={viewFixture({ project: null })} />);
+    expect(head).not.toContain("save-drawing"); // server mode saves through the server
+    const none = renderToStaticMarkup(<ProjectHead view={viewFixture({ project: null })} send={() => {}} />);
     expect(none).toContain("No drawing open");
     expect(none).not.toContain("project-status");
+  });
+
+  it("local mode's head offers Open… and Save (spec: collaboration)", () => {
+    const sent: UiAction[] = [];
+    const tree = ProjectHead({ view: viewFixture(), send: (a) => sent.push(a) });
+    call(findByTestId(tree, "open-drawing"), "onClick");
+    call(findByTestId(tree, "save-drawing"), "onClick");
+    expect(sent).toEqual([{ type: "openDrawingFile" }, { type: "saveDrawing" }]);
+  });
+
+  it("the replace note asks before a file replaces unsaved edits: Replace or Cancel (spec: collaboration)", () => {
+    expect(ReplaceNote({ view: viewFixture(), send: () => {} })).toBeNull();
+    const sent: UiAction[] = [];
+    const tree = ReplaceNote({ view: viewFixture({ replaceNote: { name: "Far room" } }), send: (a) => sent.push(a) });
+    expect(renderToStaticMarkup(tree)).toContain("Replace this drawing? Its edits aren&#x27;t saved.");
+    expect(renderToStaticMarkup(tree)).toContain("Far room");
+    call(findByTestId(tree, "replace-drawing"), "onClick");
+    call(findByTestId(tree, "keep-drawing"), "onClick");
+    expect(sent).toEqual([{ type: "replaceDrawing" }, { type: "keepDrawing" }]);
   });
 
   it("the Properties head lists the collaborators by name", () => {
@@ -356,7 +377,7 @@ describe("PropertiesPanel", () => {
       <PropertiesPanel
         view={viewFixture({
           properties: { kind: "zone", fields },
-          project: { name: "Apartment", status: "waiting for server", dirty: false, canEdit: false },
+          project: { name: "Apartment", status: "waiting for server", dirty: false, canEdit: false, canSaveFile: false },
         })}
         send={send}
       />,

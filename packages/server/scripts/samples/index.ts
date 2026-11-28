@@ -6,12 +6,13 @@ import { notchedCottageSteps } from "./notched-cottage";
 import { twoLofts28ftSteps } from "./two-lofts-28ft";
 import { tokyoLoftSteps } from "./tokyo-loft";
 
-export type Sample = { readonly name: string; readonly prefix: string; readonly steps: () => readonly Step[] };
+/** `slug`: the seed file's name, also the site's page slug and the demo's `?sample=` (spec demo). */
+export type Sample = { readonly name: string; readonly slug: string; readonly prefix: string; readonly steps: () => readonly Step[] };
 
 export const SAMPLES: readonly Sample[] = [
-  { name: "20 ft studio", prefix: "studio20", steps: studio20ftSteps },
-  { name: "28 ft two lofts", prefix: "lofts28", steps: twoLofts28ftSteps },
-  { name: "30 ft gooseneck", prefix: "goose30", steps: gooseneck30ftSteps },
-  { name: "Notched cottage", prefix: "cottage", steps: notchedCottageSteps },
-  { name: "Tokyo loft", prefix: "tokyo", steps: tokyoLoftSteps },
+  { name: "20 ft studio", slug: "studio-20ft", prefix: "studio20", steps: studio20ftSteps },
+  { name: "28 ft two lofts", slug: "two-lofts-28ft", prefix: "lofts28", steps: twoLofts28ftSteps },
+  { name: "30 ft gooseneck", slug: "gooseneck-30ft", prefix: "goose30", steps: gooseneck30ftSteps },
+  { name: "Notched cottage", slug: "notched-cottage", prefix: "cottage", steps: notchedCottageSteps },
+  { name: "Tokyo loft", slug: "tokyo-loft", prefix: "tokyo", steps: tokyoLoftSteps },
 ];

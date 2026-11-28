@@ -25,6 +25,7 @@ import { LevelStrip } from "./panels/LevelStrip";
 import { SheetsView } from "./panels/SheetsView";
 import type { DrawPage } from "./panels/SheetPage";
 import { StatePill } from "./panels/StatePill";
+import { ReplaceNote } from "./panels/ReplaceNote";
 import { Toast } from "./panels/Toast";
 import { Open3dChip, View3dPanel } from "./panels/View3dPanel";
 import { WarningsPill } from "./panels/WarningsPill";
@@ -109,7 +110,7 @@ export function App({ store, renderer, mountCanvas, serverMode = false, perf = n
       {/* Nothing behind the sheets view takes the focus or a Tab. */}
       <div className="workspace" inert={view.sheetsView !== null}>
         <div className="side-column side-left" data-testid="palette-column">
-          <ProjectHead view={view} />
+          <ProjectHead view={view} send={send} />
           {view.project !== null ? <Palette view={view} send={send} /> : null}
         </div>
         <div className="stage-column" ref={stageRef}>
@@ -161,6 +162,7 @@ export function App({ store, renderer, mountCanvas, serverMode = false, perf = n
       </div>
       {view.sheetsView !== null ? <SheetsView sheets={view.sheetsView} canUndo={view.canUndo} canRedo={view.canRedo} send={send} drawPage={drawPage} /> : null}
       <Toast view={view} />
+      <ReplaceNote view={view} send={send} />
     </div>
   );
 }

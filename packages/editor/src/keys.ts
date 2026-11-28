@@ -26,6 +26,8 @@ import { zoneIdle } from "./tools/types";
 import { wallEscape, wallKey } from "./tools/wall-tool";
 import type { Mods, ToolName } from "./types";
 import { view3dKey } from "./view3d-state";
+import { chooseDrawingFile } from "./open-drawing";
+import { onSaveDrawing } from "./save-drawing";
 
 /** Precedence (spec: tools): (1) the active value field, (2) command codes, (3) global shortcuts. */
 export function onKey(state: EditorState, key: string, mods: Mods, host: Host): Step {
@@ -83,7 +85,8 @@ function globalKey(state: EditorState, key: string, mods: Mods, host: Host): Ste
     return { state: escape(state), effects: [] };
   }
   if (command && key.toLowerCase() === "z") return undoRedo(state, mods.shift ? "redo" : "undo", host);
-  if (command && key.toLowerCase() === "s") return { state, effects: [] }; // saves a local file with X1; no-op now
+  if (command && key.toLowerCase() === "s") return onSaveDrawing(state); // local mode: the drawing to a file; server mode: nothing
+  if (command && key.toLowerCase() === "o") return chooseDrawingFile(state); // local mode: a file to open
   if ((key === "Delete" || key === "Backspace") && !command) return deleteSelection(state, host);
   if (key.toLowerCase() === "r" && !command && !mods.alt) {
     const tool = state.tool; // with a ghost up, R turns the ghost (ghost.03), never the originals

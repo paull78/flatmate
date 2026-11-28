@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { emptyStored } from "@fm/protocol";
 import { fileFor } from "../src/adapters/download";
 
 // A saveFile effect's content becomes a file (export.18): the shell translates with @fm/export.
@@ -26,5 +27,11 @@ describe("fileFor", () => {
   it("passes a rasterised image through as a PNG", () => {
     const blob = new Blob(["png"], { type: "image/png" });
     expect(fileFor({ kind: "image", image: blob })).toEqual({ data: blob, type: "image/png" });
+  });
+
+  it("writes a drawing as JSON holding its name and stored document, the shape a sample's file has", () => {
+    const file = fileFor({ kind: "drawing", name: "Studio", stored: emptyStored() });
+    expect(file.type).toBe("application/json");
+    expect(typeof file.data === "string" ? JSON.parse(file.data) : null).toEqual({ name: "Studio", doc: emptyStored() });
   });
 });

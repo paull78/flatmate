@@ -16,6 +16,7 @@ type EffectRunnerDeps = {
   save(name: string, content: ExportContent): void; // a download (export.18)
   rasterise(requestId: string, page: ExportPage, size: { w: number; h: number }): void; // a PNG, answered by an event
   render3d?(frame: View3dFrame | null): void; // the 3D panel (heights.29), when the shell has one
+  chooseDrawingFile?(): void; // local mode's Open…: the file picker, inside the click or key that asked (spec: collaboration)
 };
 
 type EffectRunner = {
@@ -60,6 +61,9 @@ export function createEffectRunner(deps: EffectRunnerDeps): EffectRunner {
             break;
           case "rasterise":
             deps.rasterise(effect.requestId, effect.page, effect.size);
+            break;
+          case "chooseDrawingFile":
+            deps.chooseDrawingFile?.();
             break;
           case "saveSnapshot":
             // Local-folder workspace is follow-up X1 (spec: roadmap); the initial build never emits it.

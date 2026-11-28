@@ -1,4 +1,4 @@
-import type { Changeset, EntityKey, Point } from "@fm/protocol";
+import type { Changeset, EntityKey, Point, StoredDocument } from "@fm/protocol";
 import type { Camera } from "../camera";
 import type { Primitive, Scene } from "../view/scene-types";
 import type { ViewModel } from "../view/view-model-types";
@@ -20,7 +20,8 @@ export type WorkspaceOp =
 export type ExportContent =
   | { kind: "svg"; primitives: Primitive[]; frame: { min: Point; max: Point; zoom: number } }
   | { kind: "pdf"; pages: ExportPage[] } // the sheet's pages (export/sheet.ts)
-  | { kind: "image"; image: ImageHandle }; // a raster the shell made (rasterise → rasterised)
+  | { kind: "image"; image: ImageHandle } // a raster the shell made (rasterise → rasterised)
+  | { kind: "drawing"; name: string; stored: StoredDocument }; // the drawing itself, as a file to open again (spec: collaboration)
 
 /** A shell's image (a PNG it rasterised): the core only passes it on, never reads it (spec: editor). */
 export type ImageHandle = unknown;
@@ -50,5 +51,6 @@ export type Effect =
   | { type: "requestFrame" } // ask the shell for one animation frame event (the flip, spec: layouts)
   | { type: "cancelTimer"; timerId: string }
   | { type: "saveFile"; name: string; content: ExportContent } // a download (export.18)
+  | { type: "chooseDrawingFile" } // local mode's Open…: the shell picks a file and sends openDrawing (spec: collaboration)
   // Draw a page to an image of `size` pixels; answered by a `rasterised` event with an opaque handle (export.18).
   | { type: "rasterise"; requestId: string; page: ExportPage; size: { w: number; h: number } };

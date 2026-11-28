@@ -6,6 +6,7 @@ data/
 *.tmp
 .claude/worktrees/
 packages/web/dist/
+packages/web/dist-demo/
 packages/web/test-results/
 packages/web/playwright-report/
 

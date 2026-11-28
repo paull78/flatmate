@@ -15,6 +15,8 @@ export function fileFor(content: ExportContent): { data: string | Uint8Array<Arr
       return { data: toSvg(content.primitives, content.frame), type: "image/svg+xml" };
     case "pdf":
       return { data: Uint8Array.from(toPdf(content.pages)), type: "application/pdf" };
+    case "drawing": // `{ name, doc }`, the shape a sample's file has, so either opens the same way (spec: collaboration)
+      return { data: JSON.stringify({ name: content.name, doc: content.stored }), type: "application/json" };
   }
 }
 

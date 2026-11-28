@@ -8,6 +8,7 @@ import { createRasteriser, drawPage } from "./adapters/rasterise";
 import { createEffectRunner } from "./adapters/effect-runner";
 import { createFrames } from "./adapters/frames";
 import { createTimers } from "./adapters/timers";
+import { createDrawingFilePicker } from "./adapters/drawing-file";
 import { createLogoImporter, createUnderlayImporter } from "./adapters/underlay-import";
 import { createWebGLRenderer } from "./adapters/webgl-renderer";
 import { createWebGPURenderer } from "./adapters/webgpu-renderer";
@@ -22,6 +23,11 @@ import { createWebgl3dRenderer } from "./adapters/webgl3d-renderer";
 import { createRenderer3d } from "./view3d-renderer";
 import type { View3dFrame } from "@fm/editor";
 import { createPerfMeter, exposePerf, perfFrom, primitiveCount } from "./perf";
+import { loadSample, sampleFrom, type OpenStarting } from "./sample";
+import { DemoFrame } from "./demo/DemoFrame";
+import { analyticsWanted, loadAnalytics } from "./demo/analytics";
+import { isDemo } from "./demo/flag";
+import { needsPhoneNote } from "./demo/phone-note";
 import { createEditorStore } from "./store";
 import "./styles.css";
 import { ErrorBoundary, FailurePage } from "./panels/ErrorBoundary";
@@ -32,6 +38,10 @@ const host = createWebHost();
 const clientId = tabClientId(sessionStorage, () => crypto.randomUUID());
 const name = displayNameFrom(location.search);
 const serverUrl = serverUrlFrom(location.search, import.meta.env.VITE_SERVER_URL);
+// ?sample=<slug> in local mode (spec: collaboration): its file is read before the first mount, and handed to the editor
+// once the canvas has its size and the effect runner is in place, so the drawing is framed and a toast gets its timer.
+const sample = serverUrl === null ? sampleFrom(location.search) : null;
+let starting: OpenStarting | null = null;
 const initial = initialState(
   {
     mode: serverUrl === null ? "local" : "server",
@@ -59,6 +69,7 @@ const frames = createFrames(store.dispatch);
 // The underlay picture (import.15): dropped on the canvas or picked with the Underlay section's Choose picture….
 const importer = createUnderlayImporter(store.dispatch);
 const logoImporter = createLogoImporter(store.dispatch); // the studio's, from Project in Properties (sheetset.21)
+const drawingFile = createDrawingFilePicker(store.dispatch); // local mode's Open… and Cmd+O (spec: collaboration)
 // Canvas2D unless ?renderer=webgl or webgpu (docs/try-it.md step 10, spec: rendering); the canvas corner chip toggles it live.
 const rendererKind = rendererFrom(location.search);
 const rendererSwitch = createRendererSwitch(rendererKind);
@@ -97,6 +108,7 @@ function mountCanvas(canvas: HTMLCanvasElement, glCanvas: HTMLCanvasElement): ()
     save: downloadFile,
     rasterise: createRasteriser(store.dispatch),
     render3d,
+    chooseDrawingFile: drawingFile.choose,
   });
   store.setRunner(runner.run);
   // Under WebGL or WebGPU, `canvas` (on top, taking input) becomes the transparent text overlay over the GPU canvas.
@@ -110,6 +122,10 @@ function mountCanvas(canvas: HTMLCanvasElement, glCanvas: HTMLCanvasElement): ()
     runner.setRenderer,
   );
   const detach = attachInput(canvas, store.dispatch, importer.importFile); // sends viewportResized at once → first frame
+  if (starting !== null) {
+    store.dispatch(starting);
+    starting = null; // once: a later mount keeps the drawing as it is
+  }
   return () => {
     detach();
     server?.close();
@@ -126,20 +142,29 @@ window.addEventListener("beforeunload", (e) => {
   }
 });
 
+// The demo build (spec demo): the site's analytics rule, and the demo line and phone note around the app.
+if (isDemo && analyticsWanted(location, () => localStorage)) loadAnalytics(window, document);
+
 const root = document.getElementById("root");
 if (root === null) throw new Error("#root element missing");
 // The bundled Inter loads before the first frame, so no text is ever drawn in a font the core didn't measure (render.15).
 // With ?renderer=webgpu the GPU kit is built alongside it, within its own timeout (webgpu.10).
-void Promise.all([loadInter(), rendererKind === "webgpu" ? acquireGpu() : Promise.resolve(null)]).then(([, kit]) => {
+void Promise.all([
+  loadInter(),
+  rendererKind === "webgpu" ? acquireGpu() : Promise.resolve(null),
+  sample === null ? Promise.resolve(null) : loadSample((url) => fetch(url), import.meta.env.BASE_URL, sample),
+]).then(([, kit, loaded]) => {
   gpuKit = kit;
+  starting = loaded;
   if (perf !== null && kit !== null) exposeGpuLoss(window, kit); // the e2e's device loss (AC-04)
   const problem = serverUrlProblem(serverUrl);
+  const app = <App store={store} renderer={rendererSwitch} mountCanvas={mountCanvas} makeCard3d={makeCard3d} drawPage={drawPage} serverMode={serverUrl !== null} perf={perf} onChoosePicture={importer.choosePicture} onChooseLogo={logoImporter.choosePicture} mount3d={mount3d} />;
   createRoot(root).render(
     problem !== null ? (
       <FailurePage title="Can't reach the server" detail={problem} reload={false} />
     ) : (
       <ErrorBoundary>
-        <App store={store} renderer={rendererSwitch} mountCanvas={mountCanvas} makeCard3d={makeCard3d} drawPage={drawPage} serverMode={serverUrl !== null} perf={perf} onChoosePicture={importer.choosePicture} onChooseLogo={logoImporter.choosePicture} mount3d={mount3d} />
+        {isDemo ? <DemoFrame app={app} phoneNote={needsPhoneNote((q) => window.matchMedia(q))} /> : app}
       </ErrorBoundary>
     ),
   );

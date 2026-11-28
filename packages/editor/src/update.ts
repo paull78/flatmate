@@ -35,6 +35,7 @@ import { onView3dUi, view3dFrame } from "./view3d-state";
 import { framesAfter } from "./frames-state";
 import { onSectionUi } from "./section-ui";
 import { onSelectionUi } from "./selection-ui";
+import { isFileAction, onFileAction, onOpenEvent } from "./local-drawing";
 
 /** The core loop (spec: editor): synchronous, pure given the Host, one trailing render effect. */
 export function update(state: EditorState, event: Event, host: Host): Step {
@@ -102,6 +103,9 @@ function route(state: EditorState, event: Event, host: Host): Step {
     }
     case "rasterised":
       return onRasterised(state, event.requestId, event.image);
+    case "openStarting":
+    case "openDrawing":
+      return onOpenEvent(state, event, host);
     default:
       return assertNever(event);
   }
@@ -148,6 +152,7 @@ function wheelCamera(camera: Camera, e: Extract<Event, { type: "wheel" }>): Came
 
 function onUi(state: EditorState, action: UiAction, host: Host): Step {
   if (isUnderPointerAction(action)) return { state: underPointerAction(state, action), effects: [] };
+  if (isFileAction(action)) return onFileAction(state, action, host); // Save, Open… and the replace note (local-drawing.ts)
   switch (action.type) {
     case "pickTool":
       return { state: pickTool(state, action.tool), effects: [] };

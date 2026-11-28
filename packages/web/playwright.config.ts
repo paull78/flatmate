@@ -29,6 +29,10 @@ if (!process.env.FM_E2E_SEEDED) {
 }
 // E2E_WEB_PORT lets a second checkout run e2e while another dev server holds 5173 (tooling.md, arch-review.18).
 const webPort = process.env.E2E_WEB_PORT ?? "5173";
+// The demo build (demo.spec.ts) is built into its own temp folder and served under /try/, as it will be on the site.
+const demoPort = process.env.E2E_DEMO_PORT ?? "5197";
+const demoDir = process.env.FM_E2E_DEMO_DIR ?? mkdtempSync(join(tmpdir(), "fm-e2e-demo-"));
+process.env.FM_E2E_DEMO_DIR = demoDir;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -45,6 +49,12 @@ export default defineConfig({
       url: `http://localhost:${webPort}`,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
+    },
+    {
+      command: `bash ../../scripts/demo-build.sh ${demoDir} && pnpm exec vite preview --outDir ${demoDir} --base /try/ --port ${demoPort} --strictPort`,
+      url: `http://localhost:${demoPort}/try/`,
+      reuseExistingServer: false,
+      timeout: 120_000,
     },
     {
       command: "pnpm --filter @fm/server start",

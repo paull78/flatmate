@@ -51,6 +51,7 @@ Text widths are not a query: the core measures text with its own tables ([render
 | Time | `timerFired`, `frame` |
 | Projects and server | `workspaceEvent` (`projects`, `created`, `drawing`, `failed`), `serverEvent` (`welcome`, `snapshot`, `openFailed`, `projectDeleted`, `changes`, `ack`, `rejected`, `presence`, `presenceLeft`, `connection`) |
 | Shell answers | `rasterised`, `saveResult` (ignored), `viewportResized` |
+| Opening a drawing | `openStarting` (a sample at start: a name and a stored document, or null when it couldn't be read), `openDrawing` (a file picked with Open…: its file name, its name or null, its stored document or null), local mode only ([collaboration.md](collaboration.md)) |
 | Shells with no pointer | `pointAt` (a world point; moves the cursor for presence only, no hover or tool), `command` (a domain `Command`, run through `runCommand`) |
 
 Pointer events carry screen coordinates only. The editor owns the camera and turns them into world points (`screenToWorld` in `camera.ts`). A `wheel` with Ctrl or Meta zooms at the cursor by `exp(-deltaY × 0.01)`; any other wheel pans. A `timerFired` with an unknown ID is ignored. A `frame` drives a project card's change of layout while one runs, else the layout flip.
@@ -60,6 +61,7 @@ Pointer events carry screen coordinates only. The editor owns the camera and tur
 | Group | Actions |
 |---|---|
 | Projects and cards | `createProject`, `openProject`, `deleteProject`, `showProjectList`, `cardSeen`, `cardHover`, `setCardOrder`, `cardNextLayout`, `cardOrbit` |
+| The local drawing's file | `saveDrawing`, `openDrawingFile`, `replaceDrawing`, `keepDrawing` |
 | Tools and their settings | `pickTool`, `pickKind`, `pickSet`, `pickPreset`, `setArmedSize`, `pickOpeningKind`, `pickDeckPreset`, `pickMotif`, `setWallThickness`, `setColumnSize`, `setSnapStep`, `chipHover`, `chipClick` |
 | Selection and Properties | `selectEntity`, `pickUnderPointer`, `hoverUnderPointer`, `closeUnderPointer`, `selectHole`, `hoverHole`, `setField`, `toggleFinish`, `deleteSelection`, `duplicate`, `breakApart`, `split`, `undo`, `redo` |
 | Layouts and levels | `setActiveState`, `addState`, `renameState`, `deleteState`, `setViewedLevel` |
@@ -81,7 +83,8 @@ Typed values arrive as text (`setField`, `setWallThickness`, `setArmedSize`, `se
 | `presence` | send this user's cursor, selection, layout and level | none |
 | `startTimer`, `cancelTimer` | start or cancel a timer by ID | `timerFired` |
 | `requestFrame` | send one animation frame | `frame` |
-| `saveFile` | download `ExportContent` (`svg`, `pdf` or `image`) | none |
+| `saveFile` | download `ExportContent` (`svg`, `pdf`, `image`, or `drawing`: a name and a stored document, written as `{ name, doc }`) | none |
+| `chooseDrawingFile` | open a file picker, inside the click or key that asked | `openDrawing` |
 | `rasterise` | draw an `ExportPage` to an image of a pixel size | `rasterised` |
 | `saveSnapshot` | declared for a local-folder workspace; never emitted | `saveResult` |
 

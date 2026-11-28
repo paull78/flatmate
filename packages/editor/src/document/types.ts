@@ -23,7 +23,7 @@ export type LocalDocument = {
   openId: string; // fresh per open
   doc: Document; // the truth
   revision: number; // +1 on every commit, undo and redo
-  saving: { kind: "none" }; // X1 adds { kind: "file", … }
+  saving: { kind: "none" } | { kind: "file"; revision: number }; // downloaded to a file at that revision (spec: collaboration)
 };
 
 // spec: collaboration: the server is the truth; `confirmed` mirrors it and one edit at most is outstanding.

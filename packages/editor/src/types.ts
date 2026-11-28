@@ -26,4 +26,4 @@ export type RemotePresence = { clientId: string; name: string; color: string; cu
 
 // A document's save state as the panels show it (document/types re-exports it).
 export type DocumentStatus =
-  | "not saved" | "unsaved changes" | "saving" | "saved" | "save failed" | "waiting for server" | "offline";
+  | "not saved" | "saved to file" | "unsaved changes" | "saving" | "saved" | "save failed" | "waiting for server" | "offline";

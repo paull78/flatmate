@@ -125,7 +125,8 @@ export type ViewModel = {
   cursor: "default" | "crosshair" | "move" | "pointer" | "grab" | "grabbing" | "ew-resize" | "ns-resize" | "nesw-resize" | "nwse-resize";
   snap: { kind: Exclude<SnapKind, "none">; at: Point } | null;
   presence: { clientId: string; name: string; color: string; at: Point | null }[];
-  project: { name: string; status: DocumentStatus; dirty: boolean; canEdit: boolean } | null;
+  project: { name: string; status: DocumentStatus; dirty: boolean; canEdit: boolean; canSaveFile: boolean } | null;
+  replaceNote: { name: string } | null; // a file opened over unsaved edits: the note asking to replace (spec: collaboration) // canSaveFile: local mode's Save and Open (spec: collaboration)
   projectList: { items: ProjectCard[]; loading: boolean; error: string | null; order: CardOrder } | null; // only when no document is open
   toast: string | null;
   underPointer: UnderPointerView | null; // the right-click list (AC-06)
