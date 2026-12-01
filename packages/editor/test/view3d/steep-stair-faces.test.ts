@@ -35,6 +35,11 @@ describe("a rung ladder's faces", () => {
     expect(Math.max(...zs(faces))).toBeCloseTo(2.15 + 0.9, 9);
   });
 
+  it("stop the handhold at the ceiling over the ladder when it is lower (samplelights.05)", () => {
+    const low = ok(roomDoc(), { type: "setCeiling", height: 2.95 }, loft, { type: "placeObject", deck: null, opId: "s", state: "s0", object: { kind: "rungLadder" }, at: { x: 1.9, y: 2 }, rotation: 90 });
+    expect(Math.max(...zs(faces3d(pieceOf(low))))).toBeCloseTo(2.95, 9);
+  });
+
   it("draw 7 rungs, their tops at k × 0.269", () => {
     const tops = Array.from({ length: 7 }, (_, i) => round(((i + 1) * 2.15) / 8));
     const flatTops = new Set(faces.filter(flat).map((f) => round(f.points[0]?.z ?? 0)));

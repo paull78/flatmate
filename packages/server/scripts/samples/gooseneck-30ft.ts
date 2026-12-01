@@ -15,6 +15,8 @@
 // divider (review.03). A low shed roof, 3.20 on the south side to 3.45 on the north (review.27), leaves at least 2.20 m over
 // the bedroom floor and shows the house closed in 3D. Shown with Interior surroundings,
 // never On wheels: a flat trailer under a gooseneck would be wrong. Section A runs through the bedroom and the living room.
+// Lights (samplelights): a linear pendant over the bar, a fan in the living room, flush lights over the bedroom and in the
+// bathroom; a roof window over the bedroom.
 import { anchorAt, motifDefaults, rectangleRoom } from "@fm/domain";
 import { SAMPLE_FINISHES as F, outsideWalls, fixed, opening, piece, placementIn, raised, roomWalls } from "../seed-kit";
 import type { Step } from "../seed-kit";
@@ -87,6 +89,14 @@ export function gooseneck30ftSteps(): Step[] {
     ...raised("rosette-bed", L, "rosette", FREE, { x: 0.475, y: 0.65 }, { w: 0.3, d: 0.3, h: 0.3 }, 0.5, 90, BED), // on the chest
     ...raised("rosette-bath", L, "rosette", FREE, { x: 7.85, y: 2.15 }, { w: 0.3, d: 0.3, h: 0.3 }, 0.85, 0), // on the washer (a vanity's height is its tap's)
     piece("mirror", L, "mirror", { x: 7.95, y: 0.115 }, 0.03, 180, { preset: "Bathroom" }),
+    // Lights (samplelights.02), hung from what is over them: a linear pendant over the bar, a fan over the living room, a
+    // large flush light over the bedroom deck (the bed's head is against the railing, so no wall for sconces), a flush
+    // light in the bathroom; a roof window over the bedroom.
+    piece("lamp-bar", L, "linearPendant", { x: 6, y: 0.45 }, 0.1, 0, { preset: "120" }),
+    piece("fan", L, "ceilingFan", { x: 4.2, y: 1.3 }, 1.32, 0, { preset: "Standard" }),
+    piece("lamp-bed", L, "ceilingLight", { x: 1.45, y: 1.4 }, 0.6, 0, { deck: BED, preset: "Large" }),
+    piece("lamp-bath", L, "ceilingLight", { x: 8.25, y: 1.3 }, 0.35, 0, { preset: "Flush" }),
+    fixed({ type: "addRoofWindow", opId: "rw-bed", at: { x: 1.45, y: 1.3 }, w: 0.6, l: 1 }),
     // Section A through the bedroom and the living room; Interior surroundings.
     fixed({ type: "addSection", a: { x: 0.3, y: 1.25 }, b: { x: 6.5, y: 1.25 }, side: 1, depth: null }),
     fixed({ type: "setProjectField", key: "surroundings", value: "interior" }),

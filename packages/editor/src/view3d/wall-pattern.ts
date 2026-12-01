@@ -18,8 +18,11 @@ import type { Face3d, Line3d, Point3 } from "./types";
 
 /** A long side in the world: `origin` + `along`·s on the face, `n` its outward normal (horizontal, unit). */
 export type SideFrame = { origin: Point; along: Point; n: Point };
-/** A region of the face in (s, z): an outer ring and holes (openings). */
-export type SideRegion = { ring: readonly (readonly [number, number])[]; holes: readonly (readonly (readonly [number, number])[])[] };
+/**
+ * A region of the face in (s, z): an outer ring and holes (openings). `span`, the side's s from end to end, when the
+ * region lies past them: a joint cap laid in step with the side it continues (spec finishes). Else the ring's own.
+ */
+export type SideRegion = { ring: readonly (readonly [number, number])[]; holes: readonly (readonly (readonly [number, number])[])[]; span?: readonly [number, number] };
 
 /** The shaded side's ratio, as finishShades' (surfaces.19). */
 const SHADED = 0.87;
@@ -33,7 +36,7 @@ export function sidePattern(owner: string, frame: SideFrame, region: SideRegion,
   if (region.ring.length < 3) return { lines: [], shapes: [] };
   // u runs from the side's left end as you face it, toward your right: right = (−n.y, n.x).
   const sign = frame.along.x * -frame.n.y + frame.along.y * frame.n.x >= 0 ? 1 : -1;
-  const ss = region.ring.map(([s]) => s);
+  const ss = region.span ?? region.ring.map(([s]) => s);
   const s0 = sign > 0 ? Math.min(...ss) : Math.max(...ss);
   const toUV = ([s, z]: readonly [number, number]): Point => ({ x: sign * (s - s0), y: z });
   const sOf = (u: number): number => s0 + sign * u;

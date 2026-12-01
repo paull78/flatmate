@@ -1,4 +1,5 @@
-import { execute, hitCandidates, newOpeningId, openingDefaults, suggestOpening, wallOpenableAt, type Command, type Document, type Opening } from "@fm/domain";
+import { execute, hitCandidates, newOpeningId, openingDefaults, suggestOpening, wallOpenableAt, type Command, type Document, type Opening, type OpeningKind } from "@fm/domain";
+import { ROOF_WINDOW_CHOICE, armedOpening } from "../armed-opening";
 import { assertNever, type Point } from "@fm/protocol";
 import { runCommand } from "../commit";
 import { visibleDoc } from "../document/open-document";
@@ -8,6 +9,7 @@ import { viewedLevelOn, type EditorState, type Step } from "../state";
 import { refuse } from "../toast";
 import { reasonOf } from "../toast-text";
 import { HIT_TOLERANCE_PX } from "./hit-test";
+import { roofWindowPointer } from "./roof-window-tool";
 import { PREVIEW_OP, type OpeningPreview, type OpeningToolState } from "./types";
 
 /**
@@ -18,16 +20,19 @@ import { PREVIEW_OP, type OpeningPreview, type OpeningToolState } from "./types"
 export function openingPointer(state: EditorState, tool: OpeningToolState, e: PointerInput, host: Host): Step {
   const pointer = state.pointer;
   if (!state.document || !pointer) return { state, effects: [] };
+  // A roof window has its own pointer (roofwin.17); past this branch the armed value is a wall opening's kind.
+  const kind = armedOpening(visibleDoc(state.document), state.openingKind);
+  if (kind === ROOF_WINDOW_CHOICE) return roofWindowPointer(state, tool, e, host);
   switch (e.type) {
     case "pointerMove":
     case "pointerUp":
-      return { state: withPreview(state, tool), effects: [] };
+      return { state: withPreview(state, tool, kind), effects: [] };
     case "pointerDown": {
-      const s = suggestion(state, visibleDoc(state.document), pointer.world);
+      const s = suggestion(state, visibleDoc(state.document), pointer.world, kind);
       if (!s) return { state, effects: [] };
       if (s.refused !== null) return refuse(state, s.refused, host);
       const out = runCommand(state, addCommand(s.opening, host.newId()), host);
-      return { state: withPreview(out.state, tool), effects: out.effects };
+      return { state: withPreview(out.state, tool, kind), effects: out.effects };
     }
     default:
       return assertNever(e.type);
@@ -35,12 +40,12 @@ export function openingPointer(state: EditorState, tool: OpeningToolState, e: Po
 }
 
 /** The preview at the pointer, on the visible document: drawn as an overlay, so the document layers stay as they are. */
-function withPreview(state: EditorState, tool: OpeningToolState): EditorState {
+function withPreview(state: EditorState, tool: OpeningToolState, kind: OpeningKind): EditorState {
   const doc = state.document ? visibleDoc(state.document) : null;
-  const s = doc && state.pointer ? suggestion(state, doc, state.pointer.world) : null;
+  const s = doc && state.pointer ? suggestion(state, doc, state.pointer.world, kind) : null;
   let preview: OpeningPreview | null = null;
   if (doc && s) preview = { opening: s.opening, ok: s.refused === null && execute(doc, addCommand(s.opening, PREVIEW_OP)).ok, refused: s.refused };
-  return { ...state, tool: { name: "opening", state: { ...tool, preview } }, snap: null, hover: null, hoverHandle: null };
+  return { ...state, tool: { name: "opening", state: { ...tool, preview, roofWindow: null } }, snap: null, hover: null, hoverHandle: null };
 }
 
 /** Why a red preview is refused (clarity.03). A preview keeps no error: worked out only when the rest fires. */
@@ -57,12 +62,12 @@ function addCommand({ wall, kind, offset, width, side, hinge, sill, head }: Open
  * The armed kind's opening on the nearest wall under the point that the viewed level reaches (`wallOpenableAt`), with the
  * level's heights, and why the level can't place it (`refused`); null off every such wall.
  */
-function suggestion(state: EditorState, doc: Document, world: Point): { opening: Opening; refused: string | null } | null {
+function suggestion(state: EditorState, doc: Document, world: Point, kind: OpeningKind): { opening: Opening; refused: string | null } | null {
   const level = viewedLevelOn(state, doc);
   const wall = hitCandidates(doc, world, HIT_TOLERANCE_PX / state.camera.zoom).find((r) => r.table === "walls" && wallOpenableAt(doc, r.id, level))?.id;
-  const s = wall === undefined ? null : suggestOpening(doc, wall, world, state.openingKind);
-  const heights = wall === undefined || !s ? null : openingDefaults(doc, wall, state.openingKind, level.height, { from: s.offset, to: s.offset + s.width });
+  const s = wall === undefined ? null : suggestOpening(doc, wall, world, kind);
+  const heights = wall === undefined || !s ? null : openingDefaults(doc, wall, kind, level.height, { from: s.offset, to: s.offset + s.width });
   if (wall === undefined || !s || !heights) return null;
-  const opening: Opening = { id: newOpeningId(PREVIEW_OP), wall, kind: state.openingKind, glazed: false, ...s };
+  const opening: Opening = { id: newOpeningId(PREVIEW_OP), wall, kind, glazed: false, ...s };
   return "refused" in heights ? { opening, refused: heights.refused } : { opening: { ...opening, ...heights }, refused: null };
 }

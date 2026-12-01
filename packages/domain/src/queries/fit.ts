@@ -1,5 +1,5 @@
 import type { Point } from "@fm/protocol";
-import { MESSAGES, collisionMessage, type NamedRange, type Violation } from "../errors";
+import { MESSAGES, collisionMessage, fanMessage, type NamedRange, type Violation } from "../errors";
 import { boxOf, convexOverlap, overlappingPairs, type Box } from "../geometry";
 import { configOf, configsOf, defaultSize, isBeam, isRug, isWell, stairRuleOf, type OrCeiling } from "../kinds";
 import { EPS, type Document } from "../model";
@@ -7,6 +7,7 @@ import { armsPlaceable, type Arms } from "../arms";
 import { MIN_WINDER_EXTRA } from "../stairs";
 import { placedPiece } from "../shapes";
 import { deckLabel, deckView } from "./decks";
+import { FAN_HEADROOM, fanClear, fittingFanPresets, headroomOf, isFan } from "./fan";
 import { fitParts, fitShapes, footprintQuad, footprints, placementKey, placementRoom, quadCentre, roomOf, wellRoom } from "./footprints";
 import { deckStanding, type DeckStanding } from "./stands-on";
 import { covers, wellPart } from "./wells";
@@ -153,6 +154,18 @@ export function fitViolations(doc: Document): Violation[] {
     const message = collisionMessage({ with: "ceiling", name: objectName(id), config: configLabel(doc, id), top: range.top, ceiling: ceilingOver(doc, ring), state: stateName(id) });
     out.push({ invariant: "I17", message, entities: [placementKey(id)] });
   }
+  // I27, the fan rule (lights.06): a fan's blades FAN_HEADROOM above what it stands on, after the ceiling's I17.
+  for (const [id, ring] of quads) {
+    const p = doc.placements[id];
+    const range = placementRange(doc, id);
+    if (!p || range === null || !isFan(doc.objects[p.object]?.kind ?? "")) continue;
+    const surface = p.deck ?? null;
+    if (fanClear(doc, range, surface)) continue;
+    const kind = doc.objects[p.object]?.kind ?? "";
+    const centre = quadCentre(footprints(doc).get(id) ?? ring) ?? p.at;
+    const message = fanMessage({ name: objectName(id), need: FAN_HEADROOM, surface: surface === null ? "the floor" : deckName(surface), state: stateName(id), at: headroomOf(doc, range, surface), fits: fittingFanPresets(doc, kind, centre, p.rotation, surface) });
+    out.push({ invariant: "I27", message, entities: [placementKey(id)] });
+  }
   // A footprint across a wall also leaves the room's ring (or its deck); the overlap is the reason to report
   // (layout-states.43). A piece on a deck lies inside the deck instead of one room (decks.04).
   const onWall = new Set(out.filter((v) => v.entities[1]?.table === "walls").map((v) => v.entities[0]?.id));
@@ -192,9 +205,9 @@ export type PlacementCandidate = {
 };
 /**
  * Why a piece doesn't fit, by the first rule it breaks: a wall body, a deck (in height, or above one it doesn't stand
- * on), another placement in the state, the ceiling, no single room (on the floor), or outside its deck; null when it fits.
+ * on), another placement in the state, the ceiling, a fan's headroom (I27), no single room (on the floor), or outside its deck; null when it fits.
  */
-export type PlacementFit = { fits: boolean; reason: "wall" | "deck" | "object" | "ceiling" | "room" | Exclude<DeckStanding, null> | null };
+export type PlacementFit = { fits: boolean; reason: "wall" | "deck" | "object" | "ceiling" | "headroom" | "room" | Exclude<DeckStanding, null> | null };
 
 /** Whether two boxes come within 2 × margin of each other: the test `overlappingPairs` makes before an exact one. */
 function boxesNear(a: Box, b: Box, margin: number): boolean {
@@ -221,9 +234,9 @@ export function placementFit(doc: Document, c: PlacementCandidate): PlacementFit
   }
   const arms = c.arms ?? existing?.arms;
   if (!sizePlaceable(kind, w, d, arms)) return { fits: false, reason: null }; // a size its kind's shape rules refuse (sizing.04, .32)
-  const { ring, parts, centre, rug, well, beam } = candidateShape(kind, c.at, w, d, c.rotation, arms);
+  const { ring, parts, centre, rug, well, beam, fan } = candidateShape(kind, c.at, w, d, c.rotation, arms);
   const pose = { kind, at: c.at, rotation: c.rotation, w, d, riser: existing?.riser ?? null };
-  return footprintFit(doc, ring, c.state, { h: c.h ?? stored.h, z: c.z ?? stored.z }, c.surface, [], centre, pose, tuckRole({ ...pose, config: c.config }), parts, rug, well, beam);
+  return footprintFit(doc, ring, c.state, { h: c.h ?? stored.h, z: c.z ?? stored.z }, c.surface, [], centre, pose, tuckRole({ ...pose, config: c.config }), parts, rug, well, beam, fan);
 }
 
 /**
@@ -235,8 +248,8 @@ export function sizePlaceable(kind: string, w: number, d: number, arms?: Arms): 
   return armsPlaceable(kind, w, d, arms) && (stairRuleOf(kind)?.shape !== "winder" || d >= w + MIN_WINDER_EXTRA - 0.0005);
 }
 
-/** A candidate piece's shape: its outline `ring`, its convex `parts` (catalog.16), its footprint's `centre`, and whether it is a rug (catalog.24), a well or a beam. */
-export type CandidateShape = { ring: readonly Point[]; parts: readonly (readonly Point[])[]; centre: Point | null; rug: boolean; well: boolean; beam: boolean };
+/** A candidate piece's shape: its outline `ring`, its convex `parts` (catalog.16), its footprint's `centre`, and whether it is a rug (catalog.24), a well, a beam or a fan (lights.06). */
+export type CandidateShape = { ring: readonly Point[]; parts: readonly (readonly Point[])[]; centre: Point | null; rug: boolean; well: boolean; beam: boolean; fan: boolean };
 
 /**
  * A candidate piece as fit and landing test it: the fit shape of `kind` (its footprint quad without a kind), w × d
@@ -245,7 +258,7 @@ export type CandidateShape = { ring: readonly Point[]; parts: readonly (readonly
 export function candidateShape(kind: string | undefined, at: Point, w: number, d: number, rotation: number, arms?: Arms): CandidateShape {
   const quad = footprintQuad(at, w, d, rotation);
   const shape = kind === undefined ? { outline: quad, parts: [quad] } : placedPiece(kind, at, w, d, rotation, arms);
-  return { ring: shape.outline, parts: shape.parts, centre: quadCentre(quad), rug: kind !== undefined && isRug(kind), well: kind !== undefined && isWell(kind), beam: kind !== undefined && isBeam(kind) };
+  return { ring: shape.outline, parts: shape.parts, centre: quadCentre(quad), rug: kind !== undefined && isRug(kind), well: kind !== undefined && isWell(kind), beam: kind !== undefined && isBeam(kind), fan: kind !== undefined && isFan(kind) };
 }
 
 /**
@@ -257,9 +270,9 @@ export function candidateShape(kind: string | undefined, at: Point, w: number, d
  * itself, the default, when it is convex). `heights` are the moving piece's own, for the configuration it shows;
  * `tuck` its role in the tuck rule (`tuckRole`; null, the default, tests its whole shape); `rug` whether it is a rug;
  * `well` whether it is a wheel well (trailer.07), which may run under walls with its centre in a room; `beam` whether it
- * is a beam (beams.05), which meets no wall, its centre in a room, but meets decks.
+ * is a beam (beams.05), which meets no wall, its centre in a room, but meets decks; `fan` whether it keeps the fan rule (I27).
  */
-export function footprintFit(doc: Document, ring: readonly Point[], state: string, heights: Heights, surface: string | null, ignore: readonly string[] = [], centre: Point | null = quadCentre(ring), stair?: StairPose, tuck: TuckRole = null, parts: readonly (readonly Point[])[] = [ring], rug = false, well = false, beam = false): PlacementFit {
+export function footprintFit(doc: Document, ring: readonly Point[], state: string, heights: Heights, surface: string | null, ignore: readonly string[] = [], centre: Point | null = quadCentre(ring), stair?: StairPose, tuck: TuckRole = null, parts: readonly (readonly Point[])[] = [ring], rug = false, well = false, beam = false, fan = false): PlacementFit {
   if (well && surface !== null) return { fits: false, reason: "floorOnly" }; // a wheel well stands on the floor only (surroundings.md)
   const range = rangeOf(doc, heights, ring, surface);
   // A moving open flight brings its underside, so the preview says what validation will (stairs.56); its steps begin at its surface here.
@@ -274,6 +287,7 @@ export function footprintFit(doc: Document, ring: readonly Point[], state: strin
   const blocks = (s: (typeof all)[number]): boolean => s.key.table === "placements" && s.state === state && !ignore.includes(s.key.id);
   if (all.some((s) => blocks(s) && meets(s))) return { fits: false, reason: "object" };
   if (aboveCeiling(doc, { ring, range })) return { fits: false, reason: "ceiling" };
+  if (fan && !fanClear(doc, range, surface)) return { fits: false, reason: "headroom" }; // I27 (lights.06)
   if (surface === null) return (well || beam ? wellRoom(doc, centre) : roomOf(doc, ring, centre)) === null ? { fits: false, reason: "room" } : { fits: true, reason: null };
   const deck = deckView(doc, surface);
   const why = deck ? deckStanding(doc, deck, parts, centre) : "outsideDeck";

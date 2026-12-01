@@ -1,4 +1,4 @@
-import { SHUTTER_BOX, FALLS_LABELS, LOWER_HEIGHT, MAX_HIGH_SIDE, MAX_OVERHANG, MAX_PITCH, MIN_PITCH, ROOF_PRESETS, ROOF_SHAPES, DECK_PRESETS, GUARDS, GUARD_DROP, GUARD_HEIGHT, MAX_GUARD_HEIGHT, MIN_GUARD_HEIGHT, HANDRAILS, MOTIF_IDS, DECK_THICKNESS, DEFAULT_WALL_THICKNESS, HEAD_CLEAR, defaultOpeningHeights, SIZE_LIMITS, sizeRange, shown, familyKinds, isDeckPreset, kindConfigs, MAX_CEILING, MAX_DECK_TOP, MIN_AREA_SIZE, MIN_DECK_SIZE, MIN_DECK_TOP, MIN_CEILING, MIN_WALL_TOP, MAX_DIMENSION_OFFSET, MAX_SHEET_TEXT, MIN_SECTION_LENGTH, PROJECT_FIELDS, SET_FIELDS, SHEET_SCALES, SHEET_SIZES, SHEET_SLOTS, SHEET_SPLITS, MAX_OBJECT_SIZE, MAX_WALL_THICKNESS, MIN_HEIGHT, SHEET_KINDS, MIN_OBJECT_SIZE, MIN_WALL_THICKNESS, MIN_ZONE_SIZE, OBJECT_KINDS, OPENING_KINDS, OPENING_KIND_IDS, EDGE_TOLERANCE, PLAN_SIDES, type ObjectOption, type OpeningKind, type StairEdgeShape } from "@fm/domain";
+import { DEFAULT_ROOF_WINDOW, ROOF_WINDOW_PRESETS, ROOF_WINDOW_SIZES, SHUTTER_BOX, FALLS_LABELS, LOWER_HEIGHT, MAX_HIGH_SIDE, MAX_OVERHANG, MAX_PITCH, MIN_PITCH, ROOF_PRESETS, ROOF_SHAPES, DECK_PRESETS, GUARDS, GUARD_DROP, GUARD_HEIGHT, MAX_GUARD_HEIGHT, MIN_GUARD_HEIGHT, HANDRAILS, MOTIF_IDS, DECK_THICKNESS, DEFAULT_WALL_THICKNESS, HEAD_CLEAR, defaultOpeningHeights, SIZE_LIMITS, sizeRange, shown, familyKinds, isDeckPreset, kindConfigs, MAX_CEILING, MAX_DECK_TOP, MIN_AREA_SIZE, MIN_DECK_SIZE, MIN_DECK_TOP, MIN_CEILING, MIN_WALL_TOP, MAX_DIMENSION_OFFSET, MAX_SHEET_TEXT, MIN_SECTION_LENGTH, PROJECT_FIELDS, SET_FIELDS, SHEET_SCALES, SHEET_SIZES, SHEET_SLOTS, SHEET_SPLITS, MAX_OBJECT_SIZE, MAX_WALL_THICKNESS, MIN_HEIGHT, SHEET_KINDS, MIN_OBJECT_SIZE, MIN_WALL_THICKNESS, MIN_ZONE_SIZE, OBJECT_KINDS, OPENING_KINDS, OPENING_KIND_IDS, EDGE_TOLERANCE, PLAN_SIDES, type ObjectOption, type OpeningKind, type StairEdgeShape } from "@fm/domain";
 import { PRESET_NAMES, presetNamesOf } from "./preset-names";
 import { DEFAULT_ANGLES, FURNITURE_SETS, TILT_MAX, TILT_MIN } from "@fm/editor";
 import { isWireId, MAX_NAME_CHARS } from "@fm/protocol";
@@ -169,6 +169,8 @@ const guardSide = z.object({
   height: z.number().min(MIN_GUARD_HEIGHT).max(MAX_GUARD_HEIGHT).optional().describe(`Metres above the deck's top, ${m(MIN_GUARD_HEIGHT)} to ${m(MAX_GUARD_HEIGHT)} (default ${m(GUARD_HEIGHT)}); a wall closes a side only as tall; left out: kept`),
 }).strict();
 const deckSize = z.number().min(MIN_DECK_SIZE).max(MAX_SIZE);
+const roofWindowSize = z.number().positive().max(MAX_SIZE); // the domain refuses what I28 forbids, in its words
+const roofWindowPreset = z.enum(["small", "medium", "large", "wide"]);
 const areaSize = z.number().min(MIN_AREA_SIZE).max(MAX_SIZE);
 const deckFields = {
   name: name.optional().describe("The deck's name; default: the preset's, numbered when taken"),
@@ -321,7 +323,7 @@ export const SCHEMAS = {
   read_report: { sheet: sheetId.describe("A report's sheet id from get_drawing's sheets") },
   set_project_field: { key: fieldKey, value: z.string().max(MAX_FIELD_VALUE).describe('The new value; "" clears the field') },
   delete: {
-    ids: z.array(id).min(1).max(MAX_DELETE).describe("Wall, column, joint, room label, opening, dimension, deck, hole, named area, piece (object), section (its letter) or layout ids"),
+    ids: z.array(id).min(1).max(MAX_DELETE).describe("Wall, column, joint, room label, opening, dimension, deck, hole, roof window, named area, piece (object), section (its letter) or layout ids"),
     layout: layout.optional().describe("The layout a piece leaves; needed when ids holds a piece"),
   },
   add_deck: { preset: deckPreset.optional(), ...deckFields },
@@ -350,6 +352,19 @@ export const SCHEMAS = {
     width: deckSize.optional().describe("The new width along the deck's width; default: as it is"),
     depth: deckSize.optional().describe("The new depth along the deck's depth; default: as it is"),
     guard: guardSide.optional().describe("What all its sides have; what's left out is kept"),
+  },
+  add_roof_window: {
+    centre: point.describe("The window's centre on the plan in metres; y points up. It lies in one slope of a shed or gable, inside the walls' outer box"),
+    preset: roofWindowPreset.optional().describe(`A standard size: ${ROOF_WINDOW_PRESETS.map((p) => `${p.id} ${m(p.w)} × ${m(p.l)}`).join(", ")}; default ${DEFAULT_ROOF_WINDOW.id}`),
+    width: roofWindowSize.optional().describe(`Width across the slope in metres, ${m(ROOF_WINDOW_SIZES.w.min)} to ${m(ROOF_WINDOW_SIZES.w.max)}; over a preset's`),
+    length: roofWindowSize.optional().describe(`Length along the slope, its true length in metres, ${m(ROOF_WINDOW_SIZES.l.min)} to ${m(ROOF_WINDOW_SIZES.l.max)}; over a preset's`),
+  },
+  set_roof_window: {
+    window: id.describe("A roof window id from get_drawing's roof.windows"),
+    centre: point.optional().describe("The new centre on the plan; default: where it is"),
+    preset: roofWindowPreset.optional().describe("A standard size to resize it to, about its centre"),
+    width: roofWindowSize.optional().describe("The new width across the slope; default: as it is"),
+    length: roofWindowSize.optional().describe("The new length along the slope; default: as it is"),
   },
   add_area: {
     name: name.optional().describe("The area's name, as on its tag; default: the first free \"Area N\""),

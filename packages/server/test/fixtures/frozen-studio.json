@@ -1633,7 +1633,8 @@
     "w": 3,
     "d": 2.3
    }
-  }
+  },
+  "roofWindows": {}
  },
  "versions": {
   "joints": {
@@ -1739,7 +1740,8 @@
   "areas": {
    "studio-kitchen/a0": "studio-55",
    "studio-living/a0": "studio-56"
-  }
+  },
+  "roofWindows": {}
  },
  "receipts": {
   "studio-0": {

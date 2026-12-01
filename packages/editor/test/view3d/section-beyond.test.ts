@@ -444,7 +444,7 @@ describe("stairs", () => {
     storageStair: { along: 18 + 14, across: 50 + 8 },
     shipsLadder: { along: 24 + 14, across: 20 + 8 },
     alternatingTread: { along: 30 + 14, across: 24 + 8 },
-    rungLadder: { along: 26, across: 22 },
+    rungLadder: { along: 22, across: 18 }, // its rails' handhold posts stop at the 2.50 ceiling (samplelights.05), so, like the other stairs' full-height parts, the filter drops them
     spiralStair: { along: 101 + 186, across: 101 + 186 },
     winderStair: { along: 37, across: 31 }, // three winder blocks (their slanted sides show both ways), 8 straight, rails from the square's back
     storageSteps: { along: 2 + 2 + 2 + 2, across: 4 }, // 2 steps: risers, backs, drawer fronts and their pulls (steps.30); 2 sides each; no rails (steps.16)

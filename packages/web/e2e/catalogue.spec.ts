@@ -114,7 +114,7 @@ const RAIL: [string, string[]][] = [
   ["Bathroom", ["toilet", "bidet", "washbasin", "vanityUnit", "cornerBasin", "showerTray", "cornerShower", "bathtub", "washingMachine", "towelRail"]],
   ["Storage", ["wardrobe", "drawers", "storageChest", "shelf", "glassCabinet", "halfGlassCabinet", "tvUnit", "cornerWardrobe", "wallTv", "pegboard", "coatHooks", "coatStand"]],
   ["Sets", ["bedAndNightstands", "sofaAndRug"]],
-  ["Basic", ["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock"]],
+  ["Basic", ["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]],
   ["Stairs", ["stair", "openStair", "storageStair", "storageSteps", "winderStair", "shipsLadder", "alternatingTread", "rungLadder", "spiralStair"]],
   ["Floors", []], // floor finishes: cards by motif, not kind (finishes.08)
 ];
@@ -149,12 +149,12 @@ test("the palette's rail shows ten groups, one at a time, as a dark pill; 90 car
     expect(cards.map((c) => c.id), group).toEqual(ids); // only this group's cards
     all.push(...cards);
   }
-  expect(all).toHaveLength(99);
+  expect(all).toHaveLength(109);
   for (const gone of ["kitchenBlock", "bathroomBlock", "builtInDesk"]) expect(all.some((c) => c.id === gone)).toBe(false);
   // Floors shows its switch and a card per motif (checked in finishes.spec); the last group shown is Floors.
   await expect(page.getByTestId("finishes-switch")).toBeVisible();
 
-  const shaped: Record<string, number> = { nightstand: 20, washbasin: 20, toilet: 33, bidet: 33, plant: 78, palm: 90, fern: 132, rosette: 48, roundTable: 32, seatedRound: 32, roundBlock: 32, stool: 32, coatStand: 32, cornerShower: 10, cornerBasin: 3, cornerBlock: 3, cornerDesk: 6, cornerWardrobe: 6, cornerCounter: 6, cornerSofa: 6, roundRug: 32 };
+  const shaped: Record<string, number> = { nightstand: 20, washbasin: 20, toilet: 33, bidet: 33, plant: 78, palm: 90, fern: 132, rosette: 48, roundTable: 32, seatedRound: 32, roundBlock: 32, stool: 32, coatStand: 32, ceilingLight: 32, globePendant: 32, domePendant: 32, ceilingFan: 32, floorLamp: 32, tripodLamp: 32, cornerShower: 10, cornerBasin: 3, cornerBlock: 3, cornerDesk: 6, cornerWardrobe: 6, cornerCounter: 6, cornerSofa: 6, roundRug: 32 };
   // An aggregate fills its parts (seating.15): each chair's rectangle, then its table's shape, last; a set of N seats
   // draws N chairs, the desk with chair one.
   const sets = ["seatedDining", "seatedRound"];

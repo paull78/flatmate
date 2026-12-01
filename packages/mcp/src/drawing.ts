@@ -1,4 +1,4 @@
-import { areaM2, areaRoom, armsOf, assertNever, hasOption, inEveryLayout, OBJECT_OPTIONS, ceilingHeight, highSide, roofOf, roofCovering, outsideOf, roomWallsOf, sidesOf, columnOf, deckRefs, wallBodies, wallRange, orderedStates, shown, configsOf, cutHeight, deckViews, levels, slabArea, DEFAULT_WALL_THICKNESS, halfWallTop, heightsOf, dimensionLength, dimensionPoints, OPENING_KINDS, PROJECT_FIELDS, SET_FIELDS, SIDE_IDS, sheetListIsAutomatic, footprints, freeFloor, furnishedRooms, orphanLabelIds, quadCentre, sortedIds, UNDERLAY_ID, underlayRect, zoneBlocks, zoneExtent, zones, sideAt, sideField, type Deck, type GuardValue, type PlanSide, type Blocker, type Document, type Finish, type SideFinish, type Wall, type OpeningKind, type Side, type ZoneRef, type ObjectOption, offAxisAngle } from "@fm/domain";
+import { areaM2, areaRoom, armsOf, assertNever, hasOption, inEveryLayout, OBJECT_OPTIONS, ceilingHeight, roofWindowViews, highSide, roofOf, roofCovering, outsideOf, roomWallsOf, sidesOf, columnOf, deckRefs, wallBodies, wallRange, orderedStates, shown, configsOf, cutHeight, deckViews, levels, slabArea, DEFAULT_WALL_THICKNESS, halfWallTop, heightsOf, dimensionLength, dimensionPoints, OPENING_KINDS, PROJECT_FIELDS, SET_FIELDS, SIDE_IDS, sheetListIsAutomatic, footprints, freeFloor, furnishedRooms, orphanLabelIds, quadCentre, sortedIds, UNDERLAY_ID, underlayRect, zoneBlocks, zoneExtent, zones, sideAt, sideField, type Deck, type GuardValue, type PlanSide, type Blocker, type Document, type Finish, type SideFinish, type Wall, type OpeningKind, type Side, type ZoneRef, type ObjectOption, offAxisAngle } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { sectionLines, type SectionLine } from "./section-lines";
 import { sheetLines, type SheetLine } from "./sheet-lines";
@@ -120,7 +120,8 @@ export type RoomSummary = {
   holes?: { outline: XY[]; floor?: XY[] }[];
   freeFloor?: Record<string, number | null>;
 };
-export type RoofSummary = { shape: "shed" | "gable"; falls: "lower" | "upper" | "left" | "right"; lowSide: number; pitch: number; highSide: number; overhang: number; covering?: Finish };
+export type RoofWindowSummary = { id: string; centre: XY; width: number; length: number; slope: "lower" | "upper" | "left" | "right" };
+export type RoofSummary = { shape: "shed" | "gable"; falls: "lower" | "upper" | "left" | "right"; lowSide: number; pitch: number; highSide: number; overhang: number; covering?: Finish; windows?: RoofWindowSummary[] };
 
 const WORD_OF_FALLS = { "-y": "lower", "+y": "upper", "-x": "left", "+x": "right" } as const;
 
@@ -136,7 +137,9 @@ function roofSummary(doc: Document): RoofSummary | null {
   const r = roofOf(doc);
   if (r.shape === "flat") return null;
   const covering = roofCovering(doc); // the roof's covering, when it has one (surfaces step 14)
-  return { shape: r.shape, falls: WORD_OF_FALLS[r.falls], lowSide: round(r.height, 3), pitch: round(r.pitch, 1), highSide: round(highSide(doc), 3), overhang: round(r.overhang, 3), ...(covering ? { covering } : {}) };
+  // Its roof windows, each with the slope it lies in, named as `falls` is (roofwin.10); left out with none.
+  const windows = roofWindowViews(doc).map((v): RoofWindowSummary => ({ id: v.id, centre: xy(v.at), width: round(v.w, 3), length: round(v.l, 3), slope: WORD_OF_FALLS[v.slope] }));
+  return { shape: r.shape, falls: WORD_OF_FALLS[r.falls], lowSide: round(r.height, 3), pitch: round(r.pitch, 1), highSide: round(highSide(doc), 3), overhang: round(r.overhang, 3), ...(covering ? { covering } : {}), ...(windows.length > 0 ? { windows } : {}) };
 }
 
 export type DrawingSummary = {

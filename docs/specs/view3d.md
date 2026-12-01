@@ -53,7 +53,7 @@ A `Face3d` is a flat ring with holes, a colour, its owner (`itemKey`, as `wall/<
 - **Shading.** Flat colour per face: the top shade facing up, else lit or shaded by its direction to the light (`sideShade`).
 - **Ties.** A panel (a door front, a handle, a hob ring) stands 0.5 mm off its face, 0.25 mm more for each panel it overlaps. A pattern sits 1 mm above its floor (`patternLift`).
 
-`sceneFaces` (`view3d/scene-faces.ts`) gives floors, the walls not hidden, decks, guards and pieces, then the roof when shown and the trailer. The ground is drawn apart, first.
+`sceneFaces` (`view3d/scene-faces.ts`) gives floors, the walls not hidden, decks, guards and pieces, then the roof when shown (its roof windows with it, [roofs.md](roofs.md#the-roof-in-3d)) and the trailer. The ground is drawn apart, first.
 
 ## Walls in 3D
 
@@ -71,7 +71,7 @@ A wall is its mitred plan outline ([walls-rooms.md](walls-rooms.md)) raised from
 
 The long sides are the traced boundaries of the wall cells, with jambs, sills under windows and a threshold under a door in its floor's colour. Openings are kept to the wall's clear span (`wall-spans.ts`), so none reaches into a corner; one under 0.10 m tall is not cut. Long sides draw in their finishes' bands ([finishes.md](finishes.md)); under a slope a full wall is cut under the roof's planes ([roofs.md](roofs.md)).
 
-**Joint caps.** At a joint of three or more walls, the share held by a shorter wall is empty above its top. Where a wall's share sits below both of its neighbours in `jointOrder`, the lower neighbour carries it as a cap from the shorter wall's top to its own (`jointCaps` in `view3d/joint-caps.ts`; a tie goes to the lower wall ID). Tops are compared at the joint (`wallTopAt`). A cap is part of its owner's `WallItem.caps`, drawn and hidden with it. An L joint has no caps.
+**Joint caps.** At a joint of three or more walls, the share held by a shorter wall is empty above its top. Where a wall's share sits below both of its neighbours in `jointOrder`, the lower neighbour carries it as a cap from the shorter wall's top to its own (`jointCaps` in `view3d/joint-caps.ts`; a tie goes to the lower wall ID). Tops are compared at the joint (`wallTopAt`). A cap is part of its owner's `WallItem.caps`, drawn and hidden with it (`capFaces` in `view3d/cap-faces.ts`): the cap face lying in one of its owner's long sides takes that side's bands and pattern, as [finishes.md](finishes.md) says, and its other faces the wall's grey. An L joint has no caps.
 
 **No seams.** `wallSeams` (`view3d/wall-seams.ts`) runs on the faces a scene shows, so a split wall, plain or in one finish, or a cap over a partition, reads as one flat wall:
 
@@ -82,9 +82,10 @@ A wall's own faces take part: those in the plain wall or selected colours, and t
 
 ## Pieces' parts
 
-The box stays the rule: fit, collisions, zones, headroom and selection see only the box or drawn shape; parts are a picture inside it. `faces3d` draws a stair's body ([stairs.md](stairs.md)), else a kind's own faces (plants, the clock, the washing machine, taps: `ownFaces`), else its parts (`partSolids` in `view3d/parts/solids.ts`).
+The box stays the rule: fit, collisions, zones, headroom and selection see only the box or drawn shape; parts are a picture inside it. `faces3d` draws a stair's body ([stairs.md](stairs.md)), else a kind's own faces (plants, the clock, the washing machine, taps, the ceiling fan's blades, the tripod lamp's legs, the globe and dome pendants' bodies: `ownFaces`), else its parts (`partSolids` in `view3d/parts/solids.ts`).
 
-- **The table.** `APPEARANCE` (`view3d/parts/index.ts`) maps every live furniture kind to `(config, w, d, h, options, arms, flue) → Part[]`. A kind without an entry is one plain box.
+- **The table.** `APPEARANCE` (`view3d/parts/index.ts`) maps every live furniture kind to `(config, w, d, h, options, arms, stem) → Part[]`. A kind without an entry is one plain box.
+- **Stems.** A wood stove's flue and a ceiling light's or fan's rod run from the piece's top to `stemTop` on its 3D item: the underside of the lowest deck over its centre above its top, else the ceiling or roof over its centre. A stem is drawn, never a solid, and takes no part in fit. Under a slope a hung piece's top is the lowest point over its footprint, so its stem reaches the roof over its centre.
 - **Parts.** An upright prism: a `box`, a 12-sided `cylinder` inscribed in its box, the piece's own `outline`, or a convex `ring`, built in the piece's local frame (`view3d/local-frame.ts`: x across, y from the front at −d/2 to the back, z up from its bottom). Parts are convex by convention.
 - **Sizes by rule** (`parts/sizes.ts`). Legs, frames, arms, plinths and worktops keep a real size capped by a share of the box (`capped`), at every size and every step of the flip; tops, seats and cushions span the rest. A repeated part is counted from the size (`countOf`), at most 8 (`MAX_REPEAT`).
 - **Shared with the plan.** `sofaArm`, `sofaSeats` and `bedPillows` (`view/piece-counts.ts`), and the domain's `MURPHY_MATTRESS_INSET`.

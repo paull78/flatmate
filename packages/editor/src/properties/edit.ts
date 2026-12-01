@@ -15,6 +15,7 @@ import { openFinishRow } from "./open-finish";
 import { columnFieldCommand } from "./column";
 import { deckFieldCommand } from "./deck";
 import { holeFieldCommand } from "./hole";
+import { roofWindowFieldCommand } from "./roof-window";
 import { objectFieldCommand } from "./object";
 import { openingFieldCommand } from "./opening";
 import { properties } from "./view";
@@ -96,6 +97,8 @@ function fieldCommand(state: EditorState, fieldId: string, value: string): Field
     case "ceilings":
     case "sheets":
       return null;
+    case "roofWindows":
+      return roofWindowFieldCommand(ref.id, fieldId, value);
     default:
       return assertNever(ref.table);
   }

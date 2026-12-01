@@ -2,8 +2,8 @@ import { isRecord } from "./util";
 
 // Layout states (spec: layouts) added states, objects, placements and openings (layout-states.39); the sheet cycle added the
 // title block's project fields (sheet.02), the dims cycle placed dimensions, the import cycle the plan underlay and the
-// heights cycle the ceiling (heights.28), the decks cycle the decks, shared like walls (decks.03), the sheetset cycle the sheets (sheetset.02), the section cycle the sections (section.09), the areas cycle the named areas (areas.05).
-export const TABLE_NAMES = ["joints", "walls", "zoneLabels", "decks", "deckHoles", "states", "objects", "placements", "openings", "dimensions", "projectFields", "underlays", "logos", "ceilings", "sheets", "sections", "areas"] as const;
+// heights cycle the ceiling (heights.28), the decks cycle the decks, shared like walls (decks.03), the sheetset cycle the sheets (sheetset.02), the section cycle the sections (section.09), the areas cycle the named areas (areas.05), the roofwin cycle the roof windows.
+export const TABLE_NAMES = ["joints", "walls", "zoneLabels", "decks", "deckHoles", "states", "objects", "placements", "openings", "dimensions", "projectFields", "underlays", "logos", "ceilings", "sheets", "sections", "areas", "roofWindows"] as const;
 
 /** From the list, so a table can't be named without being in it: the wire and the stores loop over TABLE_NAMES. */
 export type TableName = (typeof TABLE_NAMES)[number];
@@ -44,11 +44,11 @@ export function patchWrites(p: Patch): EntityKey[] {
 }
 
 export function emptyStored(): StoredDocument {
-  return { joints: {}, walls: {}, zoneLabels: {}, decks: {}, deckHoles: {}, states: {}, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {} };
+  return { joints: {}, walls: {}, zoneLabels: {}, decks: {}, deckHoles: {}, states: {}, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {} };
 }
 
 export function emptyVersions(): VersionMap {
-  return { joints: {}, walls: {}, zoneLabels: {}, decks: {}, deckHoles: {}, states: {}, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {} };
+  return { joints: {}, walls: {}, zoneLabels: {}, decks: {}, deckHoles: {}, states: {}, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {} };
 }
 
 /** A copy of every table (rows shared), so a patch can write into it without touching the input. */
@@ -71,6 +71,7 @@ function copyTables<T>(doc: Record<TableName, Record<string, T>>): Record<TableN
     sheets: { ...doc.sheets },
     sections: { ...doc.sections },
     areas: { ...doc.areas },
+    roofWindows: { ...doc.roofWindows },
   };
 }
 

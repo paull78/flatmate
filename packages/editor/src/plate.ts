@@ -14,6 +14,7 @@ import { holeReason } from "./tools/hole-tool";
 import { ADVICE, ghostAdvice } from "./tools/ghost-advice";
 import { reasonOfGhost } from "./tools/object-tool";
 import { openingReason } from "./tools/opening-tool";
+import { roofWindowReason } from "./tools/roof-window-tool";
 import type { SelectToolState } from "./tools/types";
 import { wallReason } from "./tools/wall-tool";
 
@@ -82,6 +83,8 @@ export function liveReason(state: EditorState): Reason | null {
       return preview?.ok === false ? () => wallReason(state, preview) : null;
     }
     case "opening": {
+      const roof = tool.state.roofWindow;
+      if (roof) return roof.ok ? null : () => roofWindowReason(state, roof);
       const preview = tool.state.preview;
       return preview?.ok === false ? () => openingReason(state, preview) : null;
     }

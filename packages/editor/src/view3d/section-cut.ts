@@ -6,7 +6,7 @@ import { partSolids } from "./parts/solids";
 import { STYLE_3D } from "./style";
 import type { Item3d, PieceItem, Ring, WallItem } from "./types";
 import { solidAt, traceCells, uniqueSorted, type Pair, type Span } from "./wall-faces";
-import { roofBands, underCeilingLine, type SectionPlane } from "./section-roof";
+import { roofBands, roofWindowCut, underCeilingLine, type SectionPlane } from "./section-roof";
 
 // What the plane of a section passes through, as a picture in metres: x along the line, y up.
 //
@@ -209,11 +209,15 @@ export function sectionCut(frame: SectionFrame, items: readonly Item3d[], ceilin
     ...items.flatMap((item) => (item.item === "piece" ? pieceCut(frame, item) : [])).flatMap((r) => outlined(r, furniture, furnitureLine, furnitureWidth)),
     ...items.flatMap((item) => (item.item === "wall" ? panesOf(frame, item) : [])).flatMap((r) => outlined(r, pane, paneLine, paneWidth)),
     ...(roof ? [...dark.flatMap((d) => sloped(d, roof)), ...roofBands(roof.planes, roof.stretches, SECTION_BAND).map((points): Primitive => ({ kind: "polygon", points, holes: [], color: cut }))] : dark),
+    ...(roof ? roof.windows.flatMap((w) => roofWindowCut(roof.planes, w, SECTION_BAND, cut, paneLine, paneWidth)) : []),
   ];
 }
 
-/** The ceiling's planes in the section's frame and the stretches of the line the roof covers (roofs.14). */
-export type SectionRoof = { planes: readonly SectionPlane[]; stretches: readonly Interval[] };
+/**
+ * The ceiling's planes in the section's frame, the stretches of the line the roof covers (roofs.14), roof windows left
+ * out, and the stretches of the roof windows the line crosses (roofwin.08).
+ */
+export type SectionRoof = { planes: readonly SectionPlane[]; stretches: readonly Interval[]; windows: readonly Interval[] };
 
 /** A dark shape clipped under the sloped ceiling; its holes (openings) lie under it and stay. */
 function sloped(p: Primitive, roof: SectionRoof): Primitive[] {

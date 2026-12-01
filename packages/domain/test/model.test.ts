@@ -7,11 +7,11 @@ describe("model", () => {
   it("starts with one state, s0 \"Layout\", and nothing else (layout-states.39)", () => {
     expect(emptyDocument()).toEqual({
       joints: {}, walls: {}, zoneLabels: {}, decks: {}, deckHoles: {},
-      states: { s0: { id: "s0", name: "Layout", order: 0 } }, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {},
+      states: { s0: { id: "s0", name: "Layout", order: 0 } }, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {},
     });
   });
 
-  it("OBJECT_KINDS has eighty-eight kinds in spec order; seven have two configurations; chair and the blocks have no use zone", () => {
+  it("OBJECT_KINDS has ninety-eight kinds in spec order; seven have two configurations; chair and the blocks have no use zone", () => {
     expect(OBJECT_KINDS.map((k) => k.id)).toEqual([
       "bed", "mattress", "liftBed", "loftBed", "builtInTable", "builtInDesk", "murphyBed", "sofaBed", "sofa", "armchair", "coffeeTable", "foldingTable", "extendingTable", "roundTable",
       "desk", "deskSet", "kitchenBlock", "hobUnit", "sinkUnit", "counter", "fridge", "dishwasher", "ovenColumn", "wallCabinet",
@@ -25,6 +25,7 @@ describe("model", () => {
       "beam", // beams and collar ties (spec beams)
       "picture", "mirror", "clock", "wallTv", "pegboard", "coatHooks", "coatStand", // hung on a wall, and a coat stand (spec hangings)
       "glassCabinet", "halfGlassCabinet", // tall bookcases with glass doors
+      "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp", // lights and fans (spec lights)
     ]);
     expect(OBJECT_KINDS.filter((k) => k.configs.length === 2).map((k) => k.id)).toEqual(["liftBed", "builtInTable", "builtInDesk", "murphyBed", "sofaBed", "foldingTable", "extendingTable"]);
     expect(kindOf("murphyBed")?.configs).toEqual([

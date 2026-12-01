@@ -1,4 +1,4 @@
-import { type Arms, type Command, type Document, type DomainError, type EntityRef, type MotifId, type Opening, type Range, type ResizeSide, type Side, type StairEdge, type StairEdgeShape, type StairLanding, type StairRequest } from "@fm/domain";
+import { type Arms, type Command, type Document, type DomainError, type EntityRef, type MotifId, type Opening, type Range, type RoofWindowView, type ResizeSide, type Side, type StairEdge, type StairEdgeShape, type StairLanding, type StairRequest } from "@fm/domain";
 import { assertNever, type EntityKey, type Point } from "@fm/protocol";
 import type { Arm } from "../snapping/arm-drag";
 import type { Strip } from "../snapping/zone-drag";
@@ -35,6 +35,8 @@ export type DragTarget =
   | { kind: "deckSide"; deckId: string; side: ResizeSide } // a selected deck's side grip: that side moves, the opposite stays
   | { kind: "hole"; holeId: string } // a selected hole's body, at the floor: moves it (stairwell.19)
   | { kind: "holeSide"; holeId: string; side: ResizeSide } // a selected hole's side grip
+  | { kind: "roofWindow"; roofWindowId: string } // a selected roof window's body: moves it (roofwin.09)
+  | { kind: "roofWindowSide"; roofWindowId: string; side: ResizeSide } // a selected roof window's side grip
   | { kind: "area"; areaId: string } // a selected named area's tag or body: moves it (areas.29)
   | { kind: "areaSide"; areaId: string; side: ResizeSide } // a selected area's side grip
   | { kind: "sectionEnd"; sectionId: string; end: "a" | "b" } // a selected section's end grip: that end moves
@@ -65,6 +67,8 @@ export type DragTry =
   | { kind: "deckSize"; at: Point; w: number; d: number } // a deck side's new centre and size
   | { kind: "holeMove"; at: Point } // a hole's new centre
   | { kind: "holeSize"; at: Point; w: number; d: number } // a hole side's new centre and size
+  | { kind: "roofWindowMove"; at: Point } // a roof window's new centre
+  | { kind: "roofWindowSize"; at: Point; w: number; l: number } // a roof window side's new centre, width and length
   | { kind: "areaMove"; at: Point } // a named area's new centre
   | { kind: "areaSize"; at: Point; w: number; d: number } // an area side's new centre and size
   | { kind: "sectionEnd"; at: Point } // a section end's new place
@@ -175,7 +179,9 @@ export type ObjectToolState = {
 // The opening a click on the wall under the pointer would add (spec: openings), ok when it fits; null off every wall.
 /** `refused`: why the level can't place it at all (a door on the shell seen from a loft, sills.06), else null. */
 export type OpeningPreview = { opening: Opening; ok: boolean; refused: string | null };
-export type OpeningToolState = { kind: "idle"; preview: OpeningPreview | null };
+/** The roof window a click over the roof would add (roofwin.17), ok when it fits; null off the roof. */
+export type RoofWindowPreview = { view: RoofWindowView; ok: boolean };
+export type OpeningToolState = { kind: "idle"; preview: OpeningPreview | null; roofWindow: RoofWindowPreview | null };
 
 // Spec §Placing (dims.04): A, then B, then the offset; Esc steps back one stage.
 export type DimensionToolState =
@@ -235,7 +241,7 @@ export function idleTool(name: ToolName): ToolState {
     case "object":
       return { name: "object", state: { kind: "idle", ghost: null, rotation: 0, pressing: null, stair: null, preview: null, offer: null } };
     case "opening":
-      return { name: "opening", state: { kind: "idle", preview: null } };
+      return { name: "opening", state: { kind: "idle", preview: null, roofWindow: null } };
     case "dimension":
       return { name: "dimension", state: { kind: "idle" } };
     case "column":

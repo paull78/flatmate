@@ -39,7 +39,9 @@ export function readDrawing(text: string): { name: string | null; stored: Stored
     return null;
   }
   if (!isRecord(body)) return null;
-  const stored = parseStoredDocument(body.doc);
+  // A file saved before roof windows has no roofWindows table: it opens with none; any other missing table is still
+  // refused, so a cut-off file isn't read as an empty drawing (roofwin.20).
+  const stored = parseStoredDocument(isRecord(body.doc) ? { roofWindows: {}, ...body.doc } : body.doc);
   if (stored === null) return null;
   return { name: typeof body.name === "string" && body.name !== "" ? body.name : null, stored };
 }

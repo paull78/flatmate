@@ -4,6 +4,7 @@ import type { Document } from "../src/model";
 import { areaM2, areaRoom } from "../src/queries/areas";
 import { clearanceWarnings } from "../src/queries/clearance";
 import { placementRoom } from "../src/queries/footprints";
+import { placementRange } from "../src/queries/vertical";
 import { freeFloor, furnishedRooms } from "../src/queries/free-floor";
 import { wallChain, wallSideRooms } from "../src/queries/helpers";
 import { levels, openingShown, placementLevel, shownAt, type Level } from "../src/queries/levels";
@@ -159,6 +160,31 @@ const ROWS: { name: string; check: () => void }[] = [
     check: () => {
       const well = (deck: string | null, x: number, y: number) => execute(levelsHouse(), { type: "placeObject", opId: "ww", state: STATE, object: { kind: "wheelWell", size: { w: 0.9, d: 0.4 } }, at: { x, y }, deck });
       expect([well(PLATFORM, 6.6, 1).ok, well(LOFT, 3, 3).ok, well(null, 3, 3).ok]).toEqual([false, false, true]);
+    },
+  },
+  {
+    name: "fan rule: measured from the top of the surface the fan stands on (I27, lights.06)",
+    check: () => {
+      // Two Low profile fans under the 5.20 m ceiling, one on the loft (top 2.45), one on the floor; 0.90 m tall, the
+      // loft's hangs from 4.30, 1.85 m above its top: refused there, kept on the floor.
+      const fanAt = (opId: string, centre: { x: number; y: number }, deck: string | null) =>
+        ({ type: "placeObject" as const, opId, state: STATE, object: { kind: "ceilingFan", preset: "Low profile" }, at: { x: centre.x, y: centre.y + 0.66 }, deck });
+      const doc = run(levelsShell(), fanAt("lf", { x: 1.2, y: 3 }, LOFT), fanAt("ff", { x: 5, y: 3 }, null));
+      const taller = (id: string) => ({ type: "setObjectSize" as const, objectId: id, w: 1.32, d: { standard: 1.32 }, h: { standard: 0.9 } });
+      expect(execute(doc, taller("lf/o0")).ok).toBe(false);
+      expect(execute(doc, taller("ff/o0")).ok).toBe(true);
+    },
+  },
+  {
+    name: "floor lamps: measured from what they stand on; a loft's takes no free floor from the room (lights step 12)",
+    check: () => {
+      const lamp = (opId: string, centre: { x: number; y: number }, deck: string | null) =>
+        ({ type: "placeObject" as const, opId, state: STATE, object: { kind: "floorLamp" }, at: { x: centre.x, y: centre.y + 0.2 }, deck });
+      const shell = levelsShell();
+      const doc = run(shell, lamp("pl", { x: 6.9, y: 2 }, PLATFORM), lamp("ll", { x: 1.2, y: 2 }, LOFT));
+      expect([placementRange(doc, "pl/p0"), placementRange(doc, "ll/p0")].map((r) => [r?.bottom, r?.top].map((v) => Math.round((v ?? NaN) * 100) / 100))).toEqual([[0.45, 2.05], [2.45, 4.05]]);
+      const onlyLoft = run(shell, lamp("ll", { x: 1.2, y: 2 }, LOFT));
+      expect(furnishedRooms(onlyLoft).size).toBe(0);
     },
   },
 ];

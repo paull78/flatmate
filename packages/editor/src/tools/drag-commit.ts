@@ -1,4 +1,4 @@
-import { armsOf, columnOf, deckView, execute, holeView, type Command, type Document, type DomainError } from "@fm/domain";
+import { armsOf, columnOf, deckView, execute, holeView, roofWindowView, type Command, type Document, type DomainError } from "@fm/domain";
 import { assertNever, type EntityKey } from "@fm/protocol";
 import { widthSide } from "../snapping/resize";
 import { zoneFrame } from "../snapping/zone-drag";
@@ -47,6 +47,10 @@ export function tryCommand(target: DragTarget, tried: DragTry): Command | null {
       return target.kind === "hole" ? { type: "setDeckHole", holeId: target.holeId, at: tried.at } : null;
     case "holeSize":
       return target.kind === "holeSide" ? { type: "setDeckHole", holeId: target.holeId, at: tried.at, w: tried.w, d: tried.d } : null;
+    case "roofWindowMove":
+      return target.kind === "roofWindow" ? { type: "setRoofWindow", id: target.roofWindowId, at: tried.at } : null;
+    case "roofWindowSize":
+      return target.kind === "roofWindowSide" ? { type: "setRoofWindow", id: target.roofWindowId, at: tried.at, w: tried.w, l: tried.l } : null;
     case "columnMove": // only the centre: the size and angle are typed (pillars.14)
       return target.kind === "column" ? { type: "setColumn", wallId: target.wallId, at: tried.at } : null;
     case "sectionEnd":
@@ -123,6 +127,11 @@ function zeroMove(doc: Document, target: DragTarget): Command {
     case "holeSide": { // as it is; a gone hole is refused as notFound
       const hole = holeView(doc, target.holeId)?.hole;
       return { type: "setDeckHole", holeId: target.holeId, at: hole?.at ?? { x: 0, y: 0 }, ...(target.kind === "holeSide" && hole ? { w: hole.w, d: hole.d } : {}) };
+    }
+    case "roofWindow":
+    case "roofWindowSide": { // as it is; a gone window is refused as notFound
+      const v = roofWindowView(doc, target.roofWindowId);
+      return { type: "setRoofWindow", id: target.roofWindowId, at: v?.at ?? { x: 0, y: 0 }, ...(target.kind === "roofWindowSide" && v ? { w: v.w, l: v.l } : {}) };
     }
     case "area":
     case "areaSide": { // as it is; the origin for a gone area, which the domain refuses as notFound

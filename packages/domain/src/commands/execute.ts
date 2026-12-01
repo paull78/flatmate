@@ -8,6 +8,7 @@ import { addDeck, setDeck } from "./decks";
 import { setDeckFinish } from "./deck-finish";
 import { resetWallSide, setOutsideFinish, setRoomWallFinishes, setWallFinish, setWallSide } from "./wall-finish";
 import { addDeckHole, setDeckHole } from "./deck-holes";
+import { addRoofWindow, setRoofWindow } from "./roof-windows";
 import { deleteEntities } from "./delete-entities";
 import { addDimension, setDimensionOffset } from "./dimensions";
 import { duplicatePlacements } from "./duplicate";
@@ -70,6 +71,8 @@ function run(doc: Document, cmd: Command): CommandResult {
     case "setDeck": return setDeck(doc, cmd);
     case "addDeckHole": return addDeckHole(doc, cmd);
     case "setDeckHole": return setDeckHole(doc, cmd);
+    case "addRoofWindow": return addRoofWindow(doc, cmd);
+    case "setRoofWindow": return setRoofWindow(doc, cmd);
     case "placeColumn": return placeColumn(doc, cmd);
     case "setColumn": return setColumn(doc, cmd);
     case "setStairReaches": return setStairReaches(doc, cmd);
@@ -152,6 +155,8 @@ function commandIds(cmd: Command): string[] {
     case "setDeck": return [cmd.deckId];
     case "addDeckHole": return []; // the opId and the deck are checked by the command
     case "setDeckHole": return [cmd.holeId];
+    case "addRoofWindow": return []; // the opId is checked by the command
+    case "setRoofWindow": return [cmd.id];
     case "placeColumn": return []; // the opId is checked by the command
     case "setColumn": return [cmd.wallId];
     case "labelZone": return [cmd.id];

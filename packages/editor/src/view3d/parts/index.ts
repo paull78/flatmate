@@ -7,12 +7,13 @@ import { SIT_AND_EAT } from "./sit-and-eat";
 import { SLEEP } from "./sleep";
 import { STORAGE } from "./storage";
 import { HUNG } from "./hung";
+import { LIGHTS } from "./lights";
 import { boxOf, type Appearance, type AppearanceTable } from "./types";
 
 // Every live furniture kind's look in 3D, in one table (parts.09): real parts, or `boxOf(slot)`. Stairs draw their own
 // bodies (stairs.39); retired kinds and unknown ones fall back to a plain box.
 
-export const APPEARANCE: AppearanceTable = new Map([...SLEEP, ...SIT_AND_EAT, ...SETS, ...CORNERS, ...KITCHEN, ...BATHROOM, ...STORAGE, ...BASIC, ...HUNG]);
+export const APPEARANCE: AppearanceTable = new Map([...SLEEP, ...SIT_AND_EAT, ...SETS, ...CORNERS, ...KITCHEN, ...BATHROOM, ...STORAGE, ...BASIC, ...HUNG, ...LIGHTS]);
 
 const PLAIN = boxOf("plain");
 

@@ -24,8 +24,10 @@ import { logoViolations } from "./logo";
 import { underlayViolations } from "./underlay";
 import { parseSection } from "./shape-sections";
 import { parseArea } from "./shape-areas";
+import { parseRoofWindow } from "./shape-roof-windows";
 import { sectionViolations } from "./validate-sections";
 import { areaViolations } from "./validate-areas";
+import { roofWindowViolations } from "./roof-windows";
 import { sheetViolations } from "./validate-sheets";
 import { openingViolations } from "./validate-openings";
 
@@ -109,6 +111,7 @@ function shapeViolations(doc: Document): Violation[] {
       case "sheets": rows("sheets", doc.sheets, parseSheet); break;
       case "sections": rows("sections", doc.sections, parseSection); break;
       case "areas": rows("areas", doc.areas, parseArea); break;
+      case "roofWindows": rows("roofWindows", doc.roofWindows, parseRoofWindow); break;
       default: assertNever(table);
     }
   }
@@ -238,6 +241,7 @@ export function validateDocument(doc: Document): Result<void, Violation[]> {
   out.push(...underlayViolations(doc));
   out.push(...logoViolations(doc));
   out.push(...ceilingViolations(doc));
+  if (wallsOk) out.push(...roofWindowViolations(doc)); // the walls' box needs well-formed walls (roofwin.21)
   out.push(...stairViolations(doc));
   out.push(...sheetViolations(doc));
   out.push(...sectionViolations(doc));

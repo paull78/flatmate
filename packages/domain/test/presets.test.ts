@@ -76,6 +76,16 @@ const DEFAULT_PRESETS: Readonly<Record<string, string>> = {
   coatStand: "45",
   glassCabinet: "80",
   halfGlassCabinet: "80",
+  ceilingLight: "Flush",
+  globePendant: "Globe",
+  domePendant: "Dome",
+  linearPendant: "120",
+  trackLight: "120",
+  wallLight: "Wall light",
+  candleSconce: "Single",
+  floorLamp: "Standard",
+  tripodLamp: "Tripod",
+  ceilingFan: "Standard",
 };
 
 describe("size presets (spec Size presets, AC-08)", () => {

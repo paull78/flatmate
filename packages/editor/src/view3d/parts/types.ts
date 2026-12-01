@@ -26,10 +26,10 @@ export type Part =
 /**
  * A kind's parts in a configuration at a size, with what the object's `options` add (none when left out, library.10):
  * a desk's computer stands on its top, above h (seating.12: drawn, never fitted); an `L` piece's `arms` (the object's,
- * else its kind's default, catalog.17); `flue`, the top of a kind's flue above the piece's bottom when its item gives one
+ * else its kind's default, catalog.17); `stem`, the top of a kind's stem (a stove's flue, a hung light's rod) above the piece's bottom when its item gives one
  * (pieces.08), drawn above `h`.
  */
-export type Appearance = (config: string, w: number, d: number, h: number, options?: ObjectOptions, arms?: Arms, flue?: number) => readonly Part[];
+export type Appearance = (config: string, w: number, d: number, h: number, options?: ObjectOptions, arms?: Arms, stem?: number) => readonly Part[];
 /** A group of kinds' appearances, by kind ID. */
 export type AppearanceTable = ReadonlyMap<string, Appearance>;
 

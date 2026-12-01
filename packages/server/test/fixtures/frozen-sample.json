@@ -141,7 +141,8 @@
   "ceilings": {},
   "sheets": {},
   "sections": {},
-  "areas": {}
+  "areas": {},
+  "roofWindows": {}
  },
  "versions": {
   "joints": {
@@ -178,7 +179,8 @@
   "ceilings": {},
   "sheets": {},
   "sections": {},
-  "areas": {}
+  "areas": {},
+  "roofWindows": {}
  },
  "receipts": {
   "seed-0": {

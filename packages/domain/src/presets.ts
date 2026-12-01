@@ -271,4 +271,42 @@ export const COAT_HOOKS_PRESETS: readonly Preset[] = [0.6, 0.9, 1.2].map((w) => 
 /** The glass cabinets' sizes (the user's request after hangings): one door at 40, two at 80, 30 deep, 2.02 tall. */
 export const GLASS_CABINET_PRESETS: readonly Preset[] = [0.4, 0.8].map((w) => withHeight(preset(String(cm(w)), w, standard(0.3)), 2.02));
 export const COAT_STAND_PRESETS: readonly Preset[] = [withHeight(preset("45", 0.45, standard(0.45)), 1.75), withHeight(preset("50", 0.5, standard(0.5)), 1.85)];
+
+/** A ceiling fan (lights.05): by its blades' sweep (42, 52 and 60 inches), hung; a low-profile fan hugs the ceiling. */
+export const CEILING_FAN_PRESETS: readonly Preset[] = [
+  withHeight(preset("Standard", 1.32, standard(1.32)), 0.4, "ceiling"),
+  withHeight(preset("Small", 1.07, standard(1.07)), 0.4, "ceiling"),
+  withHeight(preset("Large", 1.52, standard(1.52)), 0.4, "ceiling"),
+  withHeight(preset("Low profile", 1.32, standard(1.32)), 0.25, "ceiling"),
+];
+
+/** Pendants (lights.09, .13): hung, by their diameter; a pendant's height is its drop, cord and shade. */
+export const GLOBE_PENDANT_PRESETS: readonly Preset[] = [
+  withHeight(preset("Globe", 0.3, standard(0.3)), 0.8, "ceiling"),
+  withHeight(preset("Large globe", 0.45, standard(0.45)), 0.8, "ceiling"),
+];
+export const DOME_PENDANT_PRESETS: readonly Preset[] = [
+  withHeight(preset("Dome", 0.4, standard(0.4)), 0.8, "ceiling"),
+  withHeight(preset("Small dome", 0.25, standard(0.25)), 0.7, "ceiling"),
+];
+/** A linear pendant (lightlook.03): by its length in cm, as the track; its height is its drop, cords and bar. */
+export const LINEAR_PENDANT_PRESETS: readonly Preset[] = [1.2, 0.9, 1.5].map((w) => withHeight(preset(String(cm(w)), w, standard(0.1)), 0.8, "ceiling"));
+/** A track of spots (lights.09): by its length in cm, as the radiators are named. */
+export const TRACK_LIGHT_PRESETS: readonly Preset[] = [1.2, 0.6, 2].map((w) => withHeight(preset(String(cm(w)), w, standard(0.1)), 0.15, "ceiling"));
+
+/** Wall lights (lights.09): hung on a wall at an elevation, a sconce single or double. */
+export const WALL_LIGHT_PRESETS: readonly Preset[] = [hung("Wall light", 0.12, 0.12, 0.22, 1.7)];
+export const CANDLE_SCONCE_PRESETS: readonly Preset[] = [hung("Single", 0.15, 0.18, 0.35, 1.6), hung("Double", 0.35, 0.18, 0.35, 1.6)];
+/** Floor lamps (lights.09): on the floor, by their shade's or legs' spread. */
+export const FLOOR_LAMP_PRESETS: readonly Preset[] = [withHeight(preset("Standard", 0.4, standard(0.4)), 1.6)];
+export const TRIPOD_LAMP_PRESETS: readonly Preset[] = [withHeight(preset("Tripod", 0.55, standard(0.55)), 1.55)];
+
+/** A flush ceiling light (lights.05, .09): a disc hung from what is over it, by its diameter. */
+export const CEILING_LIGHT_PRESETS: readonly Preset[] = [
+  withHeight(preset("Flush", 0.35, standard(0.35)), 0.12, "ceiling"),
+  withHeight(preset("Large", 0.6, standard(0.6)), 0.12, "ceiling"),
+];
 export const TOWEL_RAIL_PRESETS: readonly Preset[] = [hung("Small", 0.5, 0.1, 0.8, 0.15), hung("Medium", 0.5, 0.1, 1.2, 0.15), hung("Tall", 0.6, 0.1, 1.5, 0.15)];
+
+/** The sizes a roof window may have, in metres (roofwin.04): across its slope, and along it in true length. */
+export const ROOF_WINDOW_SIZES = { w: { min: 0.3, max: 2 }, l: { min: 0.3, max: 2.5 } } as const;

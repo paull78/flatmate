@@ -117,7 +117,7 @@ People and Claude name a side by where it faces on the plan at the deck's curren
 
 - A stair placed with `placeObject` and `reaches` (only Claude's `place_object` sends it) is linked first, so the rule reads the rise to the deck: a Stair up to a 0.45 m platform gets None, Storage steps up to a loft get Railing.
 - `placeStair` reads the rise from the stair's surface to the deck, and gives every part of an L the rail the upper flight arrives on, or its `handrail` when given.
-- A stair loaded without rails gets them by the same rule (`withLoadRails`), an L's two flights as `placeStair` gives them: the deck the upper flight reaches, where its top arrives, and the rise from the surface the lower flight stands on.
+- A stair stored with no rails is refused on load: the drawing doesn't open, as a file that doesn't parse. Every stair saved since rails were stored has them.
 - The rails are chosen once. They stay when the deck's guard, the link or the rise changes.
 - A duplicate keeps them.
 - A kind switch keeps them: a spiral's one goes to both sides of a flight, a flight's two go to a spiral when they agree (else Railing). A switch to a Rung ladder drops them; a switch from one picks them again.

@@ -1,3 +1,4 @@
+import type { OpeningKind } from "@fm/domain";
 import type { EntityKey, Point } from "@fm/protocol";
 
 export type Mods = { shift: boolean; ctrl: boolean; alt: boolean; meta: boolean };
@@ -27,3 +28,6 @@ export type RemotePresence = { clientId: string; name: string; color: string; cu
 // A document's save state as the panels show it (document/types re-exports it).
 export type DocumentStatus =
   | "not saved" | "saved to file" | "unsaved changes" | "saving" | "saved" | "save failed" | "waiting for server" | "offline";
+
+/** What the Opening tool places (roofwin.17): an opening kind, or a roof window, a choice of the tool and not a kind. */
+export type ArmedOpening = OpeningKind | "roofWindow";

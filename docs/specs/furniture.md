@@ -17,7 +17,7 @@ The groups are editor data, `GROUPS` in `packages/editor/src/view/palette.ts`. A
 | Bathroom | 10 | sanitary pieces, vanity unit, washing machine, towel rail |
 | Storage | 12 | wardrobes, shelves, cabinets, TV units, pegboard, coat hooks and stand |
 | Sets | | several pieces placed together: [seating.md](seating.md) |
-| Basic | 18 | custom boxes, plants, heaters, wall unit, wheel well, beam, rugs, picture, mirror, clock |
+| Basic | 27 | custom boxes, plants, heaters, wall unit, wheel well, beam, rugs, picture, mirror, clock, the lights ([lights.md](lights.md)) |
 | Stairs | 9 | [stairs.md](stairs.md) |
 
 The columns of a row (`ObjectKind`):
@@ -32,6 +32,7 @@ The columns of a row (`ObjectKind`):
 | `sitAt`, `seat`, `seatsUnder`, `aggregate` | the seating columns: [seating.md](seating.md) |
 | `family`, `opensInto` | a built-in unit's family and its name in Opens into |
 | `options` | the object options the kind takes |
+| `light` | a light's family, `"ceiling"`, `"fan"`, `"wall"` or `"floor"`, or null: [lights.md](lights.md) |
 | `rug`, `front`, `flue`, `well`, `beam`, `stair`, `retired`, `semanticClass` | flags and derived data, described on the type |
 
 `WORKTOP_HEIGHT` is 0.90 m and `SEATED_HEIGHT` 0.75 m.
@@ -143,7 +144,7 @@ An `ell` piece (corner desk, corner wardrobe, corner counter, corner sofa) fills
 Each kind draws a plan symbol in footprint space (`furnitureSymbol` and `objectLook` in `packages/editor/src/view/furniture.ts`; the kinds' lines in the files under `view/symbols/`). The symbol is the outline, the kind's inner detail in a lighter line, and a heavier front line along the shape's front, except for a kind whose `front` is false (rugs, plants, the `soft` and `pan` kinds, stool, coat stand, wheel well, beam) for a table or desk with chairs, and for a piece with `roundChairs` on. Every point stays inside the rectangle, and fixed sizes shrink on a small piece. Selected, ghosted and refused pieces draw in one colour and fill the shape fit checks.
 
 - **Two looks.** Over finishes a picture draws every piece white with a thinner grey outline, else grey: one flag per picture (`piecesStyle` in `view/floor-look.ts`).
-- **Above the cut.** A piece wholly above the plan's cut draws its shape's outline dashed, with no fill and no symbol: a wall cabinet, a cooker hood, a hung wall unit. Pieces draw lowest bottom first, so dashed ones land on top. A piece's lines are cut under every filled piece drawn after it.
+- **Above the cut.** A piece wholly above the plan's cut draws its shape's outline dashed, with no fill and no symbol: a wall cabinet, a cooker hood, a hung wall unit. A round outline draws every other side of its ring instead, as a seat's hidden line does, since a dash restarting on each short side reads as solid. A light keeps its symbol inside the dashed outline ([lights.md](lights.md)). Pieces draw lowest bottom first, so dashed ones land on top. A piece's lines are cut under every filled piece drawn after it.
 - **Plants** (plant, palm, fern, rosette) fit by their round ring and have no front line. At rest each fills a lobed canopy with dark lines in place of the ring (`CANOPIES` in `view/symbols/plants.ts`); selected, ghosted or refused it fills the ring, which a click also hits.
 
 ## Rugs
@@ -158,7 +159,7 @@ One predicate, `isRug(kind)`, reads the `rug` column (rug, round rug; 0.01 m thi
 
 ## Wall-hung pieces
 
-A hung piece is an ordinary piece with a thin footprint and an elevation: picture, mirror, clock, wall TV, pegboard, coat hooks, radiator, towel rail, electric fireplace, wall unit, wall cabinet, and the presets hung at an elevation. Nothing ties it to a wall: the contact snap turns its back to the face it touches, and it moves and fits like any piece. The smallest width or depth, 0.02 m, lets a frame be as thin as it is. A hung piece whose bottom is 1.20 m or more over its surface owns no use zone that warns and blocks no zone of a piece on that surface. A thin piece against a wall stays clickable ([tools.md](tools.md)). A cooker hood, a beam and a lift bed's Up configuration default to `"ceiling"`.
+A hung piece is an ordinary piece with a thin footprint and an elevation: picture, mirror, clock, wall TV, pegboard, coat hooks, radiator, towel rail, electric fireplace, wall unit, wall cabinet, and the presets hung at an elevation. Nothing ties it to a wall: the contact snap turns its back to the face it touches, and it moves and fits like any piece. The smallest width or depth, 0.02 m, lets a frame be as thin as it is. A hung piece whose bottom is 1.20 m or more over its surface owns no use zone that warns and blocks no zone of a piece on that surface. A thin piece against a wall stays clickable ([tools.md](tools.md)). A cooker hood, a beam, a lift bed's Up configuration and the ceiling lights default to `"ceiling"`. Lights and fans are in [lights.md](lights.md).
 
 ## Use zones
 

@@ -23,9 +23,11 @@ Local mode keeps one drawing and no project list. The web shell warns before the
 
 **The demo build.** `pnpm demo:build` (`scripts/demo-build.sh`) builds the web app in local mode under `/try/` with `VITE_DEMO=1`, into `packages/web/dist-demo` or a given folder, and writes the five seeded samples beside it as `samples/<slug>.json`, from the same seed as the server's sample houses, plus `demo/my-home.json` as `samples/my-home.json` when that file exists (the working copy's own house; the public repo builds without it). `pnpm demo:my-home` refreshes that file from the data folder's one project with the name in `MY_HOME` (`packages/server/scripts/demo-my-home.ts`), and writes nothing when there is none, several, or one that doesn't load. Only the demo build has:
 
-- one line over the app, "This drawing stays in this tab until you save it · Get Flatmate · Source", its links opening a new tab (`packages/web/src/demo/`);
+- one line over the app, "This drawing stays in this tab until you save it · Get Flatmate · Source · v0.1.5", its links opening a new tab (`packages/web/src/demo/`); the version links to its release on GitHub, or to the main branch when it isn't one;
 - the site's Vercel Web Analytics script, added only on flatmate.ottana.net and not in a browser marked by the site's `?me` (its `fm-me` flag; `?notme` clears it), nor when storage can't be read;
 - on a device with no fine pointer (`any-pointer: fine` false), a note over the page, "Flatmate is made for a computer with a mouse or trackpad.", with "Open anyway" and "Back to the houses" (`/#houses`).
+
+**The demo's version.** The build works out the version once (`scripts/demo-version.ts` over `versionOf` in `scripts/src/version.ts`) from `git describe`: the latest `published/vX.Y.Z` tag `publish/publish.sh` writes, or in the public repo its own `vX.Y.Z` tags. At a tag it is "0.1.5", N commits after it "0.1.5+N", with no tag "dev". It writes `version.json` beside the app, the version as shown without its "v" and the build's date (`{ "version": "0.1.5", "built": "<YYYY-MM-DD>" }`), which the site's own build reads. With `FM_SITE` set the build refuses anything but an exact published version, before building, so the demo on the site always runs code the public repo has, as its Source link says.
 
 The demo opens no socket and requests only its own files and, where counted, the analytics script.
 

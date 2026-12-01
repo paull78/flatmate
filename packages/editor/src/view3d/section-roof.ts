@@ -1,6 +1,7 @@
 import type { Plane } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { clipRing, mix2 } from "./ceiling-clip";
+import type { Primitive } from "../view/scene-types";
 
 // A section under a sloped ceiling (roofs.14): the ceiling's planes in the section's frame, x along the line and d the
 // depth past it, so the cut is clipped under the ceiling at d 0, the roof's band follows it, and a wall past the cut
@@ -59,4 +60,21 @@ export function slopedWall(ps: readonly SectionPlane[], lo: number, hi: number, 
   const n = 24;
   const tops = Array.from({ length: n + 1 }, (_, i) => hi - ((hi - lo) * i) / n).map((x) => ({ x, y: topAt(x) }));
   return [{ x: lo, y: bottom }, { x: hi, y: bottom }, ...tops];
+}
+
+/** A roof window's frame on the line: its plan width, as the plan's inner line and the 3D frame (roofwin.07, .13). */
+const FRAME = 0.06;
+
+/**
+ * A roof window the line crosses over `lo`–`hi` (roofwin.08): the frame's two ends, FRAME wide, as the band's ink, and a
+ * pane line along the slab's middle between them. The window lies within one slope, so the line is straight.
+ */
+export function roofWindowCut(ps: readonly SectionPlane[], [lo, hi]: readonly [number, number], band: number, ink: string, paneInk: string, paneWidth: number): Primitive[] {
+  const end = (a: number, b: number): Primitive => ({
+    kind: "polygon", holes: [], color: ink,
+    points: [{ x: a, y: ceilingAt(ps, a) }, { x: b, y: ceilingAt(ps, b) }, { x: b, y: ceilingAt(ps, b) + band }, { x: a, y: ceilingAt(ps, a) + band }],
+  });
+  const [a, b] = [lo + FRAME, hi - FRAME];
+  if (b <= a) return [end(lo, hi)];
+  return [end(lo, a), end(b, hi), { kind: "segment", a: { x: a, y: ceilingAt(ps, a) + band / 2 }, b: { x: b, y: ceilingAt(ps, b) + band / 2 }, width: { px: paneWidth }, color: paneInk, cap: "butt" }];
 }

@@ -52,7 +52,7 @@ describe("the MCP server (in memory, no stdio)", () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([...TOOL_NAMES].sort());
-    expect(TOOL_NAMES).toHaveLength(54);
+    expect(TOOL_NAMES).toHaveLength(56);
     const look = tools.find((t) => t.name === "look");
     expect(look?.inputSchema.required).toBeUndefined();
     expect(Object.keys(look?.inputSchema.properties ?? {})).toEqual(["region", "view", "yaw", "tilt", "layout", "section", "roof"]);
@@ -202,7 +202,7 @@ describe("the MCP server (in memory, no stdio)", () => {
     expect(description("place_object")).toContain("everyLayout");
     for (const part of ["objects", "turn", "all or none"]) expect(description("move_object"), part).toContain(part);
     for (const name of ["delete", "place_object", "move_object"]) expect(description(name).length, name).toBeLessThanOrEqual(CLAUDE_CODE_TOOL_DESCRIPTION);
-    expect(tools).toHaveLength(54);
+    expect(tools).toHaveLength(56);
   });
 
   it("place_object and move_object take reaches and say links are explicit; get_drawing lists the stair line (AC-12, AC-15)", async () => {

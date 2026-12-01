@@ -11,7 +11,8 @@
 //         x 0.10     2.00     2.35–3.15        4.20–5.80            6.10                8.43
 //
 // A gable roof along the length, 2.80 at the eaves and 3.35 at the ridge; wood planks in the living room, large tiles in
-// the bathroom, grey wide planks on both lofts. On wheels, three axles.
+// the bathroom, grey wide planks on both lofts. On wheels, three axles. Lights (samplelights): a fan in the living
+// room, a track over the kitchen, a dome over the bar, a flush light in the bathroom; a roof window over each loft.
 import { motifDefaults, rectangleRoom } from "@fm/domain";
 import { SAMPLE_FINISHES as F, outsideWalls, fixed, opening, piece, raised, roomWalls, wallThrough } from "../seed-kit";
 import type { Step } from "../seed-kit";
@@ -93,6 +94,15 @@ export function twoLofts28ftSteps(): Step[] {
     piece("rosette-loft", L, "rosette", { x: 2.15, y: 0.4 }, 0.3, 0, { deck: BIG, preset: "30" }),
     piece("mirror", L, "mirror", { x: 1.7, y: 2.435 }, 0.03, 0, { preset: "Bathroom" }),
     ...raised("rail", L, "towelRail", FREE, { x: 0.15, y: 1.53 }, { w: 0.5, d: 0.1, h: 0.8 }, 0.85, 90), // on the west wall over the tub's side, clear of its tap and its window
+    // Lights (samplelights.02), hung from what is over them: a fan over the living room's rug, a track over the kitchen
+    // run, a small dome over the bar under the guest loft's slab, a flush light in the bathroom; a roof window over each
+    // loft in the south slope.
+    piece("fan", L, "ceilingFan", { x: 5, y: 1.45 }, 1.32, 0, { preset: "Standard" }),
+    piece("track", L, "trackLight", { x: 6.75, y: 0.9 }, 0.1, 0, { preset: "120" }),
+    piece("lamp-bar", L, "domePendant", { x: 7.83, y: 2.05 }, 0.25, 0, { preset: "Small dome" }),
+    piece("lamp-bath", L, "ceilingLight", { x: 1.2, y: 1.3 }, 0.35, 0, { preset: "Flush" }),
+    fixed({ type: "addRoofWindow", opId: "rw-main", at: { x: 1.15, y: 0.65 }, w: 0.6, l: 0.8 }),
+    fixed({ type: "addRoofWindow", opId: "rw-guest", at: { x: 7.8, y: 0.65 }, w: 0.5, l: 0.8 }),
     // A section along the house, looking north: both lofts, the ship's ladder, the TV wall and the bar.
     fixed({ type: "addSection", a: { x: -0.3, y: 1.7 }, b: { x: 8.85, y: 1.7 }, side: 1 }),
     fixed({ type: "setProjectField", key: "surroundings", value: "wheels" }),

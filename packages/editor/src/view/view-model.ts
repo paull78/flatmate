@@ -1,5 +1,5 @@
 import { underPointerView } from "./under-pointer-view";
-import { DECK_PRESETS, DEFAULT_DECK_SIZE, SURROUNDINGS_VALUES, deckViews, roofOf, MOTIFS, isDeckPreset, levelHeight, levels, orderedStates, sectionsOf, shown, surroundingsOf, wallChain } from "@fm/domain";
+import { DECK_PRESETS, DEFAULT_DECK_SIZE, OPENING_GROUP_LABELS, SURROUNDINGS_VALUES, deckViews, roofOf, MOTIFS, isDeckPreset, levelHeight, levels, orderedStates, sectionsOf, shown, surroundingsOf, wallChain } from "@fm/domain";
 import { assertNever } from "@fm/protocol";
 import { projectCards } from "./cards";
 import { canCommit, isDirty, status, visibleDoc } from "../document/open-document";
@@ -25,12 +25,13 @@ import { properties } from "../properties/view";
 import { hasUnderlay } from "../tools/scale-tool";
 import { SECTION_PROMPTS } from "../tools/section-tool";
 import { sizeFieldsView, sizePickerView } from "../tools/armed-size";
+import { ROOF_WINDOW_CHOICE, armedOpening } from "../armed-opening";
 import { TOOLS, toolEntry } from "../tools/tool-table";
 import { logoSection } from "../logo";
 import { underlaySection } from "../underlay";
 import type { DimensionToolState, ScaleToolState } from "../tools/types";
 import { COLUMN_PRESETS, SNAP_STEPS } from "../types";
-import type { Field, ViewModel } from "./view-model-types";
+import type { Field, OpeningChoice, ViewModel } from "./view-model-types";
 import { cursorFor } from "./cursor";
 import { sceneDocument } from "./scene";
 import { sectionStripView } from "./section-strip";
@@ -50,6 +51,12 @@ const SHORTCUTS: ViewModel["shortcuts"] = [
 // The opening kinds in the order the domain's table gives them: the floating bar's choices and Properties' kind field.
 
 // The Deck tool's presets in the domain's table order: the floating bar's Platform | Loft (decks.06).
+/** The kinds, then the roof window in the Windows group, after the wall windows (roofwin.17). */
+const WITH_ROOF_WINDOW: readonly OpeningChoice[] = ((): OpeningChoice[] => {
+  const roof: OpeningChoice = { kind: ROOF_WINDOW_CHOICE, label: "Roof window", group: OPENING_GROUP_LABELS.windows };
+  const last = OPENING_CHOICES.map((c) => c.group).lastIndexOf(roof.group);
+  return [...OPENING_CHOICES.slice(0, last + 1), roof, ...OPENING_CHOICES.slice(last + 1)];
+})();
 const DECK_CHOICES: ViewModel["deckPresets"] = Object.keys(DECK_PRESETS).filter(isDeckPreset).map((preset) => ({ preset, label: DECK_PRESETS[preset].name }));
 
 // The Column tool's presets (pillars.12), square, labelled by their side in centimetres.
@@ -87,8 +94,8 @@ export function buildViewModel(state: EditorState, host: Host): ViewModel {
     objectKind: state.objectSet ?? state.objectKind,
     sizePicker: sizePickerView(state),
     sizeFields: sizeFieldsView(state),
-    openingKind: state.openingKind,
-    openingKinds: OPENING_CHOICES,
+    openingKind: armedOpening(d ? visibleDoc(d) : null, state.openingKind),
+    openingKinds: d && roofOf(visibleDoc(d)).shape !== "flat" ? WITH_ROOF_WINDOW : OPENING_CHOICES,
     deckPreset: state.deckPreset,
     deckPresets: DECK_CHOICES,
     columnSize: { width: shown(state.columnSize.width), depth: shown(state.columnSize.depth) },
@@ -179,8 +186,8 @@ function commandLine(state: EditorState): Line {
       if (state.objectSet !== null) return { prompt: "Click inside a room to place the set, R to turn it", value: "", unit: null }; // a set has one size
       if (tool.state.pressing?.corner && tool.state.ghost?.drawn) return { prompt: "Release to place · R to turn", value: "", unit: null }; // sizing.07
       return { prompt: stairHint(state, tool.state) ?? "Click inside a room to place, or drag to draw its footprint", value: "", unit: null };
-    case "opening":
-      return { prompt: "Click on a wall to place", value: "", unit: null };
+    case "opening": // a roof window goes over the roof, not on a wall (roofwin.17)
+      return { prompt: armedOpening(state.document ? visibleDoc(state.document) : null, state.openingKind) === ROOF_WINDOW_CHOICE ? "Click over the roof to place" : "Click on a wall to place", value: "", unit: null };
     case "dimension":
       return { prompt: dimensionPrompt(tool.state), value: "", unit: null };
     case "column":

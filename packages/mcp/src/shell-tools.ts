@@ -1,5 +1,5 @@
 import { PLAN_SIDES, sideAt, sideField, type DeckGuardPatches, type Guard, type GuardPatch } from "@fm/domain";
-import { LOWER_HEIGHT, MOTIFS, PLAIN_WHITE, ROOF_PRESETS, deckView, holeView, motifsFor, outsideOf, rectangleRoom, roofCovering, roomWallsOf, sheetsOf, sideFinishes, sidesOf, suits, withMotif, type Command, type Document, type EntityRef, type Finish, type SideFinish, type Surface } from "@fm/domain";
+import { LOWER_HEIGHT, MOTIFS, PLAIN_WHITE, ROOF_PRESETS, deckView, holeView, roofWindowView, motifsFor, outsideOf, rectangleRoom, roofCovering, roomWallsOf, sheetsOf, sideFinishes, sidesOf, suits, withMotif, type Command, type Document, type EntityRef, type Finish, type SideFinish, type Surface } from "@fm/domain";
 import type { Patch, Point } from "@fm/protocol";
 import { NO_DRAWING } from "./session";
 import { createdIn, fail, middle, noDeck, placementIn, type EditResult, type ToolKit } from "./tool-kit";
@@ -69,6 +69,7 @@ function tableOf(doc: Document, id: string): EntityRef["table"] | null {
   if (Object.hasOwn(doc.objects, id)) return "objects";
   if (Object.hasOwn(doc.sections, id)) return "sections";
   if (Object.hasOwn(doc.areas, id)) return "areas";
+  if (roofWindowView(doc, id) !== null) return "roofWindows";
   return null;
 }
 

@@ -84,20 +84,20 @@ The Select press (`pressSelection` in `packages/editor/src/tools/press-selection
 - `Shift` toggles a piece or a wall: a `Shift` press adds it at once (so a `Shift` drag moves the group), a `Shift` click on a selected one takes it out.
 - A plain press on a group member keeps the group for a drag; a click leaves that piece alone selected.
 - A click on a selected wall's joint handle selects that joint.
-- **Box.** A press on empty canvas, a room's floor or tag, or a deck, hole or named area not selected alone, clears the selection at once (`Shift` keeps it). A release within 4 px selects that thing alone, even with `Shift`, or nothing on empty canvas. Past 4 px it draws a box, whose release selects the active layout's pieces and the walls lying wholly inside (`placementsInBox` in `packages/editor/src/tools/box-select.ts`; touching an edge counts). `Shift` adds them to a selection of walls and furniture.
+- **Box.** A press on empty canvas, a room's floor or tag, or a deck, hole, roof window or named area not selected alone, clears the selection at once (`Shift` keeps it). A release within 4 px selects that thing alone, even with `Shift`, or nothing on empty canvas. Past 4 px it draws a box, whose release selects the active layout's pieces and the walls lying wholly inside (`placementsInBox` in `packages/editor/src/tools/box-select.ts`; touching an edge counts). `Shift` adds them to a selection of walls and furniture.
 
 ### The hit list and click cycling
 
 `hitTest` in `packages/editor/src/tools/hit-test.ts` picks what a press reaches, among what the viewed level can select (`selectableAt`, [levels.md](levels.md)). The Select tool tries a wall's helper plates and a hole's gap plates before it. Then, in order:
 
-1. handles of the selection, within `HANDLE_HIT_PX` = 8: first a wall's joints, a piece's side, rotation and arm grips, the side grips of a deck, hole or named area, a section's end and far grips; then a piece's zone handles; then its zone chips;
+1. handles of the selection, within `HANDLE_HIT_PX` = 8: first a wall's joints, a piece's side, rotation and arm grips, the side grips of a deck, hole, roof window or named area, a section's end and far grips; then a piece's zone handles; then its zone chips;
 2. joints, within `HIT_TOLERANCE_PX` = 6;
 3. placed dimensions: the nearest line within the tolerance, or a press inside its text (lower ID on a tie);
 4. openings;
 5. walls; in the tolerance band outside a wall's body, a piece whose shape holds the point wins;
 6. section marks, then a named area's tag;
-7. pieces of the active layout, then a hole under them;
-8. room tags, the selected named area's body, a hole, a deck, a labelled floor.
+7. pieces of the active layout, then a hole under them; a selected roof window under them holds the press;
+8. room tags, the selected named area's body, a roof window, a hole, a deck, a labelled floor.
 
 **An opening's hit area** is its span along its wall, and across, the wall body's half thickness plus the hit tolerance; it wins over its wall. Openings stacked on one stretch of wall share the point: the selected one stays the hit so a press can drag it, else the lowest by sill; a click on the selected one selects the next one up, and round.
 

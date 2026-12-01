@@ -14,7 +14,8 @@
 //
 // One level on a foundation, 0.25 m outside walls, 0.10 m inside walls. The double door opens from the entry in
 // the notch into the main room, an open passage leads to a short hall, and the hall opens into the bedroom and the
-// shower room. The main room has three named areas. Shown with the outside ground.
+// shower room. The main room has three named areas. Shown with the outside ground. Lights (samplelights): a linear
+// pendant along the table, a globe over the rug, flush lights in the shower room and the bedroom; two roof windows.
 import { anchorAt, motifDefaults } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { SAMPLE_FINISHES as F, outsideWalls, fixed, opening, piece, placementIn, raised, roomWalls } from "../seed-kit";
@@ -93,6 +94,17 @@ export function notchedCottageSteps(): Step[] {
     beam("tie-1", 3.7),
     beam("tie-2", 4.4),
     beam("tie-3", 5.1),
+    // Lights (samplelights.02), hung from what is over them: a linear pendant along the table, in the gap between the
+    // first two collar ties (a hung light hangs from the ceiling, so under a tie it would collide with it, I11), dropped
+    // 1.60 m so it hangs about a metre over the table; a globe over the rug, flush lights in the shower room and the
+    // bedroom; roof windows over the living area and the bed.
+    piece("lamp-table", L, "linearPendant", { x: 4.05, y: 3 }, 0.1, 90, { preset: "120" }),
+    fixed({ type: "setObjectSize", objectId: "lamp-table/o0", w: 1.2, d: { standard: 0.1 }, h: { standard: 1.6 }, z: { standard: "ceiling" } }),
+    piece("lamp-living", L, "globePendant", { x: 4.75, y: 1.3 }, 0.3, 0, { preset: "Globe" }),
+    piece("lamp-shower", L, "ceilingLight", { x: 1.25, y: 2.45 }, 0.35, 0, { preset: "Flush" }),
+    piece("lamp-bed", L, "ceilingLight", { x: 1.6, y: 4.3 }, 0.6, 0, { preset: "Large" }),
+    fixed({ type: "addRoofWindow", opId: "rw-living", at: { x: 4.75, y: 1.2 }, w: 0.6, l: 1 }),
+    fixed({ type: "addRoofWindow", opId: "rw-bed", at: { x: 1.3, y: 4.4 }, w: 0.6, l: 1 }),
     // The bedroom: the bed against the north wall, so its zone on that side is off; a 0.60 m wardrobe at its foot.
     piece("bed", L, "bed", { x: 1.3, y: 4.6 }, 2.1, 90, { preset: "Double" }),
     (doc) => ({ type: "setZoneSides", placementId: placementIn(doc, "bed/o0", L), sides: { front: false, back: false, left: true, right: false } }),

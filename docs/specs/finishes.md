@@ -117,6 +117,8 @@ Every finish is one row, a swatch and "<pattern> · <colour>" ("to 1.20 m" for a
 
 Each long side draws in bands (`sideBands` in `view3d/wall-faces.ts`): the band's finish below its height, the finish above, in its colour, at 0.87 where shaded. Its pattern (`view3d/wall-pattern.ts`) is laid up from the floor's 0.00 and along from the side's left end as you face it, cut by openings, clipped under a slope, 1 mm off the face. Ends, top, jambs and sills keep the wall's grey. The covering on the slab is in [roofs.md](roofs.md).
 
+A joint cap over a low partition ([view3d.md](view3d.md)) continues the side of the wall that carries it: the cap face lying in that side's plane shows what the side shows at the same heights, band by band, and its pattern is laid from that side's left end, so the joints run on across it (`view3d/cap-faces.ts`). With both halves of the wall in one finish the wall reads as one; with two finishes the cap takes its owner's. Past the cap, the wall's next half lays its own pattern from its own left end, so on a split wall the vertical joints can jump there. The cap's other faces and its top keep the grey.
+
 Under a flat ceiling the 3D panel's Roof switch is named Outside ("Show the outside walls"): on, no wall is hidden and no roof drawn. `look`'s `roof` does the same.
 
 A section paints each wall face beyond its cut in its bands and pattern, with a line at a band's height (`wallPaint`; [sections.md](sections.md)). The plan never shows wall finishes or the covering.
@@ -130,7 +132,7 @@ The Custom row (field id `hex`, flag `colour: true`) is a swatch opening the bro
 ## Limits
 
 - No ceiling finish: the 3D camera is always outside and above.
-- No finish on a column, a deck's underside or sides, a joint cap or a wall top.
+- No finish on a column, a deck's underside or sides, a wall top, or a joint cap's faces other than the one continuing its owner's side.
 - One split per side, no splashback. A side is customised whole, with one Reset.
 - No stone, slate or photo textures; no palette click mode for walls.
 - A side faces one thing, found at the wall's middle.
@@ -140,5 +142,5 @@ The Custom row (field id `hex`, flag `colour: true`) is a swatch opening the bro
 - Room floors draw only at the floor level (`floorsLayer`) and reach nothing on a loft.
 - A deck's finish draws on the plan only at the level that owns it: a platform's at the floor, a loft's at its own level. Floor mode lays a platform's from the floor and a loft's from its level.
 - Only doors on floor walls have spans. A door on a loft's wall has none; in 3D its threshold shows the deck's top, in its finish if any.
-- A wall standing on a loft shows its custom finish or nothing ([levels.md](levels.md)). Its band is measured from its bottom, the deck's top; the pattern is laid from the floor's 0.00.
+- A wall standing on a loft shows its custom finish or nothing ([levels.md](levels.md)). Its band is measured from its bottom, the deck's top; the pattern is laid from the floor's 0.00. A joint cap between walls on a platform or a loft shows what its owner's side shows, as on the floor.
 - 3D has no viewed level ([levels.md](levels.md)): every finish draws at once.

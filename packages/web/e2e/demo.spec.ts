@@ -54,6 +54,15 @@ for (const size of [{ width: 1280, height: 800 }, { width: 900, height: 600 }]) 
   });
 }
 
+// The demo line ends with the demo's version, linked to GitHub (siteversion.03; siteversion step 02, AC-01).
+test("the demo line shows the demo's version", async ({ page }) => {
+  await page.goto(`${DEMO_URL}?sample=studio-20ft`);
+  const version = page.getByTestId("demo-line").getByTestId("demo-version");
+  await expect(version).toHaveText(/^(v\d+\.\d+\.\d+(\+\d+)?|dev)$/);
+  await expect(version).toHaveAttribute("href", /^https:\/\/github\.com\/paull78\/flatmate\//);
+  await expect(version).toHaveAttribute("target", "_blank");
+});
+
 // The demo line (AC-04): in the demo build only, over the app, both links opening a new tab so the drawing stays.
 test("the demo line shows with its links, above the canvas", async ({ page }) => {
   await page.goto(`${DEMO_URL}?sample=studio-20ft`);

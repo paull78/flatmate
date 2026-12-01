@@ -129,10 +129,10 @@ describe("the MCP surface", () => {
     return client;
   }
 
-  it("tools/list has 54 tools (add_sheet, set_sheet, delete_sheet, move_sheet and read_report, sheetset; add_column and set_column, pillars.15; add_hole and set_hole, stairwell.10; set_finish, finishes.14; set_desk, seating.12; set_chairs, library.10; add_area and set_area, areas.13); look takes no level", async () => {
+  it("tools/list has 56 tools (add_roof_window and set_roof_window, roofwin.34; add_sheet, set_sheet, delete_sheet, move_sheet and read_report, sheetset; add_column and set_column, pillars.15; add_hole and set_hole, stairwell.10; set_finish, finishes.14; set_desk, seating.12; set_chairs, library.10; add_area and set_area, areas.13); look takes no level", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(54);
+    expect(tools).toHaveLength(56);
     expect(Object.keys(tools.find((t) => t.name === "look")?.inputSchema.properties ?? {})).toEqual(["region", "view", "yaw", "tilt", "layout", "section", "roof"]);
   });
 

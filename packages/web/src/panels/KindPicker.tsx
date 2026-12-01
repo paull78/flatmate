@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { OpeningChoice, OpeningKind } from "@fm/editor";
+import type { ArmedOpening, OpeningChoice } from "@fm/editor";
 import { Icon, OPENING_ICONS } from "./icons";
 import { keepFocus } from "./keep-focus";
 import { menuKey } from "./sheet-keys";
@@ -8,7 +8,7 @@ import { menuKey } from "./sheet-keys";
 // list of every kind in its groups (Doors, Windows, Doorways), each with its icon and name. The same control in the
 // Opening tool's floating bar and in Properties.
 
-type ListProps = { value: OpeningKind; choices: readonly OpeningChoice[]; onPick(kind: OpeningKind): void; onKeyDown(e: KeyboardEvent<HTMLElement>): void };
+type ListProps = { value: ArmedOpening; choices: readonly OpeningChoice[]; onPick(kind: ArmedOpening): void; onKeyDown(e: KeyboardEvent<HTMLElement>): void };
 
 /** The open list, a run of items under each group's name. A plain function, so its tests can call it. */
 export function KindList({ value, choices, onPick, onKeyDown }: ListProps) {
@@ -44,7 +44,7 @@ export function KindList({ value, choices, onPick, onKeyDown }: ListProps) {
 
 const items = (host: HTMLElement | null): HTMLButtonElement[] => [...(host?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])];
 
-type PickerProps = { value: OpeningKind; choices: readonly OpeningChoice[]; disabled?: boolean; testId: string; label: string; onPick(kind: OpeningKind): void };
+type PickerProps = { value: ArmedOpening; choices: readonly OpeningChoice[]; disabled?: boolean; testId: string; label: string; onPick(kind: ArmedOpening): void };
 
 /** The button and its list, opening downward; a pick, Escape or a press elsewhere shuts it. */
 export function KindPicker({ value, choices, disabled = false, testId, label, onPick }: PickerProps) {

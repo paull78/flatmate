@@ -16,7 +16,8 @@ function run(doc: Document, commands: Command[]): Document {
 
 /**
  * A room with a label, a second layout, a placed bed, a door, a dimension, a project field, an underlay, a logo, a
- * ceiling, a sheet, a section, a platform with the bed on it and a hole in it, a named area: at least one row in every table.
+ * shed ceiling, a sheet, a section, a platform with the bed on it and a hole in it, a named area, a roof window: at least one
+ * row in every table.
  */
 function fullDocument(): Document {
   const doc = run(emptyDocument(), [
@@ -29,7 +30,7 @@ function fullDocument(): Document {
     { type: "setProjectField", key: "client", value: "Rossi" },
     { type: "placeUnderlay", pictureId: "pic", data: "/9j/4AAQ", width: 3, height: 2, at: { x: -1, y: 4 } },
     { type: "setLogo", data: "/9j/4AAQ", width: 3, height: 2 },
-    { type: "setCeiling", height: 2.4 },
+    { type: "setCeiling", height: 2.4, shape: "shed" }, // a sloped roof, so a roof window may sit in it (roofwin.04)
     { type: "addSheet", opId: "sheet", after: null, kind: "plan", drawings: [{ layout: "s0", deck: null }] },
     { type: "addSection", a: { x: 1, y: 1 }, b: { x: 3, y: 1 }, side: 1 },
   ]);
@@ -41,9 +42,11 @@ function fullDocument(): Document {
   const hole = { id: "well/h0", deck: platform.id, at: { x: 3.1, y: 1.5 }, w: 0.4, d: 0.5, guard: { kind: "none" as const, height: 1 } };
   // A named area, written directly until the area commands exist (areas step 02).
   const area = { id: "nook/a0", name: "Kitchen", at: { x: 1, y: 1 }, w: 1, d: 0.8 };
+  // A roof window, written directly until the roof window commands exist (roofwin step 02).
+  const roofWindow = { id: "sky/r0", at: { x: 2, y: 1.5 }, w: 0.78, l: 1.18 };
   const bed = doc.placements["bed/p0"];
   if (!bed) throw new Error("the fixture has no bed");
-  return { ...doc, decks: { [platform.id]: platform }, deckHoles: { [hole.id]: hole }, areas: { [area.id]: area }, placements: { ...doc.placements, [bed.id]: { ...bed, deck: platform.id } } };
+  return { ...doc, decks: { [platform.id]: platform }, deckHoles: { [hole.id]: hole }, areas: { [area.id]: area }, roofWindows: { [roofWindow.id]: roofWindow }, placements: { ...doc.placements, [bed.id]: { ...bed, deck: platform.id } } };
 }
 
 /** The first row of a table, preferring one whose ID derives from an operation ID, and that operation ID. */
@@ -94,11 +97,12 @@ describe("every table", () => {
     { type: "copyState", opId, from: "s0", name: "Copy" },
     { type: "addDimension", opId, a: { x: 0, y: 0 }, b: { x: 1, y: 0 }, offset: 0 },
     { type: "addSheet", opId, after: null, kind: "plan", drawings: [{ layout: "s0", deck: null }] },
+    { type: "addRoofWindow", opId, at: { x: 2, y: 1.5 }, w: 0.78, l: 1.18 },
   ];
   const opIdTables = TABLE_NAMES.filter((t) => firstRow(doc, t).opId !== null);
 
   it("the fixture derives IDs from operation IDs in every table that has opId-derived rows", () => {
-    expect(opIdTables).toEqual(["joints", "walls", "decks", "deckHoles", "states", "objects", "placements", "openings", "dimensions", "sheets", "areas"]);
+    expect(opIdTables).toEqual(["joints", "walls", "decks", "deckHoles", "states", "objects", "placements", "openings", "dimensions", "sheets", "areas", "roofWindows"]);
   });
 
   it.each(opIdTables)("an operation ID already used in %s is refused by every create command", (table) => {

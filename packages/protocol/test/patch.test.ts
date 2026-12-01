@@ -24,9 +24,9 @@ describe("keys", () => {
     expect(keyOf({ table: "walls", id: "w1" })).toBe("walls/w1");
   });
 
-  it("isTableName accepts the seventeen tables only (layout-states adds states, objects, placements, openings; dims adds dimensions; sheet adds projectFields; import adds underlays; heights adds ceilings; decks adds decks; stairwell adds deckHoles)", () => {
-    for (const t of ["joints", "walls", "zoneLabels", "decks", "deckHoles", "states", "objects", "placements", "openings", "dimensions", "projectFields", "underlays", "logos", "ceilings", "sheets", "sections", "areas"]) expect(isTableName(t)).toBe(true);
-    expect(TABLE_NAMES).toEqual(["joints", "walls", "zoneLabels", "decks", "deckHoles", "states", "objects", "placements", "openings", "dimensions", "projectFields", "underlays", "logos", "ceilings", "sheets", "sections", "areas"]);
+  it("isTableName accepts the eighteen tables only (layout-states adds states, objects, placements, openings; dims adds dimensions; sheet adds projectFields; import adds underlays; heights adds ceilings; decks adds decks; stairwell adds deckHoles; roofwin adds roofWindows)", () => {
+    for (const t of ["joints", "walls", "zoneLabels", "decks", "deckHoles", "states", "objects", "placements", "openings", "dimensions", "projectFields", "underlays", "logos", "ceilings", "sheets", "sections", "areas", "roofWindows"]) expect(isTableName(t)).toBe(true);
+    expect(TABLE_NAMES).toEqual(["joints", "walls", "zoneLabels", "decks", "deckHoles", "states", "objects", "placements", "openings", "dimensions", "projectFields", "underlays", "logos", "ceilings", "sheets", "sections", "areas", "roofWindows"]);
     expect(isTableName("furniture")).toBe(false);
     expect(isTableName(3)).toBe(false);
   });

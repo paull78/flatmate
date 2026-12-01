@@ -3,7 +3,7 @@ import type { StoredDocument } from "@fm/protocol";
 import type { ChangesetValidator } from "../app/ports";
 
 /**
- * The server app's only view of floor-plan rules (spec: collaboration): shape check, then every invariant (I1–I19).
+ * The server app's only view of floor-plan rules (spec: collaboration): shape check, then every invariant (`validateDocument`).
  * Violations read "I5: ..." so the editor can map the invariant ID to a toast (invariantsMessage).
  */
 export const domainValidator: ChangesetValidator = {

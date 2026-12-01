@@ -6,7 +6,7 @@ import type { Point } from "@fm/protocol";
 import { clipOutside, isConvexRing } from "./clip";
 import { COLORS } from "./colors";
 import { flipPoses, type Flip } from "./flip-poses";
-import { objectLook, placeSymbol, restFills } from "./furniture";
+import { aboveSymbol, objectLook, placeSymbol, restFills } from "./furniture";
 import { idsOf, memoLast } from "./memo";
 import { CANVAS_STYLE, pieceFill, type PlanStyle } from "./plan-style";
 import type { PlanView } from "./plan-view";
@@ -44,7 +44,7 @@ export function ghostPrimitives(
 ): Primitive[] {
   const quad = footprintQuad(g.at, g.w, g.d, g.rotation);
   const line = g.fits ? COLORS.ghostEdge : COLORS.invalid;
-  if (above) return dashedRing(shapedFill(g.kind, g.w, g.d, g.at, g.rotation, quad), line, style);
+  if (above) return [...hiddenRing(shapedFill(g.kind, g.w, g.d, g.at, g.rotation, quad), line, style), ...aboveSymbol(g.kind, g.config, g.w, g.d, g.at, g.rotation, line, style.aboveWidth)];
   const color = g.fits ? style.objectGhost : COLORS.invalidFill;
   // A stair on a caught edge: its plan, fill included, at the rise it will get (stairdraw.11), from its base up.
   if (g.h !== undefined) return stairGhostPlan(g.kind, g.w, g.d, g.h - (g.base ?? 0), g.at, g.rotation, line, color, style, g.left === true);
@@ -71,7 +71,7 @@ export function symbolAt(
 /**
  * The view's layout's placements (spec: layouts): the fill of the kind's shape (an aggregate's parts) and its plan symbol
  * (outline, detail and a heavier front edge), in a plan style; a piece wholly above the view's cut is its shape's outline dashed, with no fill and no
- * symbol (heights.15); a piece the level doesn't show (the domain's `shownAt`: under the level, or on a higher level's
+ * symbol (heights.15) but a light's (lights.03); a piece the level doesn't show (the domain's `shownAt`: under the level, or on a higher level's
  * deck) is not drawn (levels.04, shown.01). Pieces draw
  * in the stacking order, lowest bottom first, so dashed ones land on top (heights.38), a seat before the table at its
  * bottom and a rug before everything (catalog.15). A piece's lines are clipped to outside every filled piece drawn after it: a chair's by the
@@ -115,7 +115,8 @@ export const objectsLayer = memoLast((doc: Document, view: PlanView, style: Plan
     const isPicked = picked.has(id);
     const stair = stairRuleOf(doc.objects[p.object]?.kind ?? "") !== null;
     if (dashed(p, range)) {
-      out.push(...dashedRing(placedFill(doc, p, quad), isPicked ? COLORS.wallSelected : style.objectLine, style));
+      const color = isPicked ? COLORS.wallSelected : style.objectLine;
+      out.push(...hiddenRing(placedFill(doc, p, quad), color, style), ...placedAboveSymbol(doc, p, color, style));
     } else if (stair) {
       const plan = stairPlan(doc, p, view, range, isPicked ? COLORS.wallSelected : style.objectLine, isPicked ? COLORS.objectSelected : style.objectFill, style);
       labels.push(...plan.filter((q) => q.kind === "text"));
@@ -195,14 +196,22 @@ function boxesCross(a: Box, b: Box): boolean {
   return a.x0 < b.x1 - eps && b.x0 < a.x1 - eps && a.y0 < b.y1 - eps && b.y0 < a.y1 - eps;
 }
 
+/** A placed piece's symbol above the cut (`aboveSymbol`): a light's, nothing for any other kind. */
+function placedAboveSymbol(doc: Document, p: Placement, color: string, style: PlanStyle): Primitive[] {
+  const object = doc.objects[p.object];
+  const w = object?.w[p.config];
+  const d = object?.d[p.config];
+  return object && w !== undefined && d !== undefined ? aboveSymbol(object.kind, p.config, w, d, p.at, p.rotation, color, style.aboveWidth) : [];
+}
+
 /** A ring as dashed segments, one per edge: a piece above the cut (heights.15). */
 function dashedRing(ring: readonly Point[], color: string, style: PlanStyle): Primitive[] {
   return ringEdges(ring, color, style.aboveWidth, "butt", style.aboveDash);
 }
 
 /**
- * A seat's hidden line (pieces.14): dashed like a piece above the cut, but a round ring's sides are a few pixels long,
- * and a dash pattern restarting on each looks solid, so a ring of many sides draws every other side instead.
+ * A piece above the cut, or a seat's hidden line (pieces.14, lightlook.07): dashed, but a round ring's sides are a few
+ * pixels long, and a dash pattern restarting on each looks solid, so a ring of many sides draws every other side instead.
  */
 function hiddenRing(ring: readonly Point[], color: string, style: PlanStyle): Primitive[] {
   if (ring.length <= 8) return dashedRing(ring, color, style);
@@ -245,7 +254,8 @@ export function flipObjectsLayer(doc: Document, level: Level, flip: Flip, style:
     const object = doc.objects[pose.objectId];
     const arms = objectArms(object);
     if (relation === "above") {
-      out.push(...dashedRing(shapedFill(pose.kind, pose.w, pose.d, pose.at, pose.rotation, quad, arms), alpha >= 1 ? style.objectLine : withAlpha(style.objectLine, alpha), style));
+      const color = alpha >= 1 ? style.objectLine : withAlpha(style.objectLine, alpha);
+      out.push(...hiddenRing(shapedFill(pose.kind, pose.w, pose.d, pose.at, pose.rotation, quad, arms), color, style), ...aboveSymbol(pose.kind, pose.config, pose.w, pose.d, pose.at, pose.rotation, color, style.aboveWidth));
       continue;
     }
     const options = object?.options;

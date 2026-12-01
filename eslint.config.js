@@ -34,11 +34,12 @@ const NO_HEIGHT_MAP_READ = {
   message: "Read heights and elevations through heightsOf / placementRange / presetSize in @fm/domain (heights.27, catalog.17).",
 };
 
-// The domain alone reads the deck rows (decks.16): everything else goes through deckViews / deckView. Narrowed to a
-// document's table, so a picture's or a count's `decks` field passes.
+// The domain alone reads the deck rows (decks.16) and the roof windows' (roofwin.15): everything else goes through
+// deckViews / deckView and roofWindowViews / roofWindowView. Narrowed to a document's table, so a picture's or a
+// count's `decks` field passes.
 const NO_DECK_TABLE = {
-  selector: "MemberExpression[property.name=/^(decks|deckHoles)$/]:matches([object.name=/^(doc|document)$/], [object.property.name=/^(doc|document)$/])",
-  message: "Read decks and their holes through deckViews / deckView in @fm/domain (decks.16, stairwell.15).",
+  selector: "MemberExpression[property.name=/^(decks|deckHoles|roofWindows)$/]:matches([object.name=/^(doc|document)$/], [object.property.name=/^(doc|document)$/])",
+  message: "Read decks, their holes and roof windows through deckViews / deckView and roofWindowViews / roofWindowView in @fm/domain (decks.16, stairwell.15, roofwin.15).",
 };
 
 // The domain alone reads the sheet rows (sheetset.02): no rows means the automatic list, which only sheetsOf knows.

@@ -105,7 +105,7 @@ function press(state: EditorState, world: Point, shift: boolean): EditorState {
   // never leaves it selected. A plain press clears the selection at once, a Shift press keeps it to add to. A deck
   // not selected alone is pressed as floor: a click selects it, a drag boxes the pieces on it (decks.06).
   // A hole likewise (stairwell.19).
-  const asFloor = (hit?.ref.table === "decks" || hit?.ref.table === "deckHoles" || hit?.ref.table === "areas") && hit.handle === null && (shift || !onlySelected(state, hit.ref)); // a named area too (areas.29)
+  const asFloor = (hit?.ref.table === "decks" || hit?.ref.table === "deckHoles" || hit?.ref.table === "roofWindows" || hit?.ref.table === "areas") && hit.handle === null && (shift || !onlySelected(state, hit.ref)); // a named area too (areas.29)
   if (!hit || hit.ref.table === "zoneLabels" || asFloor) {
     const box: SelectToolState = { kind: "box", pressWorld: world, corner: null, additive: shift, click: hit?.ref ?? null };
     return withSelect(withHover({ ...state, selection: shift ? state.selection : [] }, hit), box);

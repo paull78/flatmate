@@ -3,11 +3,10 @@ import type { Result, StoredDocument, TableName } from "@fm/protocol";
 import { domainError, type DomainError } from "./errors";
 import { sortedIds } from "./graph";
 import { OPENING_KINDS, defaultSides, defaultSize, isOpeningKind, railShape, stairRuleOf } from "./kinds";
-import { CEILING_ID, DEFAULT_CEILING, DEFAULT_WALL_THICKNESS, FIRST_STATE, FLOOR_BASE, guardFor, guardValue, isGuard, isHandrailKind, sameGuards, sameRails, type Document, type HandrailKind } from "./model";
+import { CEILING_ID, DEFAULT_CEILING, DEFAULT_WALL_THICKNESS, FIRST_STATE, FLOOR_BASE, guardFor, guardValue, isGuard, isHandrailKind, sameGuards, sameRails, type Document } from "./model";
 import { DECK_THICKNESS } from "./presets";
 import { defaultOpeningHeights } from "./queries/vertical";
-import { stairsWithoutRails, withLoadRails } from "./load-rails";
-import { parseTables, toStored } from "./shape-tables";
+import { parseTables } from "./shape-tables";
 import { nullZones } from "./use-zone";
 import { validateDocument } from "./validate";
 
@@ -177,18 +176,16 @@ function fillDeckGuards(json: Record<string, unknown>): Record<string, unknown> 
 
 /**
  * A flight saved with the older single `handrail` gets it on both sides (edges.06). A stair saved with no rails at all
- * gets Railing as a placeholder the parser accepts: `withLoadRails` (load-rails.ts) then chooses by the rule a new stair
- * follows, which needs the parsed document. Only on kinds with rails; fill-only and idempotent; never throws.
+ * is left as it is, so the parser refuses it like any file that doesn't parse (spec guards). Only on flights;
+ * fill-only and idempotent; never throws.
  */
 function fillStairHandrails(json: Record<string, unknown>): Record<string, unknown> {
   const { objects } = json;
   if (!isRecord(objects)) return json;
   const filled = (o: unknown): unknown => {
     if (!isRecord(o) || typeof o.kind !== "string") return o;
-    const shape = railShape(o.kind);
-    if (shape === null || Object.hasOwn(o, "handrails")) return o;
-    const kind = Object.hasOwn(o, "handrail") ? o.handrail : PLACEHOLDER_RAIL;
-    if (shape === "spiral") return Object.hasOwn(o, "handrail") ? o : { ...o, handrail: kind };
+    if (railShape(o.kind) !== "flight" || Object.hasOwn(o, "handrails") || !Object.hasOwn(o, "handrail")) return o;
+    const kind = o.handrail;
     const rest: Record<string, unknown> = { ...o };
     delete rest.handrail;
     return isHandrailKind(kind) ? { ...rest, handrails: sameRails(kind) } : o;
@@ -196,8 +193,6 @@ function fillStairHandrails(json: Record<string, unknown>): Record<string, unkno
   // fromEntries keeps a "__proto__" key as an own key, as in fillZoneSides.
   return { ...json, objects: Object.fromEntries(Object.entries(objects).map(([id, o]) => [id, filled(o)])) };
 }
-
-const PLACEHOLDER_RAIL: HandrailKind = "railing";
 
 /** Sheet rows saved before Section sheets name no section (section.10) and draw their marks (section.60). Fill-only and idempotent; never throws. */
 function fillSheetSections(json: Record<string, unknown>): Record<string, unknown> {
@@ -259,12 +254,7 @@ export function fillOnLoad(json: Record<string, unknown>): Record<string, unknow
 export function upgradeStored(stored: StoredDocument): StoredDocument {
   let json: Record<string, unknown> = stored;
   for (const m of MIGRATIONS) json = m.migrate(json);
-  const bare = stairsWithoutRails(json);
-  const filled = parseStoredDocument(fillOnLoad(json));
-  if (!filled) return stored;
-  if (bare.length === 0) return filled;
-  const doc = parseTables(filled); // the rails' rule reads the document (load-rails.ts); one that won't parse keeps the placeholder
-  return doc.ok ? toStored(withLoadRails(doc.value, bare)) : filled;
+  return parseStoredDocument(fillOnLoad(json)) ?? stored;
 }
 
 function sortedTable<T>(table: Record<string, T>): Record<string, T> {
@@ -297,6 +287,7 @@ export function serialize(doc: Document): DocumentJson {
     sheets: sortedTable(doc.sheets),
     sections: sortedTable(doc.sections),
     areas: sortedTable(doc.areas),
+    roofWindows: sortedTable(doc.roofWindows),
   };
 }
 
@@ -329,10 +320,9 @@ export function deserialize(json: unknown): Result<Document, DomainError> {
   if (!migrated.ok) return migrated;
   const parsed = parseTables(fillOnLoad(migrated.value));
   if (!parsed.ok) return parsed;
-  const doc = ok(withLoadRails(parsed.value, stairsWithoutRails(migrated.value)));
-  const valid = validateDocument(doc.value);
+  const valid = validateDocument(parsed.value);
   if (!valid.ok) {
     return err(domainError("format", `Drawing is invalid: ${valid.error[0]?.message ?? "unknown problem"}`, valid.error));
   }
-  return ok(doc.value);
+  return parsed;
 }

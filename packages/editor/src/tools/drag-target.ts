@@ -33,6 +33,8 @@ export function dragTarget(doc: Document, ref: EntityRef): DragTarget | null {
     case "sheets":
     case "areas":
       return { kind: "area", areaId: ref.id }; // pressed only when selected alone (press)
+    case "roofWindows":
+      return { kind: "roofWindow", roofWindowId: ref.id }; // pressed only when selected (press), as a hole
     case "sections":
       return null; // states, objects, project fields, the underlay, the logo, the ceiling and sheets are not on the canvas; a section's line doesn't drag
     default:

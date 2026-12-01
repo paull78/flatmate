@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { OpeningKind, ToolName } from "@fm/editor";
+import type { ArmedOpening, ToolName } from "@fm/editor";
 // The shell's icons (ux-polish item 7, decision ux-polish.08): inline SVG on a 20 px grid, 1.5 px strokes in the
 // current text colour, no icon dependency. Paths follow the approved mockup.
 
@@ -99,6 +99,13 @@ const PATHS = {
     </>
   ),
   window: <path d="M3 13.5h14M3 9.5h14M3 9.5v4M17 9.5v4M3 11.5h14" />,
+  // A roof window as the plan draws it (roofwin.13): a dashed outline and the frame's inner edge.
+  roofWindow: (
+    <>
+      <path d="M4 4h12v12H4z" strokeDasharray="3 1.5" />
+      <path d="M6.5 6.5h7v7h-7z" />
+    </>
+  ),
   casement: (
     <>
       <path d="M3 13.5h14M3 15.5h14M3 13.5v2M17 13.5v2M5 13.5V4" />
@@ -153,8 +160,8 @@ const PATHS = {
 export type IconName = keyof typeof PATHS;
 
 /** A 20 × 20 icon drawn at `size` px (a section chevron is drawn smaller); decorative, so hidden from assistive tech. */
-/** Each opening kind's icon: a total map, so a kind added to the domain's table fails to compile until it has one. */
-export const OPENING_ICONS: Record<OpeningKind, IconName> = { swing: "swing", double: "double", sliding: "sliding", pocket: "pocket", folding: "folding", slidingGlass: "slidingGlass", window: "window", casement: "casement", twoLeaf: "twoLeaf", passage: "passage", curtain: "curtain" };
+/** Each opening kind's icon, and the roof window's: a total map, so a kind added to the domain's table fails to compile until it has one. */
+export const OPENING_ICONS: Record<ArmedOpening, IconName> = { roofWindow: "roofWindow", swing: "swing", double: "double", sliding: "sliding", pocket: "pocket", folding: "folding", slidingGlass: "slidingGlass", window: "window", casement: "casement", twoLeaf: "twoLeaf", passage: "passage", curtain: "curtain" };
 
 /** Each tool's icon: a total map, so a new tool fails to compile until it has one. */
 export const TOOL_ICONS: Record<ToolName, IconName> = { select: "select", wall: "wall", zone: "zone", object: "object", opening: "opening", dimension: "dimension", column: "column", deck: "deck", hole: "hole", section: "section", scale: "scale" };

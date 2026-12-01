@@ -1,4 +1,4 @@
-import { roofBox, roofOf, type Document, type Falls } from "@fm/domain";
+import { roofBox, roofOf, roofWindowViews, type Document, type Falls } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { memoLast } from "./memo";
 import type { PlanStyle } from "./plan-style";
@@ -36,6 +36,34 @@ function arrow(mid: Point, down: Point, label: string, style: PlanStyle): Primit
   ];
 }
 
+/** A roof window's frame on the plan, from the inside of its outline to the pane: the frame's width in 3D (roofwin.07). */
+export const ROOF_WINDOW_FRAME = 0.06;
+
+/** A rectangle's four sides, counter-clockwise from its lowest corner. */
+function sides(r: { minX: number; minY: number; maxX: number; maxY: number }): [Point, Point][] {
+  const c = [{ x: r.minX, y: r.minY }, { x: r.maxX, y: r.minY }, { x: r.maxX, y: r.maxY }, { x: r.minX, y: r.maxY }];
+  return c.map((a, i): [Point, Point] => [a, c[(i + 1) % 4] ?? a]);
+}
+
+/**
+ * Each roof window (roofwin.13): its rectangle on the plan in the roof's long dash, and a thin solid rectangle the frame's
+ * width inside it, so it reads as a window and not as a deck's edge or a light.
+ */
+function roofWindowLines(doc: Document, style: PlanStyle): Primitive[] {
+  return roofWindowViews(doc).flatMap((v) => roofWindowSymbol(v.rect, style.roof.ink, style));
+}
+
+/** One roof window's symbol in an ink: the plan layer's, or a preview's (the Opening tool, roofwin.17). */
+export function roofWindowSymbol(rect: { minX: number; minY: number; maxX: number; maxY: number }, ink: string, style: PlanStyle): Primitive[] {
+  const { line, dash, paneLine } = style.roof;
+  const f = ROOF_WINDOW_FRAME;
+  const inner = { minX: rect.minX + f, minY: rect.minY + f, maxX: rect.maxX - f, maxY: rect.maxY - f };
+  return [
+    ...sides(rect).map(([a, b]): Primitive => ({ kind: "segment", a, b, width: { px: line }, color: ink, cap: "butt", dash })),
+    ...sides(inner).map(([a, b]): Primitive => ({ kind: "segment", a, b, width: { px: paneLine }, color: ink, cap: "butt" })),
+  ];
+}
+
 /** The roof's drawn edge, the walls' box plus the overhang, or nothing under a flat ceiling: what a sheet or an image frames. */
 export function roofEdge(doc: Document): Point[] {
   const roof = roofOf(doc);
@@ -57,7 +85,8 @@ export const roofLines = memoLast((doc: Document, style: PlanStyle): readonly Pr
   // A quarter of the way along the slope's length, not the middle, where a room's tag sits (the hands-on run, roofs.28).
   const across = roof.falls === "-y" || roof.falls === "+y" ? { x: (box.maxX - box.minX) / 4, y: 0 } : { x: 0, y: (box.maxY - box.minY) / 4 };
   const mid = { x: (box.minX + box.maxX) / 2 - across.x, y: (box.minY + box.maxY) / 2 - across.y };
-  if (roof.shape === "shed") return [...edge, ...arrow(mid, DOWN[roof.falls], label, style)];
+  const windows = roofWindowLines(doc, style);
+  if (roof.shape === "shed") return [...edge, ...windows, ...arrow(mid, DOWN[roof.falls], label, style)];
   const alongX = roof.falls === "-y" || roof.falls === "+y";
   const ridge: Primitive = alongX
     ? { kind: "segment", a: { x: box.minX - o, y: mid.y }, b: { x: box.maxX + o, y: mid.y }, width: { px: line }, color: ink, cap: "butt", dash }
@@ -72,8 +101,8 @@ export const roofLines = memoLast((doc: Document, style: PlanStyle): readonly Pr
     const half = alongX ? (box.maxY - box.minY) / 4 : (box.maxX - box.minX) / 4;
     return { x: mid.x + d.x * half, y: mid.y + d.y * half };
   };
-  const sides: Falls[] = [roof.falls, OPPOSITE[roof.falls]];
-  return [...edge, ridge, named, ...sides.flatMap((f) => arrow(quarter(f), DOWN[f], label, style))];
+  const slopes: Falls[] = [roof.falls, OPPOSITE[roof.falls]];
+  return [...edge, ridge, ...windows, named, ...slopes.flatMap((f) => arrow(quarter(f), DOWN[f], label, style))];
 });
 
 /**

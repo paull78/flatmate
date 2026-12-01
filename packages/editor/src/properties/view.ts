@@ -6,6 +6,7 @@ import type { Properties } from "./fields";
 import { columnFields } from "./column";
 import { deckFields } from "./deck";
 import { holeFields } from "./hole";
+import { roofWindowFields } from "./roof-window";
 import { dimensionFields } from "./dimension";
 import { jointFields } from "./joint";
 import { objectFields } from "./object";
@@ -52,6 +53,8 @@ export function properties(state: EditorState): Properties {
     case "ceilings":
     case "sheets":
       return { kind: "none" };
+    case "roofWindows":
+      return roofWindowFields(doc, ref.id);
     default:
       return assertNever(ref.table);
   }

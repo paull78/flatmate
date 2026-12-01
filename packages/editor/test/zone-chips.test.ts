@@ -221,6 +221,7 @@ describe("zone chips (smart.24, AC-14)", () => {
           case "zoneEnd": return { tag: "zone", name: `zoneEnd ${h.side} ${h.end}`, at: h.at };
           case "deckSide": return { tag: "grip", name: `deckSide ${h.side}`, at: h.at };
           case "holeSide": return { tag: "grip", name: `holeSide ${h.side}`, at: h.at };
+          case "roofWindowSide": return { tag: "grip", name: `roofWindowSide ${h.side}`, at: h.at };
           case "areaSide": return { tag: "grip", name: `areaSide ${h.side}`, at: h.at };
           case "sectionEnd": return { tag: "grip", name: `sectionEnd ${h.end}`, at: h.at };
           case "sectionFar": return { tag: "grip", name: "sectionFar", at: h.at };

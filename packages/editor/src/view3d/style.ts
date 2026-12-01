@@ -19,7 +19,7 @@ export type Shades = { top: string; lit: string; shaded: string };
 export type Slot = "wood" | "dark" | "fabric" | "linen" | "laminate" | "metal" | "ceramic" | "plain" | "flame";
 export const SLOTS: readonly Slot[] = ["wood", "dark", "fabric", "linen", "laminate", "metal", "ceramic", "plain", "flame"];
 /** `stair` is the stairs' shades (they keep today's grey-white); furniture takes `slots`. */
-export type Style3d = { floor: string; patternLift: number; wall: Shades; roof: Shades; stair: Shades; slots: Readonly<Record<Slot, Shades>>; deck: Shades; selected: Shades; joinery: Shades; glass: string; fabric: Shades; rod: Shades; sheer: Shades; leaf: Shades; edge: string; edgePx: number; background: string };
+export type Style3d = { floor: string; patternLift: number; wall: Shades; roof: Shades; stair: Shades; slots: Readonly<Record<Slot, Shades>>; deck: Shades; selected: Shades; joinery: Shades; glass: string; roofWindowFrame: string; fabric: Shades; rod: Shades; sheer: Shades; leaf: Shades; edge: string; edgePx: number; background: string };
 
 /** Today's grey-white, kept by the stairs and the custom boxes (`plain`). */
 const GREY_WHITE: Shades = { top: "#f4f3f0", lit: "#d9d7d1", shaded: "#bdbbb5" };
@@ -52,6 +52,7 @@ export const STYLE_3D: Style3d = {
   leaf: { top: "#8cc06a", lit: "#73a656", shaded: "#5a8a44" }, // a plant's leaves: a fresh green, at least 30 off the walls, the floor and the sage slot (hangings, the user's review)
   sheer: { top: "#f6ecca", lit: "#ecdfb8", shaded: "#dccb9a" }, // a window's sheer curtain: a pale cream, at least 30 off the walls, joinery and glass (hangings.05)
   glass: "#a9cdea", // a window's pane, deeper than the plan's tint so it stands out from its white frame (openings3d.07)
+  roofWindowFrame: "#45413d", // a roof window's frame: dark, as the common make's, against the slate or a covering (roofwin.07)
   edge: "#6f6d68",
   edgePx: 0.75,
   background: "#ffffff",

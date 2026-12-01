@@ -8,13 +8,13 @@ import { MURPHY_MATTRESS_INSET, type ZoneDefault } from "./use-zone";
 import { shownCm } from "./format";
 import { STAIR_RULES, hasHandrails, type StairRule } from "./stairs";
 import { CHAIR_SIZE, SEAT_BACK } from "./sets";
-import { ALL, FRONT, FULL_SIDES, LEFT_RIGHT, NONE, SEATED_HEIGHT, SIDE_IDS, WORKTOP_HEIGHT, one, plain, type Family, type ObjectConfig, type ObjectKind, type OrCeiling, type Preset, type Side, type Sides } from "./kind-rows";
+import { ALL, FRONT, FULL_SIDES, LEFT_RIGHT, NONE, SEATED_HEIGHT, SIDE_IDS, WORKTOP_HEIGHT, one, plain, type Family, type LightFamily, type ObjectConfig, type ObjectKind, type OrCeiling, type Preset, type Side, type Sides } from "./kind-rows";
 import { MORE_KINDS } from "./kinds-more";
 
 export { SEAT_BACK }; // owned by sets.ts, which the presets read before this table exists
 // The types and row helpers live in the leaf kind-rows.ts (shared with kinds-more.ts); re-exported so imports stay here.
 export { SEATED_HEIGHT, SIDE_IDS, WORKTOP_HEIGHT };
-export type { Family, ObjectConfig, ObjectKind, OrCeiling, Outline, Preset, Side, Sides } from "./kind-rows";
+export type { Family, LightFamily, ObjectConfig, ObjectKind, OrCeiling, Outline, Preset, Side, Sides } from "./kind-rows";
 
 // The curated object kinds of layout states (spec: layouts, layout-states.04, .16, .23): a domain constant, not
 // stored. Sizes are default footprints in metres (width along x, depth along y before rotation); `zone` is the
@@ -204,10 +204,15 @@ export function familyKinds(family: Family): readonly ObjectKind[] {
  */
 export function kindsSwitchable(from: ObjectKind, to: ObjectKind): boolean {
   const sameIds = from.configs.length === to.configs.length && from.configs.every((c, i) => c.id === to.configs[i]?.id);
-  const sameFamily = (from.stair === null) === (to.stair === null) && from.well === to.well && from.beam === to.beam && (from.outline === "ell") === (to.outline === "ell");
+  const sameFamily = (from.stair === null) === (to.stair === null) && from.well === to.well && from.beam === to.beam && from.light === to.light && (from.outline === "ell") === (to.outline === "ell");
   // A set's size is its table's and its chairs' together (seated): a plain piece's size means something else.
   const noSets = from.aggregate === null && to.aggregate === null;
   return from.id !== to.id && !to.retired && sameIds && sameFamily && noSets;
+}
+
+/** A kind's light family (lights.14), or null for every other kind and unknown kinds. */
+export function lightOf(kind: string): LightFamily | null {
+  return kindOf(kind)?.light ?? null;
 }
 
 /** A kind's stair rule, or null for furniture and unknown kinds. */

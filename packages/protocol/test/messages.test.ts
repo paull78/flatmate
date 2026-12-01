@@ -212,7 +212,7 @@ describe("parseClientMessage", () => {
 });
 
 describe("parseServerMessage", () => {
-  const layout = { decks: {}, deckHoles: {}, states: {}, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {} };
+  const layout = { decks: {}, deckHoles: {}, states: {}, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {} };
   const stored = { joints: { j1: { id: "j1", x: 0, y: 0 } }, walls: {}, zoneLabels: {}, ...layout };
   const versions = { joints: { j1: "c1" }, walls: { w9: "c2" }, zoneLabels: {}, ...layout };
   const target = { projectId: "p1", generation: "g1" };
@@ -290,9 +290,9 @@ describe("stored documents from before the layout tables (layout-states.39)", ()
     const old = { joints: { j1: { id: "j1", x: 0, y: 0 } }, walls: {}, zoneLabels: {} };
     expect(parseStoredDocument(old)).toBeNull();
     expect(parseVersionMap({ joints: {}, walls: {}, zoneLabels: {} })).toBeNull();
-    expect(parseStoredDocument(old, "empty")).toEqual({ ...old, decks: {}, deckHoles: {}, states: {}, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {} });
+    expect(parseStoredDocument(old, "empty")).toEqual({ ...old, decks: {}, deckHoles: {}, states: {}, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {} });
     expect(parseVersionMap({ joints: { j1: "c1" }, walls: {}, zoneLabels: {} }, "empty")).toEqual({
-      joints: { j1: "c1" }, walls: {}, zoneLabels: {}, decks: {}, deckHoles: {}, states: {}, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {},
+      joints: { j1: "c1" }, walls: {}, zoneLabels: {}, decks: {}, deckHoles: {}, states: {}, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {},
     });
   });
 

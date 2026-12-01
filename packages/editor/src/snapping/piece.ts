@@ -24,9 +24,9 @@ export const ownSurface = (piece: Piece): string | null => (piece.land ? (piece.
 type Size = { w: number; d: number };
 
 /** Where the piece stands with its fit `shape`: where it lands at its level with `land`, else on its own surface. */
-function landedOf(doc: Document, layout: string, piece: Piece, { ring, parts, centre, rug, well, beam }: CandidateShape, stair?: StairPose, tuck: TuckRole = null): Landed {
+function landedOf(doc: Document, layout: string, piece: Piece, { ring, parts, centre, rug, well, beam, fan }: CandidateShape, stair?: StairPose, tuck: TuckRole = null): Landed {
   if (!piece.land) return { kind: "surface", deck: piece.surface };
-  return landing(doc, { state: layout, ring, parts, heights: piece.heights, current: piece.current, ignore: piece.ignore ?? [], centre, stair, tuck, rug, well, beam }, piece.level);
+  return landing(doc, { state: layout, ring, parts, heights: piece.heights, current: piece.current, ignore: piece.ignore ?? [], centre, stair, tuck, rug, well, beam, fan }, piece.level);
 }
 
 /** The moving piece's stair pose, so an open flight is tested with its underside (stairs.56); the fit ignores it for furniture. */
@@ -49,14 +49,14 @@ export function landsOn(doc: Document, layout: string, piece: Piece, size: Size,
  */
 export function pieceFit(doc: Document, layout: string, piece: Piece, size: Size, at: Point, r: number): { fits: boolean; landed: Landed } {
   const shape = candidateShape(piece.kind, at, size.w, size.d, r, piece.arms);
-  const { ring, parts, centre, rug, well, beam } = shape;
+  const { ring, parts, centre, rug, well, beam, fan } = shape;
   const stair = poseOf(piece, size, at, r);
   const tuck = tuckOf(piece, size, at, r);
   const landed = landedOf(doc, layout, piece, shape, stair, tuck);
   switch (landed.kind) {
     case "surface":
       if (piece.kind !== undefined && !sizePlaceable(piece.kind, size.w, size.d, piece.arms)) return { fits: false, landed }; // sizing.04, .32
-      return { fits: footprintFit(doc, ring, layout, piece.heights, landed.deck, piece.ignore ?? [], centre, stair, tuck, parts, rug, well, beam).fits, landed };
+      return { fits: footprintFit(doc, ring, layout, piece.heights, landed.deck, piece.ignore ?? [], centre, stair, tuck, parts, rug, well, beam, fan).fits, landed };
     case "none":
       return { fits: false, landed };
     default:

@@ -1,15 +1,16 @@
-import { armsFor, kindOf, outlineOf, rotateAbout, type Arms, type ObjectOptions } from "@fm/domain";
+import { armsFor, kindOf, lightOf, outlineOf, rotateAbout, type Arms, type ObjectOptions } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { isAggregate } from "./aggregate";
 import type { Primitive } from "./scene-types";
 import { fillRings, pieceRing, shapedFills, shapeFront } from "./shapes";
 import { BASIC } from "./symbols/basic";
 import { HUNG } from "./symbols/hung";
+import { LIGHTS } from "./symbols/lights";
 import { BATHROOM } from "./symbols/bathroom";
 import { CORNERS } from "./symbols/corners";
 import { KITCHEN } from "./symbols/kitchen";
 import { CANOPIES, PLANTS } from "./symbols/plants";
-import { inner, ringSegments, type Parts, type SymbolTable } from "./symbols/lines";
+import { inner, placeSymbol, ringSegments, type Parts, type SymbolTable } from "./symbols/lines";
 import { SETS } from "./symbols/sets";
 import { SIT_AND_EAT } from "./symbols/sit-and-eat";
 import { SLEEP } from "./symbols/sleep";
@@ -27,7 +28,7 @@ export { bedPillows } from "./piece-counts";
 // Lines are 1 px in the object edge colour; callers recolour and resize them (`objectLook`).
 
 // Each palette group's symbols live in `symbols/<group>.ts`, merged here in palette-group order.
-const SYMBOLS: SymbolTable = new Map([...SLEEP, ...SIT_AND_EAT, ...SETS, ...CORNERS, ...KITCHEN, ...BATHROOM, ...STORAGE, ...BASIC, ...HUNG, ...PLANTS, ...STAIRS]);
+const SYMBOLS: SymbolTable = new Map([...SLEEP, ...SIT_AND_EAT, ...SETS, ...CORNERS, ...KITCHEN, ...BATHROOM, ...STORAGE, ...BASIC, ...HUNG, ...LIGHTS, ...PLANTS, ...STAIRS]);
 
 /**
  * The plan symbol of a kind in a configuration at size w × d, in footprint space (see above): the outline and the
@@ -83,6 +84,17 @@ export function objectLook(
   ];
   const { fill } = look;
   return fill === undefined ? lines : [...restRings(kind, w, d, options, arms).map((points): Primitive => ({ kind: "polygon", points, holes: [], color: fill })), ...lines];
+}
+
+/**
+ * What a piece wholly above the cut draws inside its dashed outline (lights.03): a light's symbol, in thin solid lines
+ * of `color` and `px`, placed at `at` turned by `rotation`; nothing for any other kind, which draws its outline alone.
+ * Arcs take no dash, and the trade draws a light's symbol solid on a ceiling plan.
+ */
+export function aboveSymbol(kind: string, config: string, w: number, d: number, at: Point, rotation: number, color: string, px: number): Primitive[] {
+  if (lightOf(kind) === null) return [];
+  const { inner } = symbolParts(kind, config, w, d, {});
+  return placeSymbol(recolor(rewidth(inner, px), color), at, rotation);
 }
 
 /** What a piece fills at rest, in footprint space: a plant's canopy (symbols.19), any other kind's shape. */

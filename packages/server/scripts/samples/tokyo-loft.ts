@@ -15,7 +15,8 @@
 //
 // The loft over x 4.6–11.2 at 2.45 (2.33 under it, 2.75 over it, to the 5.2 m ceiling), a glass guard on its edge
 // over the living room: a study with a 2.2 m desk looking out over the void, a double wall of books, the bedroom, and
-// a walk-in closet behind a wall on the loft.
+// a walk-in closet behind a wall on the loft. Lights (samplelights): a globe on a long drop over the living room, a linear
+// pendant over the island, flush lights in the genkan and wet rooms, a fan over the bed and a dome over the desk.
 import { anchorAt, motifDefaults, rectangleRoom } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { SAMPLE_FINISHES as F, fixed, opening, piece, placementIn, raised, roomWalls } from "../seed-kit";
@@ -159,6 +160,19 @@ export function tokyoLoftSteps(): Step[] {
     piece("bath-mirror", L, "mirror", { x: 9.665, y: 1.25 }, 0.03, 90, { preset: "Small" }),
     ...raised("bath-rail", L, "towelRail", FREE, { x: 9.88, y: 0.25 }, { w: 0.4, d: 0.1, h: 0.8 }, 0.85, 180), // over the tub's head end, clear of its tap and its window
     piece("laundry-mirror", L, "mirror", { x: 9.95, y: 3.785 }, 0.03, 0, { preset: "Small" }),
+    // Lights (samplelights.02), hung from what is over them: under the 5.20 m ceiling a large globe dropped 2.60 m over the
+    // coffee table; under the loft's slab a linear pendant over the island and flush lights in the genkan and the wet
+    // rooms; on the loft a fan over the bed and a dome dropped 1.50 m over the study's desk. No roof window: a flat ceiling.
+    piece("lamp-living", L, "globePendant", { x: 2.3, y: 1.35 }, 0.45, 0, { preset: "Large globe" }),
+    fixed({ type: "setObjectSize", objectId: "lamp-living/o0", w: 0.45, d: { standard: 0.45 }, h: { standard: 2.6 }, z: { standard: "ceiling" } }),
+    piece("lamp-island", L, "linearPendant", { x: 5.8, y: 1.9 }, 0.1, 0, { preset: "150" }),
+    piece("lamp-genkan", L, "ceilingLight", { x: 8.6, y: 3.1 }, 0.35, 0, { preset: "Flush" }),
+    piece("lamp-wc", L, "ceilingLight", { x: 9.05, y: 1.4 }, 0.35, 0, { preset: "Flush" }),
+    piece("lamp-bath", L, "ceilingLight", { x: 10.2, y: 1.4 }, 0.35, 0, { preset: "Flush" }),
+    piece("lamp-laundry", L, "ceilingLight", { x: 10.4, y: 3 }, 0.35, 0, { preset: "Flush" }),
+    piece("fan", L, "ceilingFan", { x: 8.65, y: 1.6 }, 1.32, 0, { ...onLoft, preset: "Standard" }),
+    piece("lamp-desk", L, "domePendant", { x: 5.075, y: 1.45 }, 0.4, 0, { ...onLoft, preset: "Dome" }),
+    fixed({ type: "setObjectSize", objectId: "lamp-desk/o0", w: 0.4, d: { standard: 0.4 }, h: { standard: 1.5 }, z: { standard: "ceiling" } }),
     // A section along the apartment, looking north: the double height, the stair, the kitchen, the loft's rooms.
     fixed({ type: "addSection", a: { x: -0.4, y: 1.75 }, b: { x: 11.8, y: 1.75 }, side: 1 }),
   ];

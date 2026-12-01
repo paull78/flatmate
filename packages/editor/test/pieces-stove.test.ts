@@ -27,19 +27,19 @@ describe("the wood stove (AC-03, AC-05)", () => {
 
   it("Basic gains it after the radiator, before the electric fireplace (AC-02)", () => {
     const basic = [...new Set(PALETTE_KINDS.find((g) => g.group === "Basic")?.cards.map((c) => c.kind))];
-    expect(basic).toEqual(["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock"]);
+    expect(basic).toEqual(["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]);
   });
 
   it("its flue runs to the ceiling in an open room, and to a loft's underside over it", () => {
-    expect(stoveItem(ok(roomDoc(), stove))?.flueTop).toBe(2.5);
+    expect(stoveItem(ok(roomDoc(), stove))?.stemTop).toBe(2.5);
     const under = stoveItem(ok(roomDoc(), stove, loftOver));
-    expect(under?.flueTop).toBeCloseTo(2.15 - 0.12, 9); // the loft's slab bottom
+    expect(under?.stemTop).toBeCloseTo(2.15 - 0.12, 9); // the loft's slab bottom
   });
 
-  it("only a stove's item carries a flue top", () => {
+  it("only a stove's and a hung light's item carry a stem top", () => {
     const doc = ok(roomDoc(), stove, { type: "placeObject", deck: null, opId: "c", state: "s0", object: { kind: "storageChest" }, at: { x: 1, y: 1 } });
     const pieces = view3dItems(doc, "s0", null, new Set(), false).filter((i): i is PieceItem => i.item === "piece");
-    expect(pieces.filter((p) => p.flueTop !== undefined).map((p) => p.objectKind)).toEqual(["woodStove"]);
+    expect(pieces.filter((p) => p.stemTop !== undefined).map((p) => p.objectKind)).toEqual(["woodStove"]);
   });
 
   it("a loft over the stove is not refused because of the flue: the flue is drawn, not a solid", () => {

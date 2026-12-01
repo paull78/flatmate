@@ -124,7 +124,7 @@ export function traceCells(xs: readonly number[], zs: readonly number[], solid: 
 }
 
 /** A band of a long side, from `lo` to `hi`, in one finish (null: the wall's grey). */
-type Band = { lo: number; hi: number; finish: Finish | null };
+export type Band = { lo: number; hi: number; finish: Finish | null };
 
 /**
  * The bands of the long side whose outward normal is `n` (surfaces steps 03, 07): by which side of the wall it is on
@@ -140,14 +140,14 @@ export function sideBands(item: WallItem, n: { x: number; y: number }): Band[] {
   return [{ lo: bottom, hi: cut, finish: side.lower.finish }, { lo: cut, hi: top, finish: side.finish }];
 }
 
-const bandShades = (band: Band, style: Style3d): Shades => (band.finish ? finishShades(band.finish.colour) : style.wall);
+export const bandShades = (band: Band, style: Style3d): Shades => (band.finish ? finishShades(band.finish.colour) : style.wall);
 const isShaded = (n: { x: number; y: number }): boolean => sideShade(n, { top: "", lit: "lit", shaded: "shaded" }) === "shaded";
 
 /** Whether `n` is a long side's normal: across the wall, parallel to its left normal. */
-const isLongSide = (item: WallItem, n: { x: number; y: number }): boolean => Math.abs(n.x * item.left.x + n.y * item.left.y) > 1 - 1e-6;
+export const isLongSide = (item: WallItem, n: { x: number; y: number }): boolean => Math.abs(n.x * item.left.x + n.y * item.left.y) > 1 - 1e-6;
 
 /** One band of a side as its face (`points` in the world, wound from outside) with its pattern's lines and shapes. */
-function bandFaces(owner: string, item: WallItem, face: Face3d, band: Band, frame: SideFrame, region: SideRegion, style: Style3d): Face3d[] {
+export function bandFaces(owner: string, item: WallItem, face: Face3d, band: Band, frame: SideFrame, region: SideRegion, style: Style3d): Face3d[] {
   if (!band.finish) return [face];
   const { lines, shapes } = sidePattern(owner, frame, region, band.finish, item.planes, isShaded(frame.n), style.patternLift);
   return [lines.length > 0 ? { ...face, lines } : face, ...shapes];

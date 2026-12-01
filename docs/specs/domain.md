@@ -21,7 +21,7 @@ A document is an immutable value. A command returns a new one and never changes 
 
 ## Tables
 
-`Document` in `model.ts` is seventeen tables, each a plain object from a row's ID to the row. `TABLE_NAMES` in `packages/protocol/src/patch.ts` lists them in the order below; the wire, the stores and the patches loop over that list. Only stored data is in a row. Everything that can be derived is derived by a query.
+`Document` in `model.ts` is eighteen tables, each a plain object from a row's ID to the row. `TABLE_NAMES` in `packages/protocol/src/patch.ts` lists them in the order below; the wire, the stores and the patches loop over that list. Only stored data is in a row. Everything that can be derived is derived by a query.
 
 | Table | Row type | Holds | Rules in |
 |---|---|---|---|
@@ -42,13 +42,14 @@ A document is an immutable value. A command returns a new one and never changes 
 | `sheets` | `Sheet` | one page of the PDF set, or a report's flow of pages | [export.md](export.md) |
 | `sections` | `Section` | a section cut; the ID is its letter | [sections.md](sections.md) |
 | `areas` | `Area` | a named rectangle inside a room | [walls-rooms.md](walls-rooms.md) |
+| `roofWindows` | `RoofWindow` | a window in a shed's or gable's slope: its centre on the plan, its width across the slope and its length along it | [roofs.md](roofs.md) |
 
 Rules that hold for every table:
 
 - Lengths and coordinates are metres, y points up. Rotations are whole degrees, counter-clockwise.
 - An ID is 1 to 128 characters from `A-Z a-z 0-9 _ . : / -` and never the name of an `Object.prototype` member such as `constructor` or `__proto__`, because tables are plain objects keyed by ID (`isWireId` in `packages/protocol/src/messages.ts`, `isValidId` in `shape.ts`). A row's `id` equals its key.
 - A row's fields are primitives or flat objects of primitives, such as a point. The wire carries nothing deeper, so a list or a nested record is stored as flat fields (a sheet's drawings are `l0`, `d0` to `l3`, `d3`).
-- A row parser (`parseWall`, `parsePlacement` and the others in `shape.ts`, `shape-objects.ts`, `shape-sheets.ts`, `shape-sections.ts`, `shape-areas.ts`) accepts exactly the fields of its type. A row with an unknown field is refused.
+- A row parser (`parseWall`, `parsePlacement` and the others in `shape.ts`, `shape-objects.ts`, `shape-sheets.ts`, `shape-sections.ts`, `shape-areas.ts`, `shape-roof-windows.ts`) accepts exactly the fields of its type. A row with an unknown field is refused.
 - A name is plain text of at most `MAX_NAME_CHARS` (200) UTF-16 units.
 - A missing optional row has a default read through a query: no `ceilings` row reads as a flat ceiling at `DEFAULT_CEILING` (2.50 m), no `sheets` rows as the automatic sheet list.
 - `emptyDocument()` has one row: the layout state `FIRST_STATE`, ID `s0`, name "Layout".
@@ -87,15 +88,17 @@ A document is valid when `validateDocument` finds no violation. A `Violation` (`
 | I24 | The one logo row has the ID `logo` and is a JPEG within the size caps. | `logo.ts` |
 | I25 | A section's ID is one capital letter, its line is at least `MIN_SECTION_LENGTH` (0.50 m) and its depth is not negative. | `validate-sections.ts` |
 | I26 | A named area is at least `MIN_AREA_SIZE` (0.30 m) a side and overlaps no other area. | `validate-areas.ts` |
+| I27 | A ceiling fan's bottom is at least `FAN_HEADROOM` (2.10 m) above the top of the surface it stands on. | `queries/fit.ts`, `queries/fan.ts` |
+| I28 | Every roof window sits under a shed or gable, is 0.30 to 2.00 m across and 0.30 to 2.50 m along its slope, lies inside the floor walls' outer box, on a gable within one slope, and overlaps no other roof window. | `roof-windows.ts` |
 
-Owners: I1 to I7, I13, I20 and I26 [walls-rooms.md](walls-rooms.md); I8 this document; I9 [layouts.md](layouts.md); I10 and I11 [furniture.md](furniture.md), [seating.md](seating.md) and [heights-decks.md](heights-decks.md); I12 [openings.md](openings.md); I14, I23 and I24 [export.md](export.md); I15 [tools.md](tools.md); I16 [underlay.md](underlay.md); I17 [heights-decks.md](heights-decks.md) and [roofs.md](roofs.md); I18 and I22 [heights-decks.md](heights-decks.md); I19 [stairs.md](stairs.md) and [layouts.md](layouts.md); I21 [levels.md](levels.md); I25 [sections.md](sections.md).
+Owners: I1 to I7, I13, I20 and I26 [walls-rooms.md](walls-rooms.md); I8 this document; I9 [layouts.md](layouts.md); I10 and I11 [furniture.md](furniture.md), [seating.md](seating.md) and [heights-decks.md](heights-decks.md); I12 [openings.md](openings.md); I14, I23 and I24 [export.md](export.md); I15 [tools.md](tools.md); I16 [underlay.md](underlay.md); I17 [heights-decks.md](heights-decks.md) and [roofs.md](roofs.md); I18 and I22 [heights-decks.md](heights-decks.md); I19 [stairs.md](stairs.md) and [layouts.md](layouts.md); I21 [levels.md](levels.md); I25 [sections.md](sections.md); I27 [lights.md](lights.md); I28 [roofs.md](roofs.md).
 
 How the check runs:
 
 - I8 runs first. If any row is malformed, `validateDocument` returns only the I8 violations.
 - The pair checks I4 to I7 apply only to pairs whose height ranges overlap, so a wall on a loft may cross over a floor wall that stops under the loft. They test only pairs whose bounding boxes come close, found by a sweep over x.
-- I20, I21 and I18 are skipped while I1 fails. The fit checks (I10, I11 and the pieces' part of I17) are skipped while I1 or I9 fails. A broken reference is then reported once. I12 and I22 run all the same.
-- The violations come in a fixed order, which decides the message a refusal shows: per wall I13 and I1 to I3, then I4 to I7, I9, I20, I21, I18, I22, fit, I12, I15, I14, I16, I24, the rows' I17, I19, I23, I25, I26.
+- I20, I21 and I18 are skipped while I1 fails. The fit checks (I10, I11, the pieces' part of I17, and I27) are skipped while I1 or I9 fails. A broken reference is then reported once. I28 is skipped while I1 fails: it reads the walls' box. I12 and I22 run all the same.
+- The violations come in a fixed order, which decides the message a refusal shows: per wall I13 and I1 to I3, then I4 to I7, I9, I20, I21, I18, I22, fit (I10 and I11, the pieces' I17, then I27, then a piece outside its room or deck), I12, I15, I14, I16, I24, the rows' I17, I28, I19, I23, I25, I26.
 - I25 and I26 read their own table alone, so an edit elsewhere cannot break them. I23 checks each sheet alone, against the layouts, decks and sections it names.
 
 The same `validateDocument` runs inside commands, in the editor's shared document, which shows a pending edit only while the result validates (`computeVisible` in `packages/editor/src/document/shared-document.ts`), and in the server's validator (`packages/server/src/adapters/domain-validator.ts`).
@@ -148,19 +151,19 @@ A refusal is the error branch: a `DomainError` from `errors.ts`, `{ kind, messag
 | `format` | a file or a patch row could not be read |
 
 - `message` is one sentence for the person or for Claude. The texts shared by several callers are in `MESSAGES` in `errors.ts`.
-- `topologyMessage` picks the message for a set of violations. The first violation of a named invariant (I10, I11, I12, I14, I17, I18, I19, I20, I21, I22, I25, I26, in `namedViolation`) gives its own text, which names the piece, the layout or the ranges. Otherwise `invariantsMessage` maps the invariant IDs to a fixed text, such as "Walls can't cross" for I5, I6 and I7, or "Invalid drawing" when no ID has one.
-- The server reports a rejected changeset's violations as strings `"I5: ..."`. The editor reads the IDs back and uses `invariantsMessage`, so a server rejection has the fixed text without names.
+- `topologyMessage` picks the message for a set of violations. The first violation of a named invariant (I10, I11, I12, I14, I17, I18, I19, I20, I21, I22, I25, I26, I27, I28, in `namedViolation`) gives its own text, which names the piece, the layout or the ranges. Otherwise `invariantsMessage` maps the invariant IDs to a fixed text, such as "Walls can't cross" for I5, I6 and I7, or "Invalid drawing" when no ID has one.
+- The server reports a rejected changeset's violations as strings `"I5: ..."`. The editor reads the IDs back and uses `invariantsMessage`, so a server rejection has the fixed text without names (a roof window's: "A roof window would not fit").
 
 ### Command types
 
-Seventy types. The fields and rules of each are in the linked document.
+Seventy-two types. The fields and rules of each are in the linked document.
 
 | Topic | Types | Rules in |
 |---|---|---|
 | Walls and joints | `addWall`, `moveJoints`, `moveWalls`, `splitWall`, `straightenWalls`, `connectJoint`, `setWallLength`, `setWallThickness`, `setWallTop` | [walls-rooms.md](walls-rooms.md), [wall-editing.md](wall-editing.md), [heights-decks.md](heights-decks.md) |
 | Columns | `placeColumn`, `setColumn` | [walls-rooms.md](walls-rooms.md) |
 | Rooms and named areas | `labelZone`, `renameZone`, `addArea`, `setArea` | [walls-rooms.md](walls-rooms.md) |
-| Ceiling and roof | `setCeiling`, `setRoofCovering` | [heights-decks.md](heights-decks.md), [roofs.md](roofs.md) |
+| Ceiling and roof | `setCeiling`, `setRoofCovering`, `addRoofWindow`, `setRoofWindow` | [heights-decks.md](heights-decks.md), [roofs.md](roofs.md) |
 | Decks and holes | `addDeck`, `setDeck`, `addDeckHole`, `setDeckHole` | [heights-decks.md](heights-decks.md), [guards.md](guards.md) |
 | Finishes | `setFinish`, `setDeckFinish`, `setWallFinish`, `setRoomWallFinishes`, `setWallSide`, `resetWallSide`, `setOutsideFinish` | [finishes.md](finishes.md) |
 | Pieces | `placeObject`, `placePieces`, `movePlacement`, `movePlacements`, `duplicatePlacements`, `removePlacement`, `resizePlacement`, `setConfiguration`, `setObjectSize`, `setObjectKind`, `setOption`, `renameObject`, `setZoneSides`, `setZoneExtent`, `setLinked` | [furniture.md](furniture.md), [seating.md](seating.md), [layouts.md](layouts.md) |
@@ -201,7 +204,7 @@ Nothing validates on load. The first `fromStored` and `validateDocument` run on 
 
 A new project's file is written from `emptyStored()`, with no layout state. The upgrade in memory gives it `s0` "Layout", and the file has it after the first accepted changeset.
 
-On the wire every one of the seventeen tables must be present (`parseStoredDocument` with its default), and a snapshot that lacks one is refused. `fromStored` (`parseTables` in `shape-tables.ts`) shape-checks every row, does not validate, and reads `dimensions`, `underlays`, `logos`, `ceilings`, `decks`, `deckHoles`, `sheets`, `sections` and `areas` as empty when absent; the other eight must be present.
+On the wire every one of the eighteen tables must be present (`parseStoredDocument` with its default), and a snapshot that lacks one is refused. `fromStored` (`parseTables` in `shape-tables.ts`) shape-checks every row, does not validate, and reads `dimensions`, `underlays`, `logos`, `ceilings`, `decks`, `deckHoles`, `sheets`, `sections`, `areas` and `roofWindows` as empty when absent; the other eight must be present. The web app's `readDrawing` fills a missing `roofWindows` alone, so a file saved before roof windows opens and a file missing any other table is still refused.
 
 ### Migrations and fill steps
 
@@ -218,7 +221,7 @@ A change to the stored shape takes no new version number while the versions are 
 3. `fillDecks`: a placement's `deck`, null.
 4. `fillStairStarts`: a stair's `startsAt`, null.
 5. `fillDeckGuards`: a deck's four side guards from its one `guard` or from its top; a hole's guard from its deck.
-6. `fillStairHandrails`: a flight saved with one `handrail` gets it on both sides. A stair saved with no rails gets Railing as a placeholder, because the parser refuses a stair without rails; after parsing, `withLoadRails` (`packages/domain/src/load-rails.ts`) replaces it with what a new stair gets (see [guards.md](guards.md)). Both load paths, `deserialize` and `upgradeStored`, run it.
+6. `fillStairHandrails`: a flight saved with one `handrail` gets it on both sides. A stair saved with no rails at all is left as it is, so the parser refuses it and the drawing doesn't load, like any file that doesn't parse (see [guards.md](guards.md)). Both load paths, `deserialize` and `upgradeStored`, run it.
 7. `fillSheetSections`: a sheet's `section` null and `marks` true.
 8. `fillOpeningHeights`: an opening's `sill` and `head` from its kind and its wall's height.
 

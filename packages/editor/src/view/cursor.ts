@@ -74,6 +74,7 @@ function handleCursor(h: Handle): Cursor {
       return resizeCursor(h.along);
     case "deckSide":
     case "holeSide":
+    case "roofWindowSide":
     case "areaSide":
       return resizeCursor(h.normal);
     default:
@@ -121,9 +122,12 @@ function dragCursor(doc: Document, target: DragTarget): Cursor {
     }
     case "deck":
     case "hole":
+    case "roofWindow":
     case "area":
     case "column":
       return "move";
+    case "roofWindowSide": // left and right are the plan's x sides
+      return resizeCursor(target.side === "right" || target.side === "left" ? { x: 1, y: 0 } : { x: 0, y: 1 });
     case "areaSide":
       return resizeCursor(target.side === "right" || target.side === "left" ? { x: 1, y: 0 } : { x: 0, y: 1 });
     case "deckSide": {
@@ -168,6 +172,7 @@ function hoverCursor(state: EditorState): Cursor {
     case "sheets":
     case "sections":
     case "areas":
+    case "roofWindows":
       return "pointer";
     default:
       return assertNever(ref.table);

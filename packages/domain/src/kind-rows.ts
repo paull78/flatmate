@@ -46,7 +46,9 @@ export type Outline = "rect" | "round" | "quarter" | "corner" | "ell" | "soft" |
  * rug have no side a person uses. `flue` says the 3D view draws a flue from the piece's top to the ceiling or a deck's
  * underside over it (pieces.04, .08): drawn only, never a solid. `well` is a wheel well's (trailer.07): in every layout as
  * a stair is, free to overlap walls, and coverable by a taller piece that encloses it. `beam` is a beam's (beams.02): in
- * every layout, its ends free to run into walls, its centre in a room, meeting pieces and decks by range.
+ * every layout, its ends free to run into walls, its centre in a room, meeting pieces and decks by range. `light` is a
+ * light's family (lights.14), null for every other kind: the plan symbol above the cut, the 3D stem and the fan rule
+ * read it, and a light switches kind only within its family.
  */
 export type ObjectKind = {
   id: string;
@@ -72,8 +74,11 @@ export type ObjectKind = {
   flue: boolean;
   well: boolean;
   beam: boolean;
+  light: LightFamily | null;
 };
 export type Family = "builtIn";
+/** A light's family (lights.14): hung from what is over it ("ceiling", "fan"), on a wall, or standing on the floor. */
+export type LightFamily = "ceiling" | "fan" | "wall" | "floor";
 
 /** One worktop height for every kitchen module (spec, "Kinds and default heights"); the corner counter's too. */
 export const WORKTOP_HEIGHT = 0.9;
@@ -96,6 +101,6 @@ export const FULL_SIDES: Readonly<Record<Side, ZoneDefault>> = { front: FULL, ba
  * A kind's columns with these default sides (a copy), a rectangle outline, full-side zones and none of the flags,
  * presets or family.
  */
-export const plain = (sides: Sides): Pick<ObjectKind, "sides" | "sitAt" | "seat" | "presets" | "family" | "opensInto" | "outline" | "retired" | "zoneDefaults" | "stair" | "seatsUnder" | "aggregate" | "options" | "arms" | "rug" | "front" | "flue" | "well" | "beam"> => ({
-  sides: { ...sides }, sitAt: false, seat: null, presets: [], family: null, opensInto: null, outline: "rect", retired: false, zoneDefaults: FULL_SIDES, stair: null, seatsUnder: [], aggregate: null, options: [], arms: null, rug: false, front: true, flue: false, well: false, beam: false,
+export const plain = (sides: Sides): Pick<ObjectKind, "sides" | "sitAt" | "seat" | "presets" | "family" | "opensInto" | "outline" | "retired" | "zoneDefaults" | "stair" | "seatsUnder" | "aggregate" | "options" | "arms" | "rug" | "front" | "flue" | "well" | "beam" | "light"> => ({
+  sides: { ...sides }, sitAt: false, seat: null, presets: [], family: null, opensInto: null, outline: "rect", retired: false, zoneDefaults: FULL_SIDES, stair: null, seatsUnder: [], aggregate: null, options: [], arms: null, rug: false, front: true, flue: false, well: false, beam: false, light: null,
 });

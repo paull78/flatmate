@@ -1,9 +1,11 @@
-import { add, perpLeft, scale, sub, type Document } from "@fm/domain";
+import { add, perpLeft, roofWindowView, scale, sub, type Document } from "@fm/domain";
 import { assertNever, type Point } from "@fm/protocol";
 import { activeStateId, type EditorState } from "../state";
 import { chipUnderPointer } from "../tools/hit-test";
 import { COLORS } from "./colors";
 import { handles } from "./handles";
+import { CANVAS_STYLE } from "./plan-style";
+import { roofWindowSymbol } from "./roof-layer";
 import type { Primitive } from "./scene-types";
 import { ZONE_CHIP_GLYPH_PX, ZONE_CHIP_INNER_PX, ZONE_CHIP_RADIUS_PX, zoneChips, zoneOutlines, type ZoneChip } from "./zone-chips";
 import { CHROME_FONT } from "./fonts";
@@ -19,6 +21,12 @@ import { CHROME_FONT } from "./fonts";
 export function drawSelection(state: EditorState, doc: Document, out: Primitive[], under: Primitive[]): void {
   const pieces = state.selection.filter((r) => r.table === "placements").map((r) => r.id);
   const marks = zoneOutlines(doc, pieces, activeStateId(state));
+  // A selected roof window, and one hovered in the right-click list, in the selection's blue (roofwin.09).
+  const roofIds = new Set([...state.selection, ...(state.hover ? [state.hover] : [])].filter((r) => r.table === "roofWindows").map((r) => r.id));
+  for (const id of roofIds) {
+    const v = roofWindowView(doc, id);
+    if (v) marks.push(...roofWindowSymbol(v.rect, COLORS.wallSelected, CANVAS_STYLE));
+  }
   for (const h of handles(state, doc)) {
     switch (h.kind) {
       case "joint":
@@ -30,6 +38,7 @@ export function drawSelection(state: EditorState, doc: Document, out: Primitive[
       case "side":
       case "deckSide":
       case "holeSide":
+      case "roofWindowSide":
       case "areaSide":
       case "sectionFar":
         marks.push(square(h.at, h.normal, 5 / state.camera.zoom, COLORS.wallSelected), square(h.at, h.normal, 3.5 / state.camera.zoom, COLORS.handle));

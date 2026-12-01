@@ -63,7 +63,7 @@ export function lookPicture(doc: Document, region: Box | null, layout?: string):
   const frame: LookFrame = { min: { x: r.minX, y: r.minY }, max: { x: r.maxX, y: r.maxY }, zoom, background: "#ffffff" };
   if (row && rect) frame.backdrop = { data: row.data, rect, fade: LOOK_FADE, grey: true };
   return {
-    primitives: [...grid, ...plan.ghosts, ...plan.decks, ...plan.objects, ...plan.overheads, ...plan.walls, ...plan.openings, ...plan.deckLabels, ...plan.tags, ...plan.dimensions, ...plan.marks, ...rulers],
+    primitives: [...grid, ...plan.ghosts, ...plan.decks, ...plan.objects, ...plan.overheads, ...plan.walls, ...plan.openings, ...plan.roof, ...plan.deckLabels, ...plan.tags, ...plan.dimensions, ...plan.marks, ...rulers],
     frame,
     caption: caption(r, zoom, row ? !row.scaled : false, Object.keys(doc.objects).length > 0 ? shown?.name ?? null : null),
   };

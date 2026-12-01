@@ -143,7 +143,7 @@ describe("the heavier front line (the kinds' `front` column, catalog.54)", () =>
   });
 
   it("every other kind but a set keeps it", () => {
-    expect(OBJECT_KINDS.filter((k) => !k.front).map((k) => k.id)).toEqual(["toilet", "bidet", "washbasin", "nightstand", "plant", "rug", "roundRug", "palm", "fern", "rosette", "stool", "wheelWell", "beam", "coatStand"]);
+    expect(OBJECT_KINDS.filter((k) => !k.front).map((k) => k.id)).toEqual(["toilet", "bidet", "washbasin", "nightstand", "plant", "rug", "roundRug", "palm", "fern", "rosette", "stool", "wheelWell", "beam", "coatStand", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]);
     expect(heavy("roundTable", 1, 1).length).toBeGreaterThan(0);
     expect(heavy("sofa", 2.1, 0.9).length).toBeGreaterThan(0);
   });

@@ -74,7 +74,7 @@ describe("rename (AC-13)", () => {
   it("rename replaces rename_room, and the tool count stays", () => {
     expect(TOOL_NAMES).toContain("rename");
     expect(TOOL_NAMES).not.toContain("rename_room");
-    expect(TOOL_NAMES).toHaveLength(54);
+    expect(TOOL_NAMES).toHaveLength(56);
   });
 });
 

@@ -22,6 +22,7 @@ import { acrossLine } from "../view/dimension-layout";
 import { deckResize, snapDeckAt } from "./deck-edit";
 import { areaResize, snapAreaAt } from "./area-edit";
 import { GAP_SIDES, holeResize, holeSnapMark, snapHoleAt } from "./hole-edit";
+import { roofWindowMoveTry, roofWindowSizeTry } from "./roof-window-edit";
 import { sectionDepthAt } from "./section-edit";
 import { mmPoint, wallsTry } from "./run-drag";
 import { slideLine, slidePoint } from "./joint-slide";
@@ -216,6 +217,10 @@ export function dragTry(state: EditorState, baseDoc: Document, target: DragTarge
       const deck = holeView(doc, target.holeId)?.deck;
       return { tried: r ? { kind: "holeSize", ...r } : NOTHING, snap: r && deck ? holeSnapMark(deck, target.holeId, r, [target.side], tol) : null };
     }
+    case "roofWindow": // as a hole: by the grid-rounded delta, then a side near the box's edges or another window's (roofwin.09)
+      return { tried: roofWindowMoveTry(doc, target.roofWindowId, gridDelta(sub(world, pressWorld), snapStep(state), mods), (mods.ctrl ? 0 : state.snapSettings.tolerancePx / state.camera.zoom)) ?? NOTHING, snap: null };
+    case "roofWindowSide":
+      return { tried: roofWindowSizeTry(doc, target.roofWindowId, target.side, sub(world, pressWorld), (mods.ctrl ? 0 : state.snapSettings.tolerancePx / state.camera.zoom)) ?? NOTHING, snap: null };
     case "area": { // as a deck: by the grid-rounded delta, then a side near a wall face or another area's side (areas.29)
       const a = Object.hasOwn(doc.areas, target.areaId) ? doc.areas[target.areaId] : undefined;
       const tol = mods.ctrl ? 0 : state.snapSettings.tolerancePx / state.camera.zoom;

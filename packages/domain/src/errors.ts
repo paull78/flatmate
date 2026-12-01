@@ -2,11 +2,11 @@ import { MAX_GOING, MAX_TARGET_RISER, MIN_GOING, MIN_TARGET_RISER } from "./stai
 import { assertNever, type EntityKey } from "@fm/protocol";
 import { MAX_OBJECT_SIZE, MIN_HEIGHT, MIN_OBJECT_SIZE } from "./kinds";
 import { MAX_WALL_THICKNESS, MIN_AREA_SIZE, MIN_SECTION_LENGTH, MIN_WALL_THICKNESS, SIZE_LIMITS, type SizeRange } from "./model";
-import { MAX_DECK_TOP, MIN_DECK_SIZE, MIN_DECK_TOP } from "./presets";
+import { MAX_DECK_TOP, MIN_DECK_SIZE, MIN_DECK_TOP, ROOF_WINDOW_SIZES } from "./presets";
 import { metres, shown } from "./format";
 import { MIN_ARM } from "./arms";
 
-export type InvariantId = "I1" | "I2" | "I3" | "I4" | "I5" | "I6" | "I7" | "I8" | "I9" | "I10" | "I11" | "I12" | "I13" | "I14" | "I15" | "I16" | "I17" | "I18" | "I19" | "I20" | "I21" | "I22" | "I23" | "I24" | "I25" | "I26";
+export type InvariantId = "I1" | "I2" | "I3" | "I4" | "I5" | "I6" | "I7" | "I8" | "I9" | "I10" | "I11" | "I12" | "I13" | "I14" | "I15" | "I16" | "I17" | "I18" | "I19" | "I20" | "I21" | "I22" | "I23" | "I24" | "I25" | "I26" | "I27" | "I28";
 /** `plain`: the same refusal in plain words for people, where `message` names IDs for Claude (pillars.39, ux-polish.36). */
 export type Violation = { invariant: InvariantId; message: string; entities: EntityKey[]; plain?: string };
 type DomainErrorKind =
@@ -15,6 +15,7 @@ export type DomainError = { kind: DomainErrorKind; message: string; violations: 
 
 // User-facing toast texts (spec: warnings).
 export const MESSAGES = {
+  fanHeadroom: "A ceiling fan's blades need 2.10 m above what it stands on",
   tooShort: "Wall too short",
   crossing: "Walls can't cross",
   overlap: "Walls can't overlap",
@@ -70,6 +71,13 @@ export const MESSAGES = {
   holeOutside: (deck: string): string => `A hole in ${deck} lies inside it`,
   holesOverlap: (deck: string): string => `Two holes in ${deck} overlap`,
   holeNoDeck: "A hole is cut in a deck",
+  // Roof windows (I28, roofwin.04, .19, .37): one line per clause, none naming a window.
+  roofWindow: "A roof window would not fit", // a server rejection carries no names
+  roofWindowFlat: "A roof window sits in a sloped roof",
+  roofWindowSizes: `A roof window is ${metres(ROOF_WINDOW_SIZES.w.min)} to ${metres(ROOF_WINDOW_SIZES.w.max)} m across and ${metres(ROOF_WINDOW_SIZES.l.min)} to ${metres(ROOF_WINDOW_SIZES.l.max)} m along its slope`,
+  roofWindowBox: "A roof window lies inside the walls' box",
+  roofWindowSlope: "A roof window lies within one slope",
+  roofWindowsOverlap: "Two roof windows overlap",
   // Columns (I20, pillars.04, .21).
   column: `A column stands free or in a wall's line, ${sizeRange(SIZE_LIMITS.column.width)} m wide and deep`,
   columnInRoom: "A column stands inside a room",
@@ -139,10 +147,11 @@ export function topologyMessage(violations: Violation[]): string {
 
 /**
  * The violation a refusal is named after: the first fit, opening, project field, height, deck, stair, column or base
- * and top, hole, section or named area violation (I10, I11, I12, I14, I17, I18, I19, I20, I21, I22, I25, I26), or null.
+ * and top, hole, section, named area, fan or roof window violation (I10, I11, I12, I14, I17, I18, I19, I20, I21, I22, I25,
+ * I26, I27, I28), or null.
  */
 export function namedViolation(violations: readonly Violation[]): Violation | null {
-  const named: readonly InvariantId[] = ["I10", "I11", "I12", "I14", "I17", "I18", "I19", "I20", "I21", "I22", "I25", "I26"];
+  const named: readonly InvariantId[] = ["I10", "I11", "I12", "I14", "I17", "I18", "I19", "I20", "I21", "I22", "I25", "I26", "I27", "I28"];
   return violations.find((v) => named.includes(v.invariant)) ?? null;
 }
 
@@ -163,11 +172,13 @@ export function invariantsMessage(ids: ReadonlySet<string>): string | null {
   if (ids.has("I24")) return MESSAGES.logo;
   if (ids.has("I25")) return MESSAGES.section;
   if (ids.has("I26")) return MESSAGES.areas;
+  if (ids.has("I27")) return MESSAGES.fanHeadroom;
   if (ids.has("I17")) return MESSAGES.heights;
   if (ids.has("I18")) return MESSAGES.deck;
   if (ids.has("I20")) return MESSAGES.column;
   if (ids.has("I21")) return MESSAGES.rows;
   if (ids.has("I22")) return MESSAGES.hole;
+  if (ids.has("I28")) return MESSAGES.roofWindow;
   // Last: a named invariant explains more when both are broken. Commands refuse a sheet in its own words, so only a race
   // gets one this far: a layout or deck gone under it (sheetset.02).
   if (ids.has("I9") || ids.has("I23")) return MESSAGES.removed;
@@ -198,6 +209,18 @@ type Collision =
   | { with: "underside"; piece: NamedRange; stair: string; underside: number; state: string };
 
 const ranged = (n: NamedRange): string => `${n.name} (${shown(n.bottom)}–${shown(n.top)})`;
+
+/** "A", "A and B", "A, B and C". */
+const listed = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+/**
+ * The fan rule's refusal (I27; lights.06, .15): the fan, what it stands on and the height its blades would have above
+ * it, and the fan presets that would fit there, if any. People and Claude read the same sentence.
+ */
+export function fanMessage(c: { name: string; need: number; surface: string; state: string; at: number; fits: readonly string[] }): string {
+  const fits = c.fits.length === 0 ? "" : ` ${listed(c.fits)} ${c.fits.length === 1 ? "fits" : "fit"}.`;
+  return `${c.name}'s blades need ${shown(c.need)} m above ${c.surface}; in ${c.state} they'd be at ${shown(c.at)} m.${fits}`;
+}
 
 /** The one formatter of the refusal texts in height: toasts and MCP replies read the same text (AC-08). */
 export function collisionMessage(c: Collision): string {

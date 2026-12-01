@@ -1,17 +1,19 @@
 import { guardFaces } from "./guard-faces";
 import { openingFaces } from "./opening-faces";
-import { ccw, prism, slabPrism } from "./prism";
+import { capFaces } from "./cap-faces";
+import { ccw, slabPrism } from "./prism";
 import { partSolids } from "./parts/solids";
 import { ownFaces } from "./own-faces";
 import { stairFaces } from "./stair-faces";
 import { STYLE_3D, type Style3d } from "./style";
 import { withPattern } from "./pattern-faces";
-import type { Face3d, Item3d, WallItem } from "./types";
+import type { Face3d, Item3d } from "./types";
 import { wallFaces } from "./wall-faces";
 import { assertNever } from "@fm/protocol";
 import { underCeiling } from "./ceiling-clip";
 
 export type { Face3d } from "./types";
+export { capFaces } from "./cap-faces";
 
 /** An item's stable key: its table and id. */
 export function itemKey(item: Item3d): string {
@@ -23,11 +25,6 @@ export function itemKey(item: Item3d): string {
     case "guard": return `guard/${item.key}`;
     default: return assertNever(item);
   }
-}
-
-/** A wall's joint caps (studio.10): each its share of the joint as a prism from the shorter wall's top to this wall's. */
-export function capFaces(owner: string, item: WallItem, style: Style3d = STYLE_3D): Face3d[] {
-  return item.caps.flatMap((cap) => prism(owner, cap.ring, cap.bottom, item.top, style.wall));
 }
 
 /**

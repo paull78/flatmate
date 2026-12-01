@@ -56,6 +56,9 @@ export type Command =
   // A hole through a deck (stairwell.14): its centre in plan coordinates, its sides along the deck's axes.
   | { type: "addDeckHole"; opId: string; deck: string; at: Point; w: number; d: number; guard?: GuardPatch }
   | { type: "setDeckHole"; holeId: string; at?: Point; w?: number; d?: number; guard?: GuardPatch }
+  // A roof window (roofwin.03): its centre on the plan, its width across its slope and its true length along it.
+  | { type: "addRoofWindow"; opId: string; at: Point; w: number; l: number }
+  | { type: "setRoofWindow"; id: string; at?: Point; w?: number; l?: number }
   // Columns (pillars.01, .18): a column row from its centre, width (along `rotation`, degrees counter-clockwise), depth;
   // a free one stands on `base` ("floor" or a deck ID) up to `top` ("ceiling", a height from the base or a deck ID).
   | { type: "placeColumn"; opId: string; at: Point; width: number; depth: number; rotation?: number; base?: string; top?: WallTop }

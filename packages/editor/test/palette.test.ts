@@ -61,7 +61,7 @@ describe("the aggregate tiles", () => {
   it("the cot ends Sleep, the towel rail Bathroom, and Basic gains the plant, the radiator and the rugs (catalog.08, .23)", () => {
     expect(group("Sleep")).toEqual(["bed", "mattress", "liftBed", "loftBed", "murphyBed", "builtInTable", "sofaBed", "nightstand", "cot"]);
     expect(group("Bathroom")).toEqual(["toilet", "bidet", "washbasin", "vanityUnit", "cornerBasin", "showerTray", "cornerShower", "bathtub", "washingMachine", "towelRail"]);
-    expect(group("Basic")).toEqual(["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock"]);
+    expect(group("Basic")).toEqual(["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]);
   });
 
   it("each kind's card shows its label and default size (quick add's symbol; the palette shows the sets' presets, library.05)", () => {

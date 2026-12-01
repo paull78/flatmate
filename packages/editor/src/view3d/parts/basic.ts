@@ -132,7 +132,7 @@ export const BASIC: AppearanceTable = new Map([
   ["fern", (_c, w, d, h) => plant(CROWNS.fern, w, d, h)],
   ["rosette", (_c, w, d, h) => plant(CROWNS.rosette, w, d, h)],
   ["radiator", (_c, w, d, h) => radiator(w, d, h)],
-  ["woodStove", (_c, w, d, h, _options, _arms, flue) => woodStove(w, d, h, flue)],
+  ["woodStove", (_c, w, d, h, _options, _arms, stem) => woodStove(w, d, h, stem)],
   ["wallUnit", (_c, w, d, h) => wallUnit(w, d, h)],
   ["electricFireplace", (_c, w, d, h) => electricFireplace(w, d, h)],
   ["wheelWell", boxOf("plain")], // a boxed-in well, plain as a custom block (trailer.11)

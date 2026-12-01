@@ -10,6 +10,7 @@ What Flatmate does, one short document per topic. Each says what is true now: th
 - [wall-editing.md](wall-editing.md) · the Wall tool, moving runs and joints, stitch, join and split, straighten, typed and matched lengths, groups
 - [openings.md](openings.md) · doors, windows, passages and curtains: kinds, heights, fit, swings, how they draw on the plan and in 3D, window dressings
 - [furniture.md](furniture.md) · kinds, sizes and presets, placing (ghost, contact, fit), symbols, corner pieces, rugs, wall-hung pieces and plants, use zones, the palette
+- [lights.md](lights.md) · lights and fans: the light families and the switch rule, the kinds and presets, the fan rule (I27), 3D bodies and stems, the plan symbol above the cut, the palette, Claude
 - [seating.md](seating.md) · chairs at tables and desks, the tuck rule, seated tables, Break apart, sets
 - [layouts.md](layouts.md) · layout states: objects and placements, exceptions, linked layouts, the checks per layout, the pill, the flip, free floor
 - [heights-decks.md](heights-decks.md) · height ranges and the collision rule, the ceiling, decks (platform, raised floor, loft), the landing rule, holes

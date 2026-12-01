@@ -35,7 +35,7 @@ export type PieceItem = {
   arms?: Arms;
   handrails?: readonly Handrail[];
   spiralRails?: SpiralRails;
-  flueTop?: number; // a stove's flue's top: the ceiling, or a deck's underside over it (pieces.08)
+  stemTop?: number; // a stem's top, a stove's flue's or a hung light's rod: the ceiling, roof or a deck's underside over its centre (pieces.08, lights.16); a rung ladder's handhold stops at the lowest ceiling over its footprint (samplelights.05)
   selected: boolean;
 };
 /** Where a stair piece's steps begin: its `base`, else its bottom. */

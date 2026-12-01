@@ -50,14 +50,14 @@ A few tools send several edits in their turn, checked together with `execute` fi
 
 ## The tools
 
-54 tools: `TOOL_NAMES`, descriptions and annotations in `packages/mcp/src/server.ts`, schemas in `schemas.ts`, handlers in ten groups on one kit (`tool-kit.ts`).
+56 tools: `TOOL_NAMES`, descriptions and annotations in `packages/mcp/src/server.ts`, schemas in `schemas.ts`, handlers in ten groups on one kit (`tool-kit.ts`).
 
 | Group | Tools |
 |---|---|
 | Projects | `list_projects` (goes to the project list, closing the drawing), `create_project`, `open_project` (both reply with the listing) |
 | Reading | `get_drawing` (the listing), `look` (a picture), `read_report` (a report sheet's whole text) |
 | Walls and rooms ([wall-editing.md](wall-editing.md#claudes-tools), [walls-rooms.md](walls-rooms.md)) | `draw_room` (four walls from `corner`, `width` along x, `depth` along y), `add_wall`, `add_walls` (up to 50, in order), `set_wall_length` (joint a stays), `set_wall_thickness`, `set_wall_top`, `move_joint`, `move_walls`, `split_wall`, `straighten_wall`, `label_room` |
-| Ceiling ([roofs.md](roofs.md#claudes-tools)) | `set_ceiling`: flat, shed or gable |
+| Ceiling ([roofs.md](roofs.md#claudes-tools)) | `set_ceiling`: flat, shed or gable; `add_roof_window`, `set_roof_window` |
 | Decks and structure ([heights-decks.md](heights-decks.md), [guards.md](guards.md#claudes-tools)) | `add_deck`, `set_deck`, `add_hole`, `set_hole`, `add_column`, `set_column`, `add_area`, `set_area` (columns and named areas: [walls-rooms.md](walls-rooms.md)) |
 | Pieces ([furniture.md](furniture.md), [seating.md](seating.md#claudes-tools), [layouts.md](layouts.md#claudes-tools)) | `place_object`, `move_object` (one piece or a group), `set_configuration`, `set_size`, `set_zones`, `set_opens_into`, `set_desk`, `set_chairs`, `place_set`, `break_apart` |
 | Stairs ([stairs.md](stairs.md#claudes-stair-tools)) | `add_stair` (up to a deck's edge, straight or L), `set_stair` |

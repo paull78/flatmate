@@ -1,4 +1,4 @@
-import { SIDE_IDS, add, deckView, distance, holeView, footprints, scale, type Document, type ResizeSide, type Side, type Span, shown } from "@fm/domain";
+import { SIDE_IDS, add, deckView, distance, holeView, footprints, roofWindowView, scale, type Document, type ResizeSide, type Side, type Span, shown } from "@fm/domain";
 import { assertNever, type Point } from "@fm/protocol";
 import { armSpot, armSpotWith, ellOutline, ellSideSpot, pieceSideSpot, type Arm, type Spot } from "../snapping/arm-drag";
 import { resizedPreview, sideOf, widthSide } from "../snapping/resize";
@@ -6,6 +6,7 @@ import { ellStripSpots, zoneFrames, type Strip, type ZoneFrame } from "../snappi
 import { selectedPlacements, type EditorState } from "../state";
 import { deckSide } from "../tools/deck-edit";
 import { holeSide } from "../tools/hole-edit";
+import { roofWindowSide } from "../tools/roof-window-edit";
 import { sectionFarSpot } from "../tools/section-edit";
 import type { DragTarget, DragTry } from "../tools/types";
 import { HELPER_FONT } from "./fonts";
@@ -31,6 +32,7 @@ export type Handle =
   | { kind: "zoneEnd"; placementId: string; side: Side; strip?: Strip; end: "start" | "end"; at: Point; along: Point; hittable: boolean }
   | { kind: "deckSide"; deckId: string; side: ResizeSide; at: Point; normal: Point; hittable: boolean }
   | { kind: "holeSide"; holeId: string; side: ResizeSide; at: Point; normal: Point; hittable: boolean }
+  | { kind: "roofWindowSide"; roofWindowId: string; side: ResizeSide; at: Point; normal: Point; hittable: boolean }
   | { kind: "areaSide"; areaId: string; side: ResizeSide; at: Point; normal: Point; hittable: boolean }
   | { kind: "sectionEnd"; sectionId: string; end: "a" | "b"; at: Point; hittable: boolean }
   | { kind: "sectionFar"; sectionId: string; at: Point; normal: Point; hittable: boolean };
@@ -62,6 +64,7 @@ export function handles(state: EditorState, doc: Document): Handle[] {
   const piece = state.selection[0];
   if (piece?.table === "decks" && state.selection.length === 1 && selectIdle(state)) return [...out, ...deckGrips(doc, piece.id, state.camera.zoom)];
   if (piece?.table === "deckHoles" && state.selection.length === 1 && selectIdle(state)) return [...out, ...holeGrips(doc, piece.id, state.camera.zoom)];
+  if (piece?.table === "roofWindows" && state.selection.length === 1 && selectIdle(state)) return [...out, ...roofWindowGrips(doc, piece.id, state.camera.zoom)];
   if (piece?.table === "sections" && selectIdle(state)) return [...out, ...sectionGrips(doc, piece.id, state.camera.zoom)];
   if (piece?.table === "areas" && state.selection.length === 1 && selectIdle(state)) return [...out, ...areaGrips(doc, piece.id, state.camera.zoom)];
   return piece && gripsShown(state) ? [...out, ...grips(doc, piece.id, state.camera.zoom), ...zoneHandles(doc, piece.id, state.camera.zoom)] : out;
@@ -143,6 +146,18 @@ function holeGrips(doc: Document, holeId: string, zoom: number): Handle[] {
     const across = widthSide(side) ? hole.w : hole.d;
     const outside = across * zoom < GRIP_INSIDE_MIN_PX ? HANDLE_HIT_PX / zoom : 0;
     return s ? [{ kind: "holeSide", holeId, side, at: add(s.mid, scale(s.normal, outside)), normal: s.normal, hittable: true }] : [];
+  });
+}
+
+/** A roof window's four side grips, as a hole's (roofwin.09). */
+function roofWindowGrips(doc: Document, roofWindowId: string, zoom: number): Handle[] {
+  const v = roofWindowView(doc, roofWindowId);
+  if (!v) return [];
+  return SIDES.flatMap((side): Handle[] => {
+    const s = roofWindowSide(v, side);
+    const across = widthSide(side) ? v.rect.maxX - v.rect.minX : v.rect.maxY - v.rect.minY;
+    const outside = across * zoom < GRIP_INSIDE_MIN_PX ? HANDLE_HIT_PX / zoom : 0;
+    return s ? [{ kind: "roofWindowSide", roofWindowId, side, at: add(s.mid, scale(s.normal, outside)), normal: s.normal, hittable: true }] : [];
   });
 }
 

@@ -1,5 +1,6 @@
 import type { CardOrder } from "./ports/events";
-import { DEFAULT_OPENING_KIND, DEFAULT_WALL_THICKNESS, deckView, type DeckPreset, entityValue, isValidId, levelOf, orderedStates, type Document, type EntityRef, type Level, type OpeningKind } from "@fm/domain";
+import type { ArmedOpening } from "./armed-opening";
+import { DEFAULT_OPENING_KIND, DEFAULT_WALL_THICKNESS, deckView, type DeckPreset, entityValue, isValidId, levelOf, orderedStates, type Document, type EntityRef, type Level } from "@fm/domain";
 import { INITIAL_FRAMES, type FramesState } from "./frames-state";
 import { CLOSED_3D, type View3dState } from "./view3d-state";
 import { assertNever, type Point, type ProjectListing } from "@fm/protocol";
@@ -73,7 +74,7 @@ export type EditorState = {
   // sent, saved or undone (like exportChoices, export.19).
   armed: Readonly<Record<string, ArmedEntry>>;
   sizeDraft: SizeDraft | null; // the hint line's size fields that didn't read; cleared by a good value, a preset pick or arming a kind
-  openingKind: OpeningKind; // the kind the Opening tool places (spec: openings)
+  openingKind: ArmedOpening; // what the Opening tool places (spec: openings): a kind, or a roof window (roofwin.17)
   deckPreset: DeckPreset; // the preset the Deck tool adds (decks.06): this viewer's tool setting, never stored
   columnSize: ColumnSize; // the size the Column tool places (pillars.12): this viewer's tool setting, never stored
   // A running flip between two layouts (spec: layouts, layout-states.20): t is the progress at the last frame, 0 to 1.
@@ -201,6 +202,7 @@ export function entityExists(doc: Document, ref: EntityRef): boolean {
     case "sheets":
     case "sections":
     case "areas":
+    case "roofWindows": // read in the domain only, through roofWindowViews (roofwin.15)
       return entityValue(doc, ref) !== null; // the ceiling row is read in the domain only (heights.27)
     default:
       return assertNever(ref.table);

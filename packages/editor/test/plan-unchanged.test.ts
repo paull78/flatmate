@@ -11,7 +11,7 @@ import { FakeShell } from "./fake-shell";
 
 // The kinds the snapshot was taken with: the hung pieces and the coat stand came later, and their symbols are
 // hangings-symbols.test.ts's (hangings step 02); this file keeps guarding the older ones unchanged.
-const LATER = new Set(["picture", "mirror", "clock", "wallTv", "pegboard", "coatHooks", "coatStand", "glassCabinet", "halfGlassCabinet"]); // and the glass cabinets (cabinets-symbols.test.ts)
+const LATER = new Set(["picture", "mirror", "clock", "wallTv", "pegboard", "coatHooks", "coatStand", "glassCabinet", "halfGlassCabinet", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]); // and the glass cabinets and the lights (lights-symbols.test.ts) (cabinets-symbols.test.ts)
 const kinds = OBJECT_KINDS.filter((k) => !k.retired && k.stair === null && !LATER.has(k.id));
 
 function furnished() {

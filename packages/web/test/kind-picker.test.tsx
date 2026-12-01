@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { Field, OpeningKind } from "@fm/editor";
+import type { Field, OpeningKind, ArmedOpening } from "@fm/editor";
 import { KindField } from "../src/panels/controls";
 import { KindList, KindPicker } from "../src/panels/KindPicker";
 import { viewFixture } from "./fixtures";
@@ -19,7 +19,7 @@ describe("KindPicker", () => {
 });
 
 describe("KindList", () => {
-  const list = (value: OpeningKind, picked: OpeningKind[] = []) => KindList({ value, choices, onPick: (k) => picked.push(k), onKeyDown: () => {} });
+  const list = (value: OpeningKind, picked: ArmedOpening[] = []) => KindList({ value, choices, onPick: (k) => picked.push(k), onKeyDown: () => {} });
 
   it("holds every kind once, under its group's name, groups in order, with an icon and a visible name each", () => {
     const html = renderToStaticMarkup(list("swing"));

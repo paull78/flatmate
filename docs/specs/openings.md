@@ -103,7 +103,8 @@ Key `D`, at every level (`packages/editor/src/tools/opening-tool.ts`).
 
 - Hovering a wall the viewed level reaches previews the armed kind as `suggestOpening` places it, with the level's heights. The preview is red where the add would be refused, and the reason shows at the pointer.
 - A click sends `addOpening` with the previewed values, never glazed. The kind stays armed across placements. A refused click toasts the reason.
-- The floating bar shows one `KindPicker` button (`packages/web/src/panels/KindPicker.tsx`): the armed kind's icon and name, opening a list of the eleven kinds under their three group names. Picking a kind sends `pickOpeningKind`, which also selects the tool.
+- The floating bar shows one `KindPicker` button (`packages/web/src/panels/KindPicker.tsx`): the armed kind's icon and name, opening a list of the eleven kinds under their three group names (and Roof window, below). Picking a kind sends `pickOpeningKind`, which also selects the tool.
+- **Roof window.** Under a shed or gable the picker also lists "Roof window" in the Windows group, after the wall windows; it is a choice of the tool, not a row of `OPENING_KINDS`, so a wall opening's Kind field never offers it. Armed (`ArmedOpening`, falling back to the default kind under a flat ceiling), the tool hovers no wall: over the roof a Large roof window follows the pointer, its sides snapping as a drag's, red with the reason where the add would be refused; a click adds it and selects it, and the hint reads "Click over the roof to place" (`roof-window-tool.ts`). Roof windows: [roofs.md](roofs.md#roof-windows).
 - There is no flip key while placing: side and hinge come from the pointer. Escape returns to Select.
 
 With the Select tool:
@@ -190,7 +191,7 @@ The tool list and replies are in [mcp.md](mcp.md). The opening tools (`packages/
 
 - No sheer or shutter box on a door or doorway. A sheer is not checked against pieces.
 - No open or closed state for a door, stored or per viewer.
-- No sill on a door, no head up to the wall's top, no arched heads, no roof windows.
+- No sill on a door, no head up to the wall's top, no arched heads. A roof window is not a wall opening: it sits in the roof ([roofs.md](roofs.md#roof-windows)).
 - A leaf is only drawn. A parked sliding leaf can cover a neighbouring opening or run past its wall's end.
 - A pocket's wall thickness is not checked.
 - Nothing in 3D is see-through: glass is an opaque colour (`glass` in `view3d/style.ts`).

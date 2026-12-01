@@ -1,4 +1,4 @@
-import { OPENING_KINDS, dressingOf, roofOf, roofPlanes, sideFinishes, ceilingOver, deckViews, flightHandrails, kindOf, onSlab, floorRings, guardRuns, footprintQuad, geometryOf, halfWallTop, hasGlass, openingRange, spiralRails, stairBase, wallOutlines, wallRange, zones, type Document } from "@fm/domain";
+import { OPENING_KINDS, dressingOf, roofOf, stairRuleOf, roofPlanes, sideFinishes, ceilingOver, deckViews, flightHandrails, kindOf, onSlab, floorRings, guardRuns, footprintQuad, geometryOf, halfWallTop, hasGlass, openingRange, spiralRails, stairBase, wallOutlines, wallRange, zones, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { patternShows } from "../view/finish/geometry";
 import { deckFinishes, roomFinishes, spanFinishes } from "../view/finish/rooms";
@@ -96,22 +96,29 @@ export function view3dItems(doc: Document, state: string, flip: Flip | null, sel
     const options = object?.options; // what the parts add (library.10)
     const handrails = flightHandrails(doc).get(pose.objectId) ?? [];
     const rails = spiralRails(doc).get(pose.objectId);
-    const flueTop = kindOf(pose.kind)?.flue === true ? flueTopOver(doc, ring, pose.centre, pose.top) : undefined;
+    const stemTop = hasStem(pose.kind) ? stemTopOver(doc, pose.centre, pose.top) : stairRuleOf(pose.kind)?.body === "rungs" ? ceilingOver(doc, ring) : undefined;
     out.push({
       item: "piece", placement, object: pose.objectId, objectKind: pose.kind, config: pose.config, ring, centre: pose.centre, rotation: pose.rotation,
       w: pose.w, d: pose.d, bottom: pose.bottom, top: pose.top, ...(base !== null && base > pose.bottom + 1e-9 ? { base } : {}),
-      ...(object?.riser === undefined ? {} : { riser: object.riser }), ...(options === undefined ? {} : { options }), ...(arms === undefined ? {} : { arms }), ...(handrails.length === 0 ? {} : { handrails }), ...(rails === undefined ? {} : { spiralRails: rails }), ...(flueTop === undefined ? {} : { flueTop }), selected: selection.has(placement),
+      ...(object?.riser === undefined ? {} : { riser: object.riser }), ...(options === undefined ? {} : { options }), ...(arms === undefined ? {} : { arms }), ...(handrails.length === 0 ? {} : { handrails }), ...(rails === undefined ? {} : { spiralRails: rails }), ...(stemTop === undefined ? {} : { stemTop }), selected: selection.has(placement),
     });
   }
   return out;
 }
 
+/** Whether a kind draws a stem up to what is over it (lights.16): a stove's flue, a ceiling light's or a fan's rod. */
+const hasStem = (kind: string): boolean => {
+  const k = kindOf(kind);
+  return k?.flue === true || k?.light === "ceiling" || k?.light === "fan";
+};
+
 /**
- * Where a stove's flue ends (pieces.04, .08): the underside of the lowest deck over its centre that lies above its top,
- * else the ceiling over it. Read from the domain's vertical facts (heights.27); the flue is drawn, never a solid.
+ * Where a stem from a piece's top ends (pieces.04, .08; lights.08, .16), a stove's flue or a hung light's rod: the
+ * underside of the lowest deck over its centre that lies above its top, else the ceiling or roof over its centre. Read
+ * from the domain's vertical facts (heights.27); a stem is drawn, never a solid.
  */
-function flueTopOver(doc: Document, ring: readonly Point[], centre: Point, top: number): number {
+function stemTopOver(doc: Document, centre: Point, top: number): number {
   const undersides = deckViews(doc).filter((d) => d.range.bottom >= top - 1e-9 && onSlab(d, centre)).map((d) => d.range.bottom);
-  return Math.min(ceilingOver(doc, ring), ...undersides);
+  return Math.min(ceilingOver(doc, [centre]), ...undersides);
 }
 

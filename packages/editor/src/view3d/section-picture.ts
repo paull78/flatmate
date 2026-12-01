@@ -1,4 +1,4 @@
-import { ceilingHeight, distance, highSide, roofBox, roofOf, roofPlanes, sectionLabel, shown, signedArea, type Document, type Section } from "@fm/domain";
+import { ceilingHeight, distance, highSide, roofBox, roofOf, roofPlanes, sectionLabel, shown, signedArea, roofWindowViews, type Document, type Section } from "@fm/domain";
 import type { Bounds } from "../view/picture";
 import type { PlanStyle } from "../view/plan-style";
 import type { Primitive } from "../view/scene-types";
@@ -102,7 +102,10 @@ function ceilingsInside(doc: Document, frame: SectionFrame, roof: SectionRoof): 
 function sectionRoofOf(doc: Document, frame: SectionFrame): SectionRoof | null {
   if (roofOf(doc).shape === "flat") return null;
   const edge = roofEdge(doc);
-  return edge.length === 0 ? null : { planes: sectionPlanes(frame, roofPlanes(doc)), stretches: lineInside(frame, [edge]) };
+  if (edge.length === 0) return null;
+  // The roof's band breaks over the roof windows the line crosses (roofwin.08): they are holes in its outline.
+  const windows = roofWindowViews(doc).map(({ rect: r }) => [{ x: r.minX, y: r.minY }, { x: r.maxX, y: r.minY }, { x: r.maxX, y: r.maxY }, { x: r.minX, y: r.maxY }]);
+  return { planes: sectionPlanes(frame, roofPlanes(doc)), stretches: lineInside(frame, [edge, ...windows]), windows: windows.flatMap((w) => lineInside(frame, [w])) };
 }
 
 /** What a section's picture takes up without its title, in metres, in any layout, so panes of one section align. */

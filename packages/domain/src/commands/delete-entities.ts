@@ -39,6 +39,7 @@ export function deleteEntities(doc: Document, cmd: CommandOf<"deleteEntities">):
   const holesToDelete = new Set<string>();
   const sections = { ...doc.sections };
   const areas = { ...doc.areas };
+  const roofWindows = { ...doc.roofWindows };
 
   for (const ref of cmd.ids) {
     switch (ref.table) {
@@ -97,6 +98,10 @@ export function deleteEntities(doc: Document, cmd: CommandOf<"deleteEntities">):
       case "areas":
         if (!isValidId(ref.id) || !doc.areas[ref.id]) return err(domainError("notFound", "Area not found"));
         delete areas[ref.id];
+        break;
+      case "roofWindows":
+        if (!isValidId(ref.id) || !doc.roofWindows[ref.id]) return err(domainError("notFound", "Roof window not found"));
+        delete roofWindows[ref.id];
         break;
       case "states":
         // States go with deleteState, which keeps the last one (spec: layouts).
@@ -177,7 +182,7 @@ export function deleteEntities(doc: Document, cmd: CommandOf<"deleteEntities">):
     delete deckHoles[id];
     deps.push({ table: "deckHoles", id });
   }
-  let next: Document = withoutPlacements({ ...base, joints, walls, zoneLabels: labels, decks, deckHoles, openings, dimensions, sections, areas }, placementsToDelete, deps);
+  let next: Document = withoutPlacements({ ...base, joints, walls, zoneLabels: labels, decks, deckHoles, openings, dimensions, sections, areas, roofWindows }, placementsToDelete, deps);
   next = unlinkStairs(next, decksToDelete); // stairs reaching a deleted deck keep their height (stairs.10)
   const synced = syncLinkedCopies(doc, next); // a stair deleted in one layout goes from every layout (stairs.18)
   deps.push(...syncDeps(next, synced));

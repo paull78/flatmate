@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { isRecord, parseStoredDocument, unwrap } from "@fm/protocol";
 import {
-  emptyDocument, execute, flightHandrails, fromStored, rectangleRoom, spiralRails, toStored, validateDocument, type Command, type Document, type LayoutObject,
+  emptyDocument, execute, flightHandrails, fromStored, rectangleRoom, spiralRails, toStored, type Command, type Document, type LayoutObject,
 } from "../src";
 import { deserialize, serialize, upgradeStored } from "../src/serialize";
 import { pitchLineOf } from "../src/queries/underside";
@@ -140,72 +140,40 @@ describe("setStair", () => {
   });
 });
 
+// A stair stored with neither `handrail` nor `handrails` is refused on load, like any file that doesn't parse: no fill
+// chooses its rails (spec capfinish, AC-01). The older single `handrail` still goes to both sides (flight-rails.test.ts).
 describe("an older stored stair, with no field", () => {
-  /** The stored drawing with every object's handrail taken out, and the decks' guards too when `guards` is false. */
-  const without = (doc: Document, guards = true): Record<string, unknown> => {
+  /** The stored drawing with every object's handrail taken out. */
+  const without = (doc: Document): Record<string, unknown> => {
     const json: Record<string, unknown> = { ...serialize(doc) };
-    const strip = (table: unknown, ...keys: string[]): unknown => isRecord(table)
-      ? Object.fromEntries(Object.entries(table).map(([id, row]) => {
-        const rest: Record<string, unknown> = isRecord(row) ? { ...row } : {};
-        for (const key of keys) delete rest[key];
-        return [id, rest];
-      }))
-      : table;
-    return { ...json, objects: strip(json.objects, "handrail", "handrails"), ...(guards ? {} : { decks: strip(json.decks, "guardFront", "guardRight", "guardBack", "guardLeft") }) };
+    const { objects } = json;
+    if (!isRecord(objects)) return json;
+    return { ...json, objects: Object.fromEntries(Object.entries(objects).map(([id, row]) => {
+      const rest: Record<string, unknown> = isRecord(row) ? { ...row } : {};
+      delete rest.handrail;
+      delete rest.handrails;
+      return [id, rest];
+    })) };
   };
   const loaded = (json: Record<string, unknown>): Document => unwrap(deserialize(json));
-  const fromServer = (json: Record<string, unknown>): Document => {
+  const fileLoads = (json: Record<string, unknown>): boolean => deserialize(json).ok;
+  const serverLoads = (json: Record<string, unknown>): boolean => {
     const stored = parseStoredDocument(json);
-    if (!stored) throw new Error("not a stored document");
-    return unwrap(fromStored(upgradeStored(stored)));
+    return stored !== null && fromStored(upgradeStored(stored)).ok;
   };
-
-  it.each([["a file", loaded], ["the server's", fromServer]] as const)("%s reads its deck's setting once on load, and one with no deck Railing", (_, load) => {
-    const doc = room(guard("glass"), place(), free);
-    const back = load(without(doc));
-    expect(handrailOf(back)).toBe("glass");
-    expect(handrailOf(back, "f/o0")).toBe("railing");
-    expect(validateDocument(back).ok).toBe(true);
-  });
-
-  it.each([["a file", loaded], ["the server's", fromServer]] as const)("%s gives an L's two flights the loft's, as placing does, though the lower one reaches the landing", (_, load) => {
-    const l = load(without(room(guard("glass"), place("stair", "l-right"))));
-    expect(l.decks["ps/k0"]?.guardFront.kind).not.toBe("glass");
-    expect(handrailOf(l, "ps/s0/o0")).toBe("glass");
-    expect(handrailOf(l, "ps/s1/o0")).toBe("glass");
-  });
-
-  // The rule a new stair follows, with fixtures that tell it from the old fill, which read the front guard and
-  // skipped the 0.76 m rule (knownbugs AC-03).
   const platform: Command = { type: "addDeck", opId: "p", preset: "platform", at: { x: 6, y: 1.5 }, w: 2, d: 2 };
   const toPlatform: Command = { type: "placeStair", opId: "lp", state: "s0", kind: "stair", surface: null, deck: "p/k0", at: { x: 5, y: 1.5 }, shape: "straight" };
+  const stairs = (): Document[] => [room(guard("glass"), place()), room(place(), free), room(guard("glass"), place("stair", "l-right")), room(platform, toPlatform)];
 
-  it.each([["a file", loaded], ["the server's", fromServer]] as const)("%s gives a stair up to a 0.45 m platform none, as a new one", (_, load) => {
-    const doc = room(platform, toPlatform);
-    expect(handrailOf(doc, "lp/s0/o0")).toBe("none");
-    expect(handrailOf(load(without(doc)), "lp/s0/o0")).toBe("none");
-  });
-
-  it.each([["a file", loaded], ["the server's", fromServer]] as const)("%s reads the guard where the stair's top arrives, not the front's", (_, load) => {
-    const sides = ["guardFront", "guardRight", "guardBack", "guardLeft"] as const;
-    const mixed = sides.map((arrives): Document => room(guard("railing"), { type: "setDeck", deckId: LOFT, [arrives]: { kind: "glass" } } as Command, place()));
-    const told = mixed.filter((doc) => handrailOf(doc) === "glass");
-    expect(told).toHaveLength(1); // one side is the stair's
-    for (const doc of mixed) expect(handrailOf(load(without(doc)))).toBe(handrailOf(doc));
-    expect(mixed.some((doc) => doc.decks[LOFT]?.guardFront.kind === "glass" && handrailOf(doc) === "railing")).toBe(true); // the front is not it
-  });
-
-  it.each([["a file", loaded], ["the server's", fromServer]] as const)("%s changes nothing when loaded twice", (_, load) => {
-    const once = load(without(room(platform, toPlatform, guard("glass"), place())));
-    expect(load({ ...serialize(once) })).toEqual(once);
+  it.each([["a file", fileLoads], ["the server's load", serverLoads]] as const)("%s refuses a stair stored with neither rails field", (_, loads) => {
+    for (const doc of stairs()) {
+      expect(loads(serialize(doc))).toBe(true); // the same drawing with its rails loads
+      expect(loads(without(doc))).toBe(false);
+    }
   });
 
   it("a rung ladder gets none", () => {
     expect(Object.keys(object(loaded(without(room(guard("glass"), place("rungLadder"))))))).not.toContain("handrail");
-  });
-
-  it("a deck stored with no guard is read by its top first", () => {
-    expect(handrailOf(loaded(without(room(guard("glass"), place()), false)))).toBe("railing");
   });
 
   it("a stored value is kept on load, however the deck is set now", () => {

@@ -1,4 +1,5 @@
-import type { DeckPreset, EntityRef, MotifId, OpeningKind, SheetKind } from "@fm/domain";
+import type { DeckPreset, EntityRef, MotifId, SheetKind } from "@fm/domain";
+import type { ArmedOpening } from "../armed-opening";
 import type { CardOrder } from "../ports/events";
 import type { Point } from "@fm/protocol";
 import type { ExportPage } from "../ports/effects";
@@ -19,8 +20,8 @@ export type CardLayouts = { name: string; index: number; count: number };
  * first, and whether an edit can go now; it can't while one waits for its answer, which is why the dim comes late.
  */
 export type SurroundingsMenu = { value: string; options: readonly { value: string; label: string }[]; canEdit: boolean };
-/** An opening kind as the kind picker offers it (openkinds.07): its name and its group's name. */
-export type OpeningChoice = { kind: OpeningKind; label: string; group: string };
+/** An opening kind as the kind picker offers it (openkinds.07): its name and its group's name; or the roof window (roofwin.17). */
+export type OpeningChoice = { kind: ArmedOpening; label: string; group: string };
 
 export type Field = {
   id: string;
@@ -121,7 +122,7 @@ export type ViewModel = {
   activeTool: ToolName;
   commandBar: { prompt: string; value: string; unit: "m" | null; chips: readonly CommandChip[] }; // chips follow the prompt
   typing: boolean; // a typed value field is open (the Wall tool's length, a helper's value, the Scale distance): tidy.14
-  properties: { kind: "none" } | { kind: "group"; count: number; walls?: number; duplicate?: string } /* walls: how many of the group are walls, absent for furniture only; duplicate: why Duplicate is off (straight.24) */ | { kind: "wall" | "joint" | "zone" | "object" | "opening" | "dimension" | "deck" | "hole" | "column" | "section" | "area"; fields: Field[]; breakApart?: true; split?: true };
+  properties: { kind: "none" } | { kind: "group"; count: number; walls?: number; duplicate?: string } /* walls: how many of the group are walls, absent for furniture only; duplicate: why Duplicate is off (straight.24) */ | { kind: "wall" | "joint" | "zone" | "object" | "opening" | "dimension" | "deck" | "hole" | "column" | "section" | "area" | "roofWindow"; fields: Field[]; breakApart?: true; split?: true };
   cursor: "default" | "crosshair" | "move" | "pointer" | "grab" | "grabbing" | "ew-resize" | "ns-resize" | "nesw-resize" | "nwse-resize";
   snap: { kind: Exclude<SnapKind, "none">; at: Point } | null;
   presence: { clientId: string; name: string; color: string; at: Point | null }[];
@@ -143,8 +144,8 @@ export type ViewModel = {
   // field's text that didn't read, listed in `bad`; height null for a kind that can't be lowered (no field); the whole
   // null where no size can be typed (no Object tool, a set, a stair kind).
   sizeFields: { kind: string; width: string; depth: string; height: string | null; bad: readonly ("width" | "depth" | "height")[] } | null;
-  openingKind: OpeningKind; // the kind the Opening tool places (shown in the floating bar while it is active)
-  openingKinds: readonly OpeningChoice[]; // the Opening tool's kinds, in order (the domain's table), each with its group's name
+  openingKind: ArmedOpening; // what the Opening tool places (shown in the floating bar while it is active)
+  openingKinds: readonly OpeningChoice[]; // the Opening tool's kinds, in order (the domain's table), each with its group's name; then Roof window under a shed or gable
   deckPreset: DeckPreset; // the preset the Deck tool adds (shown in the floating bar while it is active)
   deckPresets: readonly { preset: DeckPreset; label: string }[]; // the Deck tool's presets, in order (the domain's table), then Hole
   // The Column tool's size, two decimals, and its presets with a short label ("30") (shown in the floating bar while it

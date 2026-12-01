@@ -2,7 +2,7 @@ import { areaAt, selectAreaHit } from "./area-hit";
 import { areaTagAt } from "../view/area-tags";
 import {
   deckUnder, deckViews, holeView, dimensionPoints, distance, distanceToSegment, dot, faceAt, firstLabelId, inConvex, fitShapes, hitCandidates, isFloor, levelDeckAt, openingGeometry, placementRange, pointInPolygon, sortedIds,
-  isRug, isSeat, isWell, pickOrder, sectionsOf, stairRuleOf, sub, zones, type Stacked,
+  isRug, isSeat, isWell, pickOrder, roofWindowViews, sectionsOf, stairRuleOf, sub, zones, type Stacked,
   type Document, type EntityRef, type Level, type Side,
 } from "@fm/domain";
 import { assertNever, type Point } from "@fm/protocol";
@@ -75,6 +75,11 @@ export function hitTest(state: EditorState, world: Point): Hit | null {
   const holeUnder = holeHere(doc, world, level);
   const under = holeUnder !== null && can({ table: "deckHoles", id: holeUnder }) ? holeUnder : null;
   if (object !== undefined && under !== null && state.selection.some((r) => r.table === "deckHoles" && r.id === under)) return { ref: { table: "deckHoles", id: under }, handle: null, stack };
+  // A selected roof window holds a press under the pieces too, so it can be dragged (roofwin.09).
+  const roofUnder = roofWindowAt(doc, world);
+  if (object !== undefined && roofUnder !== null && state.selection.some((r) => r.table === "roofWindows" && r.id === roofUnder) && can({ table: "roofWindows", id: roofUnder })) {
+    return { ref: { table: "roofWindows", id: roofUnder }, handle: null, stack };
+  }
   if (object !== undefined) return { ref: { table: "placements", id: object }, handle: null, stack, ...(under === null ? {} : { hole: under }) };
   // Room tags, then the selected area's body, holding a press over what's under it (areas.38); then decks (decks.19: a
   // tag under a loft stays clickable), then labelled floors.
@@ -86,8 +91,11 @@ export function hitTest(state: EditorState, world: Point): Hit | null {
   return below;
 }
 
-/** What lies under the tags at the point: a hole (before its deck), the deck, then a labelled floor. */
+/** What lies under the tags at the point: a roof window, a hole (before its deck), the deck, then a labelled floor. */
 function belowTags(doc: Document, world: Point, level: Level, can: (ref: EntityRef) => boolean): Hit | null {
+  // A roof window, overhead at every level, before what's on the floor (roofwin.09, .11).
+  const roof = roofWindowAt(doc, world);
+  if (roof && can({ table: "roofWindows", id: roof })) return { ref: { table: "roofWindows", id: roof }, handle: null };
   // A hole (stairwell.16, smalls.12), before its deck.
   // A deck standing in it comes first (stairwell.17): a platform, or an L's landing, has no other click path.
   const hole = holeHere(doc, world, level);
@@ -119,6 +127,7 @@ export function everythingAt(state: EditorState, world: Point): EntityRef[] {
     ...(layout === null ? [] : placementsAt(doc, world, layout)).flatMap((id) => one("placements", id)),
     ...one("areas", areaTagAt(doc, world, state.camera, layout) ?? areaAt(doc, world)),
     ...one("zoneLabels", tagAt(doc, world, state.camera, layout)),
+    ...one("roofWindows", roofWindowAt(doc, world)),
     ...one("deckHoles", hole),
     ...one("decks", hole ? holeView(doc, hole)?.deck.id : deckAt(doc, world, level)),
     ...one("zoneLabels", labelAtFloor(doc, world)),
@@ -131,6 +140,12 @@ export function everythingAt(state: EditorState, world: Point): EntityRef[] {
     seen.add(key);
     return true;
   });
+}
+
+/** The roof window whose rectangle on the plan holds the point, the last by ID where two touch (roofwin.09). */
+function roofWindowAt(doc: Document, world: Point): string | null {
+  const at = roofWindowViews(doc).filter((w) => world.x >= w.rect.minX && world.x <= w.rect.maxX && world.y >= w.rect.minY && world.y <= w.rect.maxY);
+  return at[at.length - 1]?.id ?? null;
 }
 
 /**
@@ -267,6 +282,7 @@ function handleRank(h: Handle): number {
     case "armGrip":
     case "deckSide":
     case "holeSide":
+    case "roofWindowSide":
     case "areaSide":
     case "sectionEnd":
     case "sectionFar":
@@ -311,6 +327,8 @@ function handleTarget(h: Handle): Hit {
       return { ref: { table: "decks", id: h.deckId }, handle: { kind: "deckSide", deckId: h.deckId, side: h.side }, drawn: h };
     case "holeSide":
       return { ref: { table: "deckHoles", id: h.holeId }, handle: { kind: "holeSide", holeId: h.holeId, side: h.side }, drawn: h };
+    case "roofWindowSide":
+      return { ref: { table: "roofWindows", id: h.roofWindowId }, handle: { kind: "roofWindowSide", roofWindowId: h.roofWindowId, side: h.side }, drawn: h };
     case "areaSide":
       return { ref: { table: "areas", id: h.areaId }, handle: { kind: "areaSide", areaId: h.areaId, side: h.side }, drawn: h };
     case "sectionEnd":

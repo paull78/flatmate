@@ -36,7 +36,9 @@ export function ladderFaces(owner: string, item: PieceItem, shades: Shades, g: S
   const flight: Local[] = [{ a: 0, z: base }, { a: thick, z: base }, { a: split, z: z(split - thick) }, { a: split, z: z(split) }];
   // With hooks (steps.05) the rail stops at the deck's top and a strap bends over its edge, a hair proud of the slab;
   // else the post rises as a handhold.
-  const postTop = hooks ? item.top + HOOK_PROUD : item.top + HANDHOLD;
+  // The handhold stops at the ceiling or roof over the ladder where that is lower (samplelights.05), so under a slope it
+  // never pokes through the roof.
+  const postTop = hooks ? item.top + HOOK_PROUD : Math.min(item.top + HANDHOLD, item.stemTop ?? Number.POSITIVE_INFINITY);
   const post: Local[] = [{ a: split, z: z(split - thick) }, { a: g.run, z: z(split) }, { a: g.run, z: postTop }, { a: split, z: postTop }];
   const strap: Local[] = [{ a: split, z: postTop }, { a: g.run + HOOK_REACH, z: postTop }, { a: g.run + HOOK_REACH, z: postTop + HOOK_THICK }, { a: split, z: postTop + HOOK_THICK }];
   const profiles = hooks ? [flight, post, strap] : [flight, post];

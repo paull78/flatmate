@@ -1,4 +1,4 @@
-import type { Command, DeckPreset, EntityRef, MotifId, OpeningKind, SheetKind } from "@fm/domain";
+import type { Command, DeckPreset, EntityRef, MotifId, SheetKind } from "@fm/domain";
 
 /** A sheet's fields as a command sets them. */
 export type SheetEdit = Omit<Extract<Command, { type: "setSheet" }>, "type" | "sheetId">;
@@ -8,7 +8,7 @@ export type CardOrder = "name" | "recent";
 
 /** The Deck tool's options: a deck preset, or Hole (stairwell.08). */
 import type { Point, ProjectListing, ProjectMeta, ServerMessage, StoredDocument } from "@fm/protocol";
-import type { Mods, Size, SnapStep, ToolName } from "../types";
+import type { ArmedOpening, Mods, Size, SnapStep, ToolName } from "../types";
 import type { ImageHandle } from "./effects";
 
 // What React panels send; tests send the same (spec: editor).
@@ -45,7 +45,7 @@ export type UiAction =
   // The hint line's fix chips (stairdraw.13), by the id the command bar gives them: one hovered (null when none is), one clicked
   | { type: "chipHover"; id: string | null }
   | { type: "chipClick"; id: string }
-  | { type: "pickOpeningKind"; kind: OpeningKind } // arms an opening kind and picks the Opening tool (spec: openings)
+  | { type: "pickOpeningKind"; kind: ArmedOpening } // arms an opening kind or a roof window and picks the Opening tool (spec: openings, roofwin.17)
   | { type: "pickDeckPreset"; preset: DeckPreset } // the Deck tool's Platform | Loft: sets it and picks the Deck tool (decks.06, stairwell.08)
   | { type: "pickMotif"; motif: MotifId } // a Floors tile: picks the Zone tool armed with the motif, the Floor mode (finishes.19)
   | { type: "setFinishesOn"; on: boolean } // this viewer's Finishes switch: never an edit, never sent, not saved (finishes.09)

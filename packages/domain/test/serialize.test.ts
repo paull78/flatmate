@@ -103,7 +103,7 @@ describe("serialize / deserialize", () => {
     expect(upgradeStored(old)).toEqual({
       ...stored,
       walls: { W: { id: "W", a: "A", b: "B", thickness: 0.2, top: "ceiling", base: "floor", column: false } },
-      states: { s0: { id: "s0", name: "Layout", order: 0 } }, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, decks: {}, deckHoles: {}, sheets: {}, sections: {}, areas: {},
+      states: { s0: { id: "s0", name: "Layout", order: 0 } }, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, decks: {}, deckHoles: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {},
     });
     const current = upgradeStored(old);
     expect(upgradeStored(current)).toEqual(current);
@@ -229,7 +229,7 @@ describe("heights on load", () => {
       "bed/s0": { ...placement("bed/s0", "bed", 1.5, 3.9, "standard", LEFT_RIGHT), deck: null },
       "sb/s0": { ...placement("sb/s0", "sb", 4.5, 3.9, "sofa", FRONT), deck: null },
     },
-    openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, decks: {}, deckHoles: {}, sheets: {}, sections: {}, areas: {},
+    openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, decks: {}, deckHoles: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {},
   };
 
   it("a pre-cycle drawing loads with kind heights, ceiling tops and no ceiling row", () => {
@@ -296,7 +296,7 @@ describe("decks on load", () => {
     const file = preCycleFile();
     const onFloor = Object.fromEntries(Object.entries(file.placements).map(([id, p]) => [id, { ...p, deck: null }]));
     const floorWalls = Object.fromEntries(Object.entries(file.walls).map(([id, w]) => [id, { ...w, base: "floor", column: false }]));
-    const expected = { ...preCycleTables(), logos: {}, decks: {}, deckHoles: {}, sheets: {}, sections: {}, areas: {}, placements: onFloor, walls: floorWalls };
+    const expected = { ...preCycleTables(), logos: {}, decks: {}, deckHoles: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {}, placements: onFloor, walls: floorWalls };
     expect(deserialize(file)).toEqual({ ok: true, value: expected });
     // As the server reads it: missing tables empty, then every migration and fill step (layout-states.32).
     const stored = parseStoredDocument(file, "empty");

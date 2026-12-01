@@ -9,7 +9,7 @@ import type { Reply } from "./tool-types";
 
 /** What a layout or opening edit touched, at the head of its reply. */
 export type EditResult = {
-  object?: string; objects?: string[]; layout?: StateSummary; note?: string; label?: string; opening?: string; wall?: string; dimension?: string; deck?: string; column?: string; hole?: string; area?: string; sheet?: string; section?: string;
+  object?: string; objects?: string[]; layout?: StateSummary; note?: string; label?: string; opening?: string; wall?: string; dimension?: string; deck?: string; column?: string; hole?: string; roofWindow?: string; area?: string; sheet?: string; section?: string;
 };
 
 export type ToolKit = {
@@ -143,7 +143,7 @@ export type Changed = { created: ChangedKinds; updated: ChangedKinds; deleted: C
 const KIND: Record<TableName, string> = {
   joints: "joints", walls: "walls", zoneLabels: "labels", decks: "decks", deckHoles: "holes", states: "layouts", objects: "objects", placements: "placements",
   openings: "openings", dimensions: "dimensions", projectFields: "fields", underlays: "underlay", logos: "logos", ceilings: "ceiling", sheets: "sheets",
-  sections: "sections", areas: "areas",
+  sections: "sections", areas: "areas", roofWindows: "roofWindows",
 };
 
 /**

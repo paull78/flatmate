@@ -34,13 +34,14 @@ export { stairFits, stairZonesFree } from "./commands/place-stair";
 export { stairShortfall, type StairShortfall } from "./commands/stair-shortfall";
 export { EDGE_TOLERANCE, STAIR_LANDING, spiralEntrySide, stairEdges, stairOnEdge, type StairEdge, type StairEdgeShape, type StairFlight, type StairLanding, type StairParts, type StairRequest } from "./queries/stair-edge";
 export { metres, shown, shownCm, toMm } from "./format";
-export { newOpeningId, newWallId } from "./commands/created-ids";
+export { newOpeningId, newRoofWindowId, newWallId } from "./commands/created-ids";
 export { resizedAnchor } from "./commands/resize-placement";
 export { flushEnd } from "./commands/wall-ends";
 export { jointOrder, wallCorners, wallOutlines, type WallEnd } from "./queries/outlines";
 export { anchorAt, anchorAtMm, anchorFor, deckRing, depthOf, fitParts, fitShapes, floorWallBodies, footprintOf, footprintQuad, footprints, placementCentre, placementRoom, placementRug, quadCentre, roundMm, useZones, wallBodies, zoneExtent, zoneRings, type SideZone, type ZoneRing } from "./queries/footprints";
 export { ellZoneLines, type Span, type StripLines } from "./ell-zone";
 export { candidateShape, fitViolations, footprintFit, placementFit, sizePlaceable, type CandidateShape, type PlacementCandidate, type PlacementFit } from "./queries/fit";
+export { FAN_HEADROOM, fittingFanPresets, isFan } from "./queries/fan";
 export { OVERHANG, PLATFORM_TOP, deckStanding, type DeckStanding } from "./queries/stands-on";
 export { winderTreads } from "./queries/winders";
 export { placementTuck, seatStrip, tuckRole, tucks, type Tuck, type TuckPose, type TuckRole } from "./queries/tucks";
@@ -77,6 +78,8 @@ export { nextSectionLetter, sectionLabel, sectionSheetTitle, sectionsOf } from "
 export { areaM2, areaRing, areaRoom } from "./queries/areas";
 export { areaName, areasOverlap } from "./validate-areas";
 export { nextAreaName } from "./commands/areas";
+export { DEFAULT_ROOF_WINDOW, ROOF_WINDOW_PRESETS, ROOF_WINDOW_SIZES, roofWindowCandidate, roofWindowView, roofWindowViews, type Corner3, type RoofWindowPreset, type RoofWindowView } from "./queries/roof-windows";
+export { slabEdges, slabFills, type FrameRect } from "./queries/slab";
 export { carriedBy, deckFrame, deckLabel, deckUnder, deckView, deckViews, holeView, insideDeck, onSlab, overHole, overSlab, slabArea, type DeckFrame, type DeckView, type HoleView, type SlabEdge, type EdgeOwner } from "./queries/decks";
 export {
   HEAD_CLEAR, MIN_OPENING_HEIGHT, defaultOpeningHeights, PLAN_CUT, ZONE_CLEAR_ABOVE, ceilingAlong, ceilingHeight, ceilingOver, wallTopAt, clearAbove, cutAt, cutHeight, deckRange, elevationOf, halfWallTop, heightsOf, openingRange, placementRange, rangeOf,

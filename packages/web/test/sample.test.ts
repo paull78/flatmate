@@ -69,6 +69,9 @@ describe("loadSample", () => {
   });
 });
 
+/** A copy of a record without one key, as a file written before that table existed. */
+const without = (o: Record<string, unknown>, key: string): Record<string, unknown> => Object.fromEntries(Object.entries(o).filter(([k]) => k !== key));
+
 // A drawing file picked with Open… (spec: collaboration): the same `{ name, doc }` shape as a sample's file, read from text.
 describe("readDrawing", () => {
   it("a saved drawing: its name and stored document", () => {
@@ -79,6 +82,14 @@ describe("readDrawing", () => {
     for (const body of [{ doc: emptyStored() }, { name: "", doc: emptyStored() }, { name: 3, doc: emptyStored() }]) {
       expect(readDrawing(JSON.stringify(body))).toEqual({ name: null, stored: emptyStored() });
     }
+  });
+
+  it("a drawing saved before roof windows (no roofWindows table) opens with none (roofwin.20)", () => {
+    expect(readDrawing(JSON.stringify({ name: "Old", doc: without(emptyStored(), "roofWindows") }))).toEqual({ name: "Old", stored: emptyStored() });
+  });
+
+  it("only the roofWindows table is filled: a file missing another table is still refused", () => {
+    expect(readDrawing(JSON.stringify({ name: "Broken", doc: without(emptyStored(), "walls") }))).toBeNull();
   });
 
   it("not JSON, not an object, no doc, or a doc that isn't a stored document: null", () => {

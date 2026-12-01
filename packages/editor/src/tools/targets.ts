@@ -27,6 +27,8 @@ export function draggedJoints(doc: Document, target: DragTarget): string[] {
     case "deckSide":
     case "hole":
     case "holeSide":
+    case "roofWindow":
+    case "roofWindowSide":
     case "area":
     case "areaSide":
     case "sectionEnd":
@@ -64,6 +66,9 @@ export function targetRefs(target: DragTarget): EntityRef[] {
     case "hole":
     case "holeSide":
       return [{ table: "deckHoles", id: target.holeId }];
+    case "roofWindow":
+    case "roofWindowSide":
+      return [{ table: "roofWindows", id: target.roofWindowId }];
     case "area":
     case "areaSide":
       return [{ table: "areas", id: target.areaId }];
@@ -97,6 +102,8 @@ export function draggedPlacements(target: DragTarget): string[] {
     case "deckSide":
     case "hole":
     case "holeSide":
+    case "roofWindow":
+    case "roofWindowSide":
     case "area":
     case "areaSide":
     case "sectionEnd":

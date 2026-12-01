@@ -51,6 +51,7 @@ export { helperLabelAt } from "./view/helper";
 export { formatArea } from "./view/tags";
 export { MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, OBJECT_KINDS, SIZE_LIMITS, isOpeningKind, shown } from "@fm/domain"; // bounds for the thickness and column size inputs; the editor validates; isOpeningKind picks the kinds' icons; shown is the one number format
 export type { DeckPreset, OpeningKind } from "@fm/domain"; // what pickOpeningKind, pickDeckPreset and the ViewModel carry
+export type { ArmedOpening } from "./armed-opening"; // the Opening tool's choice: a kind or the roof window (roofwin.17)
 // Read-only queries on the open document, the snapshot constructor, and the notice texts hosts and tests match on.
 export { hasPendingEdit, sessionOf, visibleDoc } from "./document/open-document";
 export { sharedFromSnapshot, type SnapshotEvent } from "./document/shared-document";

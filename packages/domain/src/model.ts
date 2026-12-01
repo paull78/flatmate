@@ -246,6 +246,13 @@ export function handrailFor(guard: Guard | null): HandrailKind {
  */
 export type DeckHole = { id: string; deck: string; at: Point; w: number; d: number; guard: GuardValue }; // one guard for all its sides (edges.01)
 
+/**
+ * A window in a shed's or a gable's slope (roofwin.03): its centre `at` on the plan, `w` across the slope and `l` along
+ * it in true length (the plan shows l × cos pitch). Shared by every layout; its slope is the one its centre lies under.
+ * Read through `roofWindowViews`, never this table (roofwin.15).
+ */
+export type RoofWindow = { id: string; at: Point; w: number; l: number };
+
 /** The flat ceiling (heights.11, .28): at most one row, read only through queries/vertical.ts; no row reads as 2.50 m. */
 /**
  * The one ceiling row (heights.28). `height` is the flat ceiling, or a slope's low side; a shed or gable adds its pitch in
@@ -347,6 +354,7 @@ export type Document = {
   sheets: Record<string, Sheet>;
   sections: Record<string, Section>;
   areas: Record<string, Area>;
+  roofWindows: Record<string, RoofWindow>;
 };
 
 /** Every document starts with this state; the 2 → 3 migration adds the same one (layout-states.39). */
@@ -382,6 +390,7 @@ export function copyTables(doc: Document): Document {
     sheets: { ...doc.sheets },
     sections: { ...doc.sections },
     areas: { ...doc.areas },
+    roofWindows: { ...doc.roofWindows },
   };
 }
 
@@ -404,5 +413,6 @@ export function emptyDocument(): Document {
     sheets: {},
     sections: {},
     areas: {},
+    roofWindows: {},
   };
 }

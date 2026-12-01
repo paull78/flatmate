@@ -204,6 +204,7 @@ function rotateSelection(state: EditorState, host: Host): Step {
   if (tool.name !== "select" || tool.state.kind !== "idle" || !state.document) return { state, effects: [] };
   const doc = visibleDoc(state.document);
   if (wallGroup(doc, state.selection)) return showToast(state, "Walls don't turn", host); // a group with walls (straight.24)
+  if (state.selection.some((r) => r.table === "roofWindows")) return showToast(state, "A roof window follows its slope", host); // roofwin.09
   const ids = selectedPlacements(state);
   const [first] = ids;
   const one = ids.length === 1 && first ? doc.placements[first] : undefined;

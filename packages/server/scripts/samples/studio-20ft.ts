@@ -15,6 +15,8 @@
 // By Night the Murphy bed comes down across the room, the table folds flat against the north wall and the chairs go: the
 // chairs are Day's only (an exception), everything else stands in both. On wheels: the hitch at the bathroom end, two
 // axles, a tongue box, steps at the door (drawn by the trailer).
+// Lights (samplelights): a globe over the table, flush lights in the main room, the bathroom and the loft; a roof
+// window over the loft.
 import { anchorAt, motifDefaults, rectangleRoom } from "@fm/domain";
 import type { Command, Document } from "@fm/domain";
 import { SAMPLE_FINISHES as F, outsideWalls, fixed, opening, piece, placementIn, raised, roomWalls, wallThrough } from "../seed-kit";
@@ -105,6 +107,13 @@ export function studio20ftSteps(): Step[] {
     piece("rosette-loft", DAY, "rosette", { x: 0.25, y: 0.25 }, 0.3, 0, { deck: LOFT, preset: "30" }),
     piece("mirror", DAY, "mirror", { x: 1.535, y: 0.4 }, 0.03, 270, { preset: "Small" }),
     piece("rail", DAY, "towelRail", { x: 1.5, y: 2.1 }, 0.1, 270, { preset: "Small" }),
+    // Lights (samplelights.02), hung from what is over them: a globe over the table, a large flush light in the main room,
+    // a flush light in the bathroom under the loft's slab and one on the loft under the roof; a roof window over the loft.
+    piece("lamp-table", DAY, "globePendant", { x: 5.35, y: 1.95 }, 0.3, 0, { preset: "Globe" }),
+    piece("lamp-main", DAY, "ceilingLight", { x: 3, y: 1.3 }, 0.6, 0, { preset: "Large" }),
+    piece("lamp-bath", DAY, "ceilingLight", { x: 0.85, y: 1.2 }, 0.35, 0, { preset: "Flush" }),
+    piece("lamp-loft", DAY, "ceilingLight", { x: 1.6, y: 1.3 }, 0.35, 0, { deck: LOFT, preset: "Flush" }),
+    fixed({ type: "addRoofWindow", opId: "rw-loft", at: { x: 1, y: 1.3 }, w: 0.6, l: 1 }),
     // Room to work and pass, as the user set it (review.01): the kitchen's fronts 0.85 and the fridge's 0.80 deep, so the
     // sofa across the room stays clear; the ladder's 0.67 to the sofa; the north bookcase, behind the ladder, with none.
     ...both("sink/o0", (placementId) => ({ type: "setZoneExtent", placementId, side: "front", extent: { depth: 0.85, start: 0, end: 0 } })),

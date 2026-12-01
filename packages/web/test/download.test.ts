@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyStored } from "@fm/protocol";
 import { fileFor } from "../src/adapters/download";
+import { readDrawing } from "../src/sample";
 
 // A saveFile effect's content becomes a file (export.18): the shell translates with @fm/export.
 
@@ -33,5 +34,16 @@ describe("fileFor", () => {
     const file = fileFor({ kind: "drawing", name: "Studio", stored: emptyStored() });
     expect(file.type).toBe("application/json");
     expect(typeof file.data === "string" ? JSON.parse(file.data) : null).toEqual({ name: "Studio", doc: emptyStored() });
+  });
+});
+
+// Local mode's Save and Open keep roof windows (roofwin.20, AC-09): the saved file reads back with its rows.
+describe("a saved drawing with roof windows", () => {
+  it("opens again with them", () => {
+    const row = { id: "sky/r0", at: { x: 2, y: 1.5 }, w: 0.78, l: 1.18 };
+    const stored = { ...emptyStored(), roofWindows: { [row.id]: row } };
+    const file = fileFor({ kind: "drawing", name: "Cabin", stored });
+    expect(typeof file.data).toBe("string");
+    expect(readDrawing(typeof file.data === "string" ? file.data : "")?.stored.roofWindows).toEqual({ [row.id]: row });
   });
 });

@@ -1,5 +1,5 @@
 import {
-  MAX_SHEET_TEXT, DECK_PRESETS, DECK_THICKNESS, OVERHANG, PLATFORM_TOP, EDGE_TOLERANCE, shown, DEFAULT_CEILING, DEFAULT_WALL_THICKNESS, kindConfigs, MAX_DECK_TOP, MAX_WALL_THICKNESS, MIN_AREA_SIZE, MIN_DECK_SIZE, MIN_DECK_TOP,
+  MAX_SHEET_TEXT, DECK_PRESETS, DECK_THICKNESS, FAN_HEADROOM, OVERHANG, PLATFORM_TOP, EDGE_TOLERANCE, shown, DEFAULT_CEILING, DEFAULT_WALL_THICKNESS, kindConfigs, MAX_DECK_TOP, MAX_WALL_THICKNESS, MIN_AREA_SIZE, MIN_DECK_SIZE, MIN_DECK_TOP,
   HEAD_CLEAR, MIN_EDGE, MIN_SECTION_LENGTH, MIN_WALL_THICKNESS, MOTIF_IDS, MOTIFS, motifsFor, OBJECT_KINDS, PLAN_CUT, PROVISIONAL_METRES_PER_PIXEL, SEAT_BACK, SIZE_LIMITS,
   PAPER_NAMES, SCALE_REFUSAL, SHEET_SCALES, SHEET_SLOTS, SURROUNDINGS_VALUES, TRAILER_AXLES, TRAILER_HITCHES, sizeDigits, type MotifId,
 } from "@fm/domain";
@@ -19,7 +19,7 @@ const TURNING_KINDS = ((ids: string[]) => `${ids.slice(0, -1).join(", ")} and ${
 export const TOOL_NAMES = [
   "list_projects", "create_project", "open_project", "get_drawing", "draw_room", "add_wall", "add_walls",
   "set_wall_length", "set_wall_thickness", "set_wall_top", "set_ceiling", "move_joint", "move_walls", "split_wall", "straighten_wall", "label_room", "rename", "set_finish", "set_project_field", "delete",
-  "add_deck", "set_deck", "add_hole", "set_hole", "add_area", "set_area", "add_column", "set_column", "place_object", "move_object", "set_stair", "place_set", "break_apart", "add_stair", "set_configuration", "set_size", "set_zones", "set_opens_into", "set_desk", "set_chairs", "add_layout", "copy_layout",
+  "add_deck", "set_deck", "add_hole", "set_hole", "add_roof_window", "set_roof_window", "add_area", "set_area", "add_column", "set_column", "place_object", "move_object", "set_stair", "place_set", "break_apart", "add_stair", "set_configuration", "set_size", "set_zones", "set_opens_into", "set_desk", "set_chairs", "add_layout", "copy_layout",
   "add_door", "add_window", "set_opening", "add_dimension", "add_section", "look", "scale_underlay",
   "add_sheet", "set_sheet", "delete_sheet", "move_sheet", "read_report",
 ] as const;
@@ -34,10 +34,10 @@ type Effect = "read" | "open" | "add" | "set" | "rescale";
 const EFFECTS: Record<ToolName, Effect> = {
   get_drawing: "read", look: "read", read_report: "read",
   list_projects: "open", open_project: "open",
-  create_project: "add", draw_room: "add", add_wall: "add", add_walls: "add", add_deck: "add", add_hole: "add", add_area: "add", add_column: "add", place_object: "add", add_stair: "add", add_layout: "add",
+  create_project: "add", draw_room: "add", add_wall: "add", add_walls: "add", add_deck: "add", add_hole: "add", add_roof_window: "add", add_area: "add", add_column: "add", place_object: "add", add_stair: "add", add_layout: "add",
   copy_layout: "add", add_door: "add", add_window: "add", add_dimension: "add", add_section: "add", label_room: "add", add_sheet: "add",
   set_wall_length: "set", set_wall_thickness: "set", set_wall_top: "set", set_ceiling: "set", move_joint: "set", rename: "set", move_walls: "rescale", split_wall: "add", straighten_wall: "set", set_finish: "set",
-  set_project_field: "set", delete: "set", set_deck: "set", set_hole: "set", set_area: "set", set_column: "set", move_object: "set", set_configuration: "set", set_size: "set", set_zones: "set",
+  set_project_field: "set", delete: "set", set_deck: "set", set_hole: "set", set_roof_window: "set", set_area: "set", set_column: "set", move_object: "set", set_configuration: "set", set_size: "set", set_zones: "set",
   set_opens_into: "set", set_opening: "set", set_stair: "set", set_desk: "set", set_chairs: "set", break_apart: "set", place_set: "add", set_sheet: "set", delete_sheet: "set", move_sheet: "set",
   scale_underlay: "rescale",
 };
@@ -421,6 +421,28 @@ export function createMcpServer(tools: DrawingTools): McpServer {
     async (args) => result(await tools.setHole(args)),
   );
   tool(
+    "add_roof_window",
+    {
+      description:
+        "Add a roof window in a shed's or gable's slope: `centre` on the plan, and a `preset` or a `width` " +
+        "across the slope and a `length` along it (its true length; the plan shows length × cos pitch); large by default. " +
+        "It lies inside the walls' outer box, never on the overhang, within one slope (touching a gable's ridge at most), " +
+        "overlapping no other (touching is fine). It is drawn only: on the plan, in 3D with the roof and in sections; it " +
+        "changes no height. An edit to the roof or the walls that would leave one outside these rules is refused. The " +
+        "reply's result gives its id; get_drawing lists it under roof.windows with its slope.",
+      inputSchema: SCHEMAS.add_roof_window,
+    },
+    async (args) => result(await tools.addRoofWindow(args)),
+  );
+  tool(
+    "set_roof_window",
+    {
+      description: "Move or resize a roof window: a new centre on the plan, a preset, a width or a length; what is left out stays, and add_roof_window's rules apply. Remove it with delete.",
+      inputSchema: SCHEMAS.set_roof_window,
+    },
+    async (args) => result(await tools.setRoofWindow(args)),
+  );
+  tool(
     "add_area",
     {
       description:
@@ -482,7 +504,7 @@ export function createMcpServer(tools: DrawingTools): McpServer {
       description:
         "Place a new object of a kind in a layout, centred at `centre`, in its first configuration, at the kind's " +
         "default size or a preset of the kind, its height `height` if given. It must fit: inside one room, off the walls, clear of the layout's other " +
-        "objects (a rug overlaps any object, blocks no use zone or door swing and takes no free floor; a wheelWell may run under walls and stands on the floor only, never on a deck; a beam's ends may run into walls, its centre in a room, it may pass over a platform, and it stands in every layout). A piece whose elevation is \"ceiling\" (a beam, a cooker hood) hangs from what is over it: the ceiling, or a loft's underside. It stands on `on` (\"floor\" or a deck id), or without it where it lands at the floor level: the " +
+        "objects (a rug overlaps any object, blocks no use zone or door swing and takes no free floor; a wheelWell may run under walls and stands on the floor only, never on a deck; a beam's ends may run into walls, its centre in a room, it may pass over a platform, and it stands in every layout). A piece whose elevation is \"ceiling\" (a beam, a cooker hood, a ceiling light) hangs from what is over it: the ceiling, or a loft's underside. A ceilingFan's blades must be " + `${m(FAN_HEADROOM)}` + " m above what it stands on: under a low ceiling use its Low profile preset, and no fan fits under a loft. It stands on `on` (\"floor\" or a deck id), or without it where it lands at the floor level: the " +
         "floor if it fits there, else a deck below the floor's cut (a platform) under its centre; putting it on a loft needs `on`. " +
         "A piece too tall for what's over it is refused with the ranges: it never lowers by itself, so pass a lower `height`. " +
         "A stair stands in every layout and links to a deck only when `reaches` names it (touching a deck's edge " +

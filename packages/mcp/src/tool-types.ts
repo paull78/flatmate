@@ -5,6 +5,8 @@ import type { Region } from "./drawing";
 // The tools' contract: what each tool takes and answers. tools.ts composes the groups that implement it; the groups
 // and the kit import these types from here, never from tools.ts, so the tool files form no cycle.
 
+/** A roof window preset's id (roofwin.03). */
+export type RoofWindowPresetArg = "small" | "medium" | "large" | "wide";
 export type Reply = { text: string; isError: boolean };
 /** look's answer: the picture and its caption, or a refusal as text. */
 export type LookReply = { png: Uint8Array; text: string; isError: false } | Reply;
@@ -81,6 +83,8 @@ export type DrawingTools = {
   setDeck(args: DeckArgs & { deck: string }): Promise<Reply>;
   addHole(args: { deck: string; centre: Point; width: number; depth: number; guard?: GuardArg | undefined }): Promise<Reply>;
   setHole(args: { hole: string; centre?: Point | undefined; width?: number | undefined; depth?: number | undefined; guard?: GuardArg | undefined }): Promise<Reply>;
+  addRoofWindow(args: { centre: Point; preset?: RoofWindowPresetArg | undefined; width?: number | undefined; length?: number | undefined }): Promise<Reply>;
+  setRoofWindow(args: { window: string; centre?: Point | undefined; preset?: RoofWindowPresetArg | undefined; width?: number | undefined; length?: number | undefined }): Promise<Reply>;
   addArea(args: { name?: string | undefined; centre: Point; width: number; depth: number }): Promise<Reply>;
   setArea(args: { area: string; name?: string | undefined; centre?: Point | undefined; width?: number | undefined; depth?: number | undefined }): Promise<Reply>;
   addColumn(args: { centre: Point; width: number; depth: number; rotation?: number | undefined; on?: string | undefined; top?: WallTop | undefined }): Promise<Reply>;

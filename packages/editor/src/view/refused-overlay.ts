@@ -1,4 +1,4 @@
-import { add, areaRing, columnOf, deckRing, deckView, footprintOf, holeView, footprints, geometryOf, sub, wallBodies, type Arms, type Document, type Opening } from "@fm/domain";
+import { add, areaRing, columnOf, deckRing, deckView, footprintOf, holeView, footprints, roofWindowCandidate, roofWindowView, geometryOf, sub, wallBodies, type Arms, type Document, type Opening } from "@fm/domain";
 import { assertNever, type Point } from "@fm/protocol";
 import { resizedPreview } from "../snapping/resize";
 import type { DragTarget, DragTry, MoveAttempt } from "../tools/types";
@@ -29,6 +29,8 @@ export function measuredPlacements(target: DragTarget): string[] {
     case "deckSide":
     case "hole":
     case "holeSide":
+    case "roofWindow":
+    case "roofWindowSide":
     case "area":
     case "areaSide":
     case "sectionEnd":
@@ -60,6 +62,8 @@ export function guideTargets(target: DragTarget): string[] {
     case "deckSide":
     case "hole":
     case "holeSide":
+    case "roofWindow":
+    case "roofWindowSide":
     case "area":
     case "areaSide":
     case "sectionEnd":
@@ -135,6 +139,9 @@ function refusedTarget(baseDoc: Document, target: DragTarget, tried: DragTry): P
     case "hole":
     case "holeSide":
       return refusedHole(baseDoc, target.holeId, tried);
+    case "roofWindow":
+    case "roofWindowSide": // its rectangle on the plan at the refused place or size, in red (roofwin.09)
+      return refusedRoofWindow(baseDoc, target.roofWindowId, tried);
     case "area":
     case "areaSide": { // the refused rectangle's outline in red (areas.29)
       const a = Object.hasOwn(baseDoc.areas, target.areaId) ? baseDoc.areas[target.areaId] : undefined;
@@ -175,6 +182,16 @@ function refusedHole(baseDoc: Document, holeId: string, tried: DragTry): Primiti
   if (!found || (tried.kind !== "holeMove" && tried.kind !== "holeSize")) return [];
   const { at, w, d } = { ...found.hole, ...tried };
   return ringEdges(deckRing({ at, w, d, rotation: found.deck.rotation }), COLORS.invalid, 2, "round");
+}
+
+/** A roof window at its refused place or size: its rectangle on the plan in red, through the views' own geometry. */
+function refusedRoofWindow(baseDoc: Document, roofWindowId: string, tried: DragTry): Primitive[] {
+  const v = roofWindowView(baseDoc, roofWindowId);
+  if (!v || (tried.kind !== "roofWindowMove" && tried.kind !== "roofWindowSize")) return [];
+  const r = roofWindowCandidate(baseDoc, { ...v, ...tried, id: v.id });
+  if (!r) return [];
+  const { minX, minY, maxX, maxY } = r.rect;
+  return ringEdges([{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }], COLORS.invalid, 2, "round");
 }
 
 /** A column at its refused place: its body moved there, filled red. */

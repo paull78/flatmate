@@ -29,6 +29,7 @@ export type LandingCandidate = {
   rug?: boolean; // a moving rug lands wherever its walls and decks let it (catalog.24)
   well?: boolean; // a wheel well may run under walls (trailer.07)
   beam?: boolean; // a beam's ends may run into walls (beams.05)
+  fan?: boolean; // a fan keeps its headroom (I27, lights.06)
 };
 
 /** Where a piece lands: on a surface (a deck's ID, null for the floor), or nowhere at an upper level (levels.16). */
@@ -47,7 +48,7 @@ export function landing(doc: Document, c: LandingCandidate, level: Level): Lande
   const all = [...(c.current === undefined ? [] : [c.current]), ...own];
   const order = all.filter((s, i) => all.indexOf(s) === i);
   for (const s of order) {
-    if (footprintFit(doc, c.ring, c.state, c.heights, s, c.ignore, c.centre, c.stair, c.tuck, c.parts, c.rug, c.well, c.beam).fits) return { kind: "surface", deck: s };
+    if (footprintFit(doc, c.ring, c.state, c.heights, s, c.ignore, c.centre, c.stair, c.tuck, c.parts, c.rug, c.well, c.beam, c.fan).fits) return { kind: "surface", deck: s };
   }
   const first = order[0];
   return own.length === 0 || first === undefined ? { kind: "none" } : { kind: "surface", deck: first };

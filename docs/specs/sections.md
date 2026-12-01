@@ -62,7 +62,7 @@ Drawing order, far to near:
 4. **The dark cut** (`section-cut.ts`): walls with their joint caps, decks and the two bands, traced as one shape with no seams. A cell fills only where bodies lie on both sides of the plane, so a plane on a free face cuts nothing. A door leaves a gap, a window its sill and head. Guards are too thin to cut.
 5. **Heights**: a line and value at the side for 0.00 ("±0.00"), each deck top the section sees and the ceiling. Values too close to read stack upward.
 
-The bands are `SECTION_BAND` (0.10 m) below 0.00 and above the ceiling, graphics only: no measurement changes. Under a shed or gable roof ([roofs.md](roofs.md)) the cut is clipped under the ceiling, the band follows the roof, walls beyond show their sloped tops, and the heights give the ceiling at the walls' box and the ridge.
+The bands are `SECTION_BAND` (0.10 m) below 0.00 and above the ceiling, graphics only: no measurement changes. Under a shed or gable roof ([roofs.md](roofs.md)) the cut is clipped under the ceiling, the band follows the roof, walls beyond show their sloped tops, and the heights give the ceiling at the walls' box and the ridge. Where the line crosses a roof window the band breaks over its stretch, with the frame's two ends (0.06 m each) in the band's ink and a pane line along the slab's middle between them (`roofWindowCut`); a window the line misses is not drawn.
 
 ## The strip under the plan
 
