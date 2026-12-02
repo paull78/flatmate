@@ -58,10 +58,10 @@ test("a 100 px drag right turns the yaw by 40° and keeps the tilt; 100 px down 
   expect(Math.abs(a.tilt - 75)).toBeLessThanOrEqual(1);
 });
 
-test("a long drag up stops the tilt at 10°, a long drag down at 90° (AC-01)", async ({ page }) => {
+test("a long drag up stops the tilt at 17.5° in perspective, half the field of view, a long drag down at 90° (AC-01, camera3d.08)", async ({ page }) => {
   await room(page);
   await drag3d(page, 0, -300);
-  expect((await angles3d(page)).tilt).toBe(10);
+  expect((await angles3d(page)).tilt).toBe(17.5);
   await drag3d(page, 0, 400);
   expect((await angles3d(page)).tilt).toBe(90);
 });

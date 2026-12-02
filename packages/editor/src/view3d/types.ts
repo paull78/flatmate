@@ -35,6 +35,7 @@ export type PieceItem = {
   arms?: Arms;
   handrails?: readonly Handrail[];
   spiralRails?: SpiralRails;
+  stemCap?: true; // the stem rises through the roof and ends in a cap (chimney.05): a smoke way with the roof drawn
   stemTop?: number; // a stem's top, a stove's flue's or a hung light's rod: the ceiling, roof or a deck's underside over its centre (pieces.08, lights.16); a rung ladder's handhold stops at the lowest ceiling over its footprint (samplelights.05)
   selected: boolean;
 };
@@ -107,6 +108,12 @@ export type Line3d = { a: Point3; b: Point3; color: string };
 /** The camera's angles in degrees (real3d.03): yaw, the direction from the drawing to the camera counter-clockwise from +x; tilt, how far it looks down. */
 export type Angles3d = { yaw: number; tilt: number };
 /**
+ * Everything the 3D camera is built from besides the box it frames (camera3d.14, .16): the angles, the pivot's plan
+ * point (null: the box's centre; it lies on the plane at half the box's height), the zoom (1 is the whole house) and
+ * the projection. Per viewer, never stored in the document.
+ */
+export type Camera3dView = Angles3d & { pivot: Point | null; zoom: number; projection: "perspective" | "orthographic" };
+/**
  * The box the camera frames: the walls' plan bounds, from `bottom` (absent: the floor, 0) up to `top` (the ceiling).
  * `pull` (absent: 1) scales the picture about the box's centre, so the surroundings' ground fits round the house; with it the
  * depth range covers the frame's whole sphere (surroundings.04, .14). Both stay absent with no surroundings, and then
@@ -121,7 +128,7 @@ export type Bounds3 = { min: Point; max: Point; top: number; bottom?: number; pu
  */
 export type View3d = { items: readonly Item3d[]; bounds: Bounds3; hidden: ReadonlySet<string>; ground?: readonly Face3d[]; background?: string; trailer?: readonly Face3d[]; roof?: readonly Face3d[] };
 /**
- * What the shell's 3D panel draws: the scene, the camera's angles and the panel's size (heights.18). The scene keeps
- * its identity while only the angles change, so a renderer builds its triangles once per scene (real3d.11).
+ * What the shell's 3D panel draws: the scene, the camera's view and the panel's size (heights.18, camera3d.16). The scene
+ * keeps its identity while only the view changes, so a renderer builds its triangles once per scene (real3d.11).
  */
-export type View3dFrame = { scene: View3d; angles: Angles3d; size: "corner" | "split" };
+export type View3dFrame = { scene: View3d; view: Camera3dView; size: "corner" | "split" };

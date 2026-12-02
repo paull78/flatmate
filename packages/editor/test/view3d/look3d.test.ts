@@ -20,7 +20,7 @@ describe("lookScene3d", () => {
     if ("refused" in scene) throw new Error(scene.refused);
     const bounds = shellBounds(doc);
     if (!bounds) throw new Error("no bounds");
-    expect(scene.angles).toEqual(DEFAULT_ANGLES);
+    expect(scene.view).toMatchObject(DEFAULT_ANGLES);
     expect(scene.bounds).toEqual(bounds);
     expect(scene.background).toBe(STYLE_3D.background);
     expect(scene.edge).toBe(STYLE_3D.edge);
@@ -54,9 +54,10 @@ describe("lookScene3d", () => {
   });
 
   it("refuses a tilt outside its range, with the range; takes the yaw round the circle (AC-07)", () => {
-    for (const tilt of [9.9, 90.1, -35]) expect(lookScene3d(roomDoc(), "s0", { yaw: 225, tilt })).toEqual({ refused: "The tilt is 10 to 90 degrees" });
+    for (const tilt of [17.4, 90.1, -35]) expect(lookScene3d(roomDoc(), "s0", { yaw: 225, tilt })).toEqual({ refused: "The tilt is 17.5 to 90 degrees" }); // perspective (camera3d.08)
+    for (const tilt of [9.9, 90.1]) expect(lookScene3d(roomDoc(), "s0", { yaw: 225, tilt }, undefined, false, "orthographic")).toEqual({ refused: "The tilt is 10 to 90 degrees" });
     const scene = lookScene3d(roomDoc(), "s0", { yaw: -135, tilt: 35 });
-    expect("refused" in scene ? scene.refused : scene.angles).toEqual({ yaw: 225, tilt: 35 });
+    expect("refused" in scene ? scene.refused : { yaw: scene.view.yaw, tilt: scene.view.tilt }).toEqual({ yaw: 225, tilt: 35 });
   });
 
   it("refuses without walls and for an unknown state", () => {

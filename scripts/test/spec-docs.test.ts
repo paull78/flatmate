@@ -24,6 +24,13 @@ describe("the spec folder's checks", () => {
     expect(sizeProblems(many.slice(1))).toEqual([]);
   });
 
+  it("the folder may hold 600 KB (chimney.07): 550 KB passes, one byte over 600 KB fails", () => {
+    expect(MAX_FOLDER_BYTES).toBe(600_000);
+    const fill = (total: number) => Array.from({ length: Math.ceil(total / MAX_DOC_BYTES) }, (_, i) => ({ name: `d${i}.md`, text: "x".repeat(Math.min(MAX_DOC_BYTES, total - i * MAX_DOC_BYTES)) }));
+    expect(sizeProblems(fill(550_000))).toEqual([]);
+    expect(sizeProblems(fill(600_001))).toEqual(["the folder is 600001 bytes, over 600000"]);
+  });
+
   it("counts bytes, not characters", () => {
     expect(sizeProblems([{ name: "m.md", text: "²".repeat(MAX_DOC_BYTES / 2 + 1) }])).toHaveLength(1);
   });

@@ -10,7 +10,8 @@
     "start": "tsx src/main.ts",
     "ground-truth": "tsx scripts/ground-truth.ts",
     "palette-sheet": "tsx scripts/palette-sheet.ts",
-    "refreeze-look3d": "tsx scripts/refreeze-look3d.ts"
+    "refreeze-look3d": "tsx scripts/refreeze-look3d.ts",
+    "fov-round": "tsx scripts/fov-round.ts"
   },
   "dependencies": {
     "@fm/domain": "workspace:*",

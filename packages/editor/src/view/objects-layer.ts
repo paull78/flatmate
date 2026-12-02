@@ -1,5 +1,5 @@
 import {
-  coveredWell, fitParts, footprintQuad, footprints, isRug, isSeat, isWell, kindOf, placementWellPart, placementRange, quadCentre, reachesLevel, relationAt, shownAt, sortedIds, stackOrder, stairRuleOf,
+  coveredWell, fitParts, footprintQuad, footprints, isRug, isSeat, isWell, kindOf, placementWellPart, placementRange, quadCentre, reachesLevel, relationAt, shownAt, smokeWaysAt, sortedIds, stackOrder, stairRuleOf,
   type Arms, type Document, type Level, type ObjectOptions, type Placement, type Range, type Stacked,
 } from "@fm/domain";
 import type { Point } from "@fm/protocol";
@@ -147,7 +147,10 @@ export const objectsLayer = memoLast((doc: Document, view: PlanView, style: Plan
       if (side >= NAME_MIN_PX && centre) labels.push({ kind: "text", text: object.name, at: centre, size: style.objectName, color: style.tag.text, align: "center", rotation: 0, font: style.font });
     }
   }
-  return [...out, ...hidden, ...lifted, ...labels];
+  // A stove's pipe or a fireplace's stack passing through the level (a loft over it): its outline, solid, as anything
+  // crossing the cut; drawn only, never fitted (chimney.03, .10).
+  const smoke = smokeWaysAt(doc, level, state).flatMap((w) => ringEdges(w.ring, style.objectLine, style.objectLineWidth, "butt"));
+  return [...out, ...smoke, ...hidden, ...lifted, ...labels];
 });
 
 /**

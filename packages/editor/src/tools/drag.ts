@@ -90,7 +90,7 @@ export function dragTry(state: EditorState, baseDoc: Document, target: DragTarge
       const from = p ? placementCentre(doc, p) : null;
       const heights = p && object ? heightsOf(object, p.config) : null;
       const level = viewedLevel(state);
-      if (!p || !from || w === undefined || d === undefined || !heights || !level) return { tried: NOTHING, snap: null };
+      if (!p || !object || !from || w === undefined || d === undefined || !heights || !level) return { tried: NOTHING, snap: null };
       // Contact plus fit runs on the stepped centre from the angle at the press, the piece's own place ignored. Then,
       // on each axis no wall face within the tolerance holds (and Shift keeps), a guide measured from the unstepped
       // box shifts it at its new angle, so a guide never starts or undoes a turn (direct.55); with no guide in range
@@ -99,7 +99,7 @@ export function dragTry(state: EditorState, baseDoc: Document, target: DragTarge
       const along = alongAxis(raw, mods.shift);
       const tolerance = snapToleranceM(state);
       // One piece lands at every place tried, at the viewed level, from the surface it stands on (decks.11, levels.08).
-      const piece: Piece = { kind: object?.kind, config: p.config, arms: object?.arms, riser: object?.riser ?? null, heights, land: true, current: p.deck, ignore: [target.placementId], level };
+      const piece: Piece = { kind: object.kind, config: p.config, arms: object.arms, riser: object.riser ?? null, heights, land: true, current: p.deck, ignore: [target.placementId], level };
       const placed = placeFootprint(doc, p.state, { w, d }, add(from, gridDelta(raw, snapStep(state), mods)), p.rotation + turn, { tolerance, free: mods.ctrl, ...piece });
       const axes = { x: !mods.shift || along.x !== 0, y: !mods.shift || along.y !== 0 };
       const c = alignAfterContact(doc, { layout: activeStateId(state), exclude: new Set([target.placementId]), size: { w, d }, free: add(from, along), placed, tolerance, ctrl: mods.ctrl, axes, ...piece });

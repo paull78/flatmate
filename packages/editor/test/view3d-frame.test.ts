@@ -124,12 +124,14 @@ describe("the scene keeps its identity while only the camera turns (real3d.11)",
 
   it("a new yaw that hides no other wall keeps the scene; one that crosses a wall's edge-on angle gives a new one", () => {
     const s = open3d();
+    // In perspective a wall hides while the eye lies past its outer face's plane (camera3d.10): from about 191° to 254°
+    // the eye is past both the west and the south wall's planes.
     atYaw(s, 200);
     const scene = frameOf(s).scene;
-    atYaw(s, 260); // still between west (180) and south (270): the same two walls hidden
+    atYaw(s, 250); // the same two walls hidden
     expect(frameOf(s).scene).toBe(scene);
-    expect(frameOf(s).angles.yaw).toBe(260);
-    atYaw(s, 280); // past south's edge-on angle: the east wall's side now faces the camera
+    expect(frameOf(s).view.yaw).toBe(250);
+    atYaw(s, 262); // the eye back inside the west wall's plane: it shows again
     expect(frameOf(s).scene).not.toBe(scene);
   });
 
@@ -156,7 +158,7 @@ describe("a full orbit builds a scene only per hide crossing (real3d.11, AC-11)"
       hidden = key;
       scenes.add(f.scene);
     }
-    expect(crossings).toBe(4); // a rectangle: its hidden pair changes at 0°, 90°, 180° and 270°
+    expect(crossings).toBe(8); // a rectangle in perspective: the eye crosses each wall's outer plane twice a turn (camera3d.10)
     expect(scenes.size).toBe(1 + crossings);
   });
 });

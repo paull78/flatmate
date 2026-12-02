@@ -8,7 +8,7 @@ import type { PieceItem } from "../src/view3d/types";
 import { roomDoc } from "./builders";
 
 // The wood stove (spec pieces, step 05): its symbol (pieces.07), its palette place, and its flue's top on its 3D item,
-// from the ceiling or a deck's underside over it, never a solid (pieces.04, .08). roomDoc: 6 × 4, ceiling 2.50.
+// the ceiling over it through any loft (chimney.16), never a solid (pieces.04, .08). roomDoc: 6 × 4, ceiling 2.50.
 
 const D = (kind: string, w: number, d: number) => objectLook(kind, "standard", w, d, { line: "L", frontPx: 3, detail: "D" }).filter((p) => p.color === "D");
 const fullArcs = (ps: readonly Primitive[]) => ps.filter((p) => p.kind === "arc" && Math.abs(p.to - p.from - 2 * Math.PI) < 1e-12);
@@ -27,13 +27,12 @@ describe("the wood stove (AC-03, AC-05)", () => {
 
   it("Basic gains it after the radiator, before the electric fireplace (AC-02)", () => {
     const basic = [...new Set(PALETTE_KINDS.find((g) => g.group === "Basic")?.cards.map((c) => c.kind))];
-    expect(basic).toEqual(["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]);
+    expect(basic).toEqual(["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "fireplace", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]);
   });
 
-  it("its flue runs to the ceiling in an open room, and to a loft's underside over it", () => {
+  it("its flue runs to the ceiling in an open room, and through a loft over it to the ceiling (chimney.16; AC-08)", () => {
     expect(stoveItem(ok(roomDoc(), stove))?.stemTop).toBe(2.5);
-    const under = stoveItem(ok(roomDoc(), stove, loftOver));
-    expect(under?.stemTop).toBeCloseTo(2.15 - 0.12, 9); // the loft's slab bottom
+    expect(stoveItem(ok(roomDoc(), stove, loftOver))?.stemTop).toBeCloseTo(2.5, 9); // not the slab's underside, 2.03
   });
 
   it("only a stove's and a hung light's item carry a stem top", () => {

@@ -34,8 +34,8 @@ function withSheet(doc: Document, kind: string, bottom = 0): Document {
 }
 
 /** A kind's configuration's bottom, on the floor: a ceiling-hung one's too. */
-function bottomOf(c: ObjectConfig): number {
-  return rangeOf(ROOM(), { h: c.h, z: c.z }, footprintQuad({ x: 7, y: 7 }, c.w, c.d, 0), null).bottom;
+function bottomOf(kind: string, c: ObjectConfig): number {
+  return rangeOf(ROOM(), kind, { h: c.h, z: c.z }, footprintQuad({ x: 7, y: 7 }, c.w, c.d, 0), null).bottom;
 }
 
 const NON_RUGS: readonly ObjectKind[] = OBJECT_KINDS.filter((k) => k.rug !== true);
@@ -68,7 +68,7 @@ describe("the rug rule against every kind (catalog.15, .24)", () => {
       // Centred on the sheet, and with its centre on the sheet's right edge, so it overlaps only in part.
       for (const [where, at] of [["over", CENTRE], ["across the edge of", { x: 9.5, y: 7 }]] as const) {
         it(`${k.id} (${c.id}) ${where} a rug fits; over a 0.01 m high box of the same footprint it is refused`, () => {
-          const bottom = bottomOf(c);
+          const bottom = bottomOf(k.id, c);
           const candidate = { kind: k.id, state: "s0", at: backOf(at, c.d), rotation: 0, config: c.id, surface: null };
           expect(placementFit(withSheet(ROOM(), "rug", bottom), candidate)).toEqual({ fits: true, reason: null });
           expect(placementFit(withSheet(ROOM(), "roundRug", bottom), { ...candidate, at: backOf({ x: 7, y: 7 }, c.d) })).toEqual({ fits: true, reason: null });
@@ -77,7 +77,7 @@ describe("the rug rule against every kind (catalog.15, .24)", () => {
       }
 
       it(`${k.id} (${c.id}): the command agrees with the fit, the rug laid first or second`, () => {
-        const bottom = bottomOf(c);
+        const bottom = bottomOf(k.id, c);
         const piece: Command = { type: "placeObject", deck: null, opId: "k", state: "s0", object: { kind: k.id }, at: backOf(CENTRE, c.d), config: c.id };
         const onTop = run(withSheet(ROOM(), "rug", bottom), piece);
         expect(validateDocument(onTop).ok).toBe(true);
@@ -242,7 +242,7 @@ describe("a rug and the other rules", () => {
     const id = "deck/k0";
     const lands = (doc: Document, kind: string, at: Point, w: number, d: number, current: string | null | undefined) => {
       const { ring, parts, centre, rug } = candidateShape(kind, at, w, d, 0);
-      return landing(doc, { state: "s0", ring, parts, heights: { h: 0.01, z: 0 }, current, ignore: [], centre, rug }, levelOf(doc, null));
+      return landing(doc, { state: "s0", kind, ring, parts, heights: { h: 0.01, z: 0 }, current, ignore: [], centre, rug }, levelOf(doc, null));
     };
 
     it("a rug put over a platform lands on it, and is refused on the floor there", () => {

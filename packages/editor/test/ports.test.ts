@@ -168,7 +168,10 @@ const uiActionTypes: Record<UiAction["type"], true> = {
   set3dSize: true,
   turn3d: true,
   orbit3d: true,
+  zoom3d: true,
+  pan3d: true,
   reset3d: true,
+  toggleLofts3d: true,
   showSection: true,
   closeSection: true,
   setSectionMarks: true,
@@ -285,7 +288,7 @@ describe("ports", () => {
     expect(Object.keys(serverEventTypes)).toEqual([
       "welcome", "snapshot", "openFailed", "projectDeleted", "changes", "ack", "rejected", "presence", "presenceLeft", "connection",
     ]);
-    expect(Object.keys(uiActionTypes)).toEqual(["createProject", "openProject", "showProjectList", "saveDrawing", "openDrawingFile", "replaceDrawing", "keepDrawing", "cardSeen", "cardHover", "cardOrbit", "cardNextLayout", "setCardOrder", "deleteProject", "pickTool", "selectEntity", "setField", "setWallThickness", "setColumnSize", "setSnapStep", "setActiveState", "pickUnderPointer", "hoverUnderPointer", "closeUnderPointer", "selectHole", "hoverHole", "setViewedLevel", "pickKind", "pickPreset", "setArmedSize", "chipHover", "chipClick", "pickOpeningKind", "pickDeckPreset", "pickMotif", "setFinishesOn", "toggleFinish", "addState", "renameState", "deleteState", "openExport", "closeExport", "setExport", "download", "setSheetSetting", "selectSheet", "addSheet", "addMissingSheet", "addMissingSection", "duplicateSheet", "deleteSheet", "moveSheet", "tickSheet", "tickAllSheets", "setSheet", "renameSheet", "setSheetDrawing", "setSheetSection", "toggleSheetPane", "frameSheet", "typeReport", "leaveReport", "openSheet", "undo", "redo", "deleteSelection", "duplicate", "breakApart", "split", "pickSet", "importUnderlay", "removeUnderlay", "importLogo", "removeLogo", "setUnderlayFade", "toggleUnderlay", "toggle3d", "toggleRoof3d", "set3dSize", "turn3d", "orbit3d", "reset3d", "showSection", "closeSection", "setSectionMarks", "setDockHeight", "resetDockHeight", "toggleLargerDock", "setDockShare", "swapFrames"]);
+    expect(Object.keys(uiActionTypes)).toEqual(["createProject", "openProject", "showProjectList", "saveDrawing", "openDrawingFile", "replaceDrawing", "keepDrawing", "cardSeen", "cardHover", "cardOrbit", "cardNextLayout", "setCardOrder", "deleteProject", "pickTool", "selectEntity", "setField", "setWallThickness", "setColumnSize", "setSnapStep", "setActiveState", "pickUnderPointer", "hoverUnderPointer", "closeUnderPointer", "selectHole", "hoverHole", "setViewedLevel", "pickKind", "pickPreset", "setArmedSize", "chipHover", "chipClick", "pickOpeningKind", "pickDeckPreset", "pickMotif", "setFinishesOn", "toggleFinish", "addState", "renameState", "deleteState", "openExport", "closeExport", "setExport", "download", "setSheetSetting", "selectSheet", "addSheet", "addMissingSheet", "addMissingSection", "duplicateSheet", "deleteSheet", "moveSheet", "tickSheet", "tickAllSheets", "setSheet", "renameSheet", "setSheetDrawing", "setSheetSection", "toggleSheetPane", "frameSheet", "typeReport", "leaveReport", "openSheet", "undo", "redo", "deleteSelection", "duplicate", "breakApart", "split", "pickSet", "importUnderlay", "removeUnderlay", "importLogo", "removeLogo", "setUnderlayFade", "toggleUnderlay", "toggle3d", "toggleRoof3d", "set3dSize", "turn3d", "orbit3d", "zoom3d", "pan3d", "reset3d", "toggleLofts3d", "showSection", "closeSection", "setSectionMarks", "setDockHeight", "resetDockHeight", "toggleLargerDock", "setDockShare", "swapFrames"]);
     expect(Object.keys(workspaceEventTypes)).toEqual(["projects", "created", "drawing", "failed"]);
     expect(Object.keys(workspaceOpTypes)).toEqual(["list", "create", "delete", "open", "close", "read"]);
     expect(Object.keys(noticeTypes)).toEqual(["accepted", "rejected", "remoteChange", "resynced", "offline"]);

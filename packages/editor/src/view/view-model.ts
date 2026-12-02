@@ -261,7 +261,8 @@ function view3dPanel(state: EditorState): ViewModel["view3d"] {
   const layout = activeStateId(state);
   const surroundings = { value: surroundingsOf(doc) ?? "", options: SURROUNDINGS_MENU, canEdit: canCommit(state.document) };
   const outside = roofOf(doc).shape === "flat"; // the Roof switch, named Outside under a flat ceiling (roofs.13, inherit step 07)
-  return { ...state.view3d, outside, layout: layout === null ? "" : doc.states[layout]?.name ?? layout, surroundings };
+  const lofts = levels(doc).length > 1 ? state.view3d.lofts : null; // the Lofts switch, only with a loft (camera3d.50)
+  return { ...state.view3d, lofts, outside, layout: layout === null ? "" : doc.states[layout]?.name ?? layout, surroundings };
 }
 
 /** The panel's fields with the open finish row marked (inherit step 04). */

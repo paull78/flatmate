@@ -114,7 +114,7 @@ const RAIL: [string, string[]][] = [
   ["Bathroom", ["toilet", "bidet", "washbasin", "vanityUnit", "cornerBasin", "showerTray", "cornerShower", "bathtub", "washingMachine", "towelRail"]],
   ["Storage", ["wardrobe", "drawers", "storageChest", "shelf", "glassCabinet", "halfGlassCabinet", "tvUnit", "cornerWardrobe", "wallTv", "pegboard", "coatHooks", "coatStand"]],
   ["Sets", ["bedAndNightstands", "sofaAndRug"]],
-  ["Basic", ["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]],
+  ["Basic", ["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "fireplace", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]],
   ["Stairs", ["stair", "openStair", "storageStair", "storageSteps", "winderStair", "shipsLadder", "alternatingTread", "rungLadder", "spiralStair"]],
   ["Floors", []], // floor finishes: cards by motif, not kind (finishes.08)
 ];
@@ -149,7 +149,7 @@ test("the palette's rail shows ten groups, one at a time, as a dark pill; 90 car
     expect(cards.map((c) => c.id), group).toEqual(ids); // only this group's cards
     all.push(...cards);
   }
-  expect(all).toHaveLength(109);
+  expect(all).toHaveLength(110);
   for (const gone of ["kitchenBlock", "bathroomBlock", "builtInDesk"]) expect(all.some((c) => c.id === gone)).toBe(false);
   // Floors shows its switch and a card per motif (checked in finishes.spec); the last group shown is Floors.
   await expect(page.getByTestId("finishes-switch")).toBeVisible();

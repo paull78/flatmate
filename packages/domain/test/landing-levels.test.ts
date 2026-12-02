@@ -43,6 +43,7 @@ function candidate(kind: string, at: Point, o: { size?: Size; rotation?: number;
   const { outline, parts } = placedPiece(kind, at, w, d, rotation);
   return {
     state: "s0",
+    kind,
     ring: outline,
     parts,
     heights: o.size ? { h: o.size.h, z: 0 } : stored,

@@ -215,8 +215,11 @@ function onUi(state: EditorState, action: UiAction, host: Host): Step {
     case "set3dSize":
     case "turn3d":
     case "orbit3d":
+    case "zoom3d":
+    case "pan3d":
     case "reset3d":
     case "toggleRoof3d":
+    case "toggleLofts3d":
       return { state: onView3dUi(state, action), effects: [] };
     case "showSection":
     case "closeSection":

@@ -235,7 +235,7 @@ function ghostAt(state: EditorState, tool: ObjectToolState, mods: Mods, world: P
     const { at, rotation, landed } = alignAfterContact(doc, { layout, exclude: new Set(), size: { w, d }, free: centre, placed, tolerance, ctrl: mods.ctrl, axes: { x: true, y: true }, ...piece });
     const surface = landedDeck(landed);
     const fits = landed.kind === "surface" && placementFit(doc, { kind: state.objectKind, state: layout, at, rotation, config, w, d, surface, h: tried.h, z: tried.z }).fits;
-    return { kind: state.objectKind, config, w, d, at, rotation, fits, surface, range: rangeAt(doc, tried, { w, d }, at, rotation, surface), ...noFloor(landed) };
+    return { kind: state.objectKind, config, w, d, at, rotation, fits, surface, range: rangeAt(doc, state.objectKind, tried, { w, d }, at, rotation, surface), ...noFloor(landed) };
   };
   return lowerGhost(doc, layout, search(heights), heights, search);
 }
@@ -260,7 +260,7 @@ function setGhost(state: EditorState, tool: ObjectToolState, set: FurnitureSet, 
   const surface = landedDeck(landed);
   const cmd: Command = { type: "placePieces", opId: PREVIEW_OP, pieces: setPieces(set, at, rotation, layout, surface) };
   const fits = landed.kind === "surface" && execute(doc, cmd).ok;
-  return { kind: SET_BOX_KIND, config, ...size, at, rotation, fits, surface, range: rangeAt(doc, { h, z: 0 }, size, at, rotation, surface), ...noFloor(landed), set: setPoses(set, at, rotation) };
+  return { kind: SET_BOX_KIND, config, ...size, at, rotation, fits, surface, range: rangeAt(doc, SET_BOX_KIND, { h, z: 0 }, size, at, rotation, surface), ...noFloor(landed), set: setPoses(set, at, rotation) };
 }
 
 /** The deck a landed piece stands on; the floor (null) for "none", which is drawn there and never sent. */
@@ -301,7 +301,7 @@ function drawnGhost(state: EditorState, tool: ObjectToolState, mods: Mods, press
     const fit = pieceFit(doc, layout, { kind: state.objectKind, config, riser: null, heights: tried, land: true, current: undefined, level }, f, f.at, f.rotation);
     const fits = isObjectSize(f.w) && isObjectSize(f.d) && fit.fits;
     const surface = landedDeck(fit.landed);
-    return { kind: state.objectKind, config, ...f, fits, surface, range: rangeAt(doc, tried, f, f.at, f.rotation, surface), ...noFloor(fit.landed), drawn: true };
+    return { kind: state.objectKind, config, ...f, fits, surface, range: rangeAt(doc, state.objectKind, tried, f, f.at, f.rotation, surface), ...noFloor(fit.landed), drawn: true };
   };
   return lowerGhost(doc, layout, search(heights), heights, search);
 }

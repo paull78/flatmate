@@ -32,12 +32,13 @@ function rendered(picture: LookPicture | { refused: string }): LookReply {
 
 export function lookTools({ session, edit }: ToolKit): LookTools {
   return {
-    async look({ region, view = "plan", yaw, tilt, layout: state, section, roof }) {
+    async look({ region, view = "plan", yaw, tilt, layout: state, section, roof, centre, zoom, lofts }) {
       const doc = session.drawing();
       if (doc === null) return fail(NO_DRAWING);
       if (view !== "plan" && region) return fail("A region applies to the plan view only");
       if (view === "plan" && (yaw !== undefined || tilt !== undefined)) return fail("A yaw and a tilt apply to the 3D view only");
       if (view !== "3d" && roof !== undefined) return fail("roof applies to the 3D view only");
+      if (view !== "3d" && (centre !== undefined || zoom !== undefined || lofts !== undefined)) return fail("centre, zoom and lofts apply to the 3D view only");
       if (view === "section" && (yaw !== undefined || tilt !== undefined)) return fail("A yaw and a tilt apply to the 3D view only");
       if (view !== "section" && section !== undefined) return fail('A section applies to view "section" only');
       if (region && !(region.min.x < region.max.x && region.min.y < region.max.y)) return fail(FLAT_REGION);
@@ -46,7 +47,9 @@ export function lookTools({ session, edit }: ToolKit): LookTools {
       const first = orderedStates(doc)[0]?.id ?? "";
       if (view === "section") return section === undefined ? fail("Pass section: a letter from get_drawing's sections") : rendered(lookSection(doc, section, state ?? first));
       if (view === "3d") {
-        const scene = lookScene3d(doc, state ?? first, { yaw: yaw ?? DEFAULT_ANGLES.yaw, tilt: tilt ?? DEFAULT_ANGLES.tilt }, undefined, roof ?? false); // the range is the editor's (real3d.23)
+        const angles = { yaw: yaw ?? DEFAULT_ANGLES.yaw, tilt: tilt ?? DEFAULT_ANGLES.tilt };
+        // The ranges and refusals are the editor's (real3d.23, camera3d.11): the panel's camera from the same values.
+        const scene = lookScene3d(doc, state ?? first, angles, undefined, roof ?? false, "perspective", { centre: centre ?? null, zoom: zoom ?? 1, lofts: lofts ?? true });
         if ("refused" in scene) return fail(scene.refused);
         return { png: look3dPng(scene), text: scene.caption, isError: false };
       }

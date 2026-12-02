@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyDocument, toStored } from "@fm/domain";
 import { cardFrame3d } from "../src/view3d-state";
-import { camera3d, DEFAULT_ANGLES, shellBounds, TILT_MAX, TILT_MIN } from "../src/view3d/camera3d";
+import { camera3d, DEFAULT_ANGLES, lowestTilt, shellBounds, TILT_MAX } from "../src/view3d/camera3d";
 import { sceneFaces } from "../src/view3d/scene-faces";
 import { framedBounds, SURROUNDINGS } from "../src/view3d/surroundings";
 import { trailerFaces } from "../src/view3d/trailer-faces";
@@ -181,7 +181,7 @@ describe("a card's picture (AC-01, AC-04)", () => {
 describe("hovering and turning a card (AC-05, AC-06, AC-07)", () => {
   const hover = (shell: FakeShell, id: string | null = "p1"): void => shell.ui({ type: "cardHover", id });
   const orbit = (shell: FakeShell, dx: number, dy: number, width = 200): void => shell.ui({ type: "cardOrbit", dx, dy, width });
-  const angles = (shell: FakeShell, id = "p1") => card(shell, id).view3d?.angles;
+  const angles = (shell: FakeShell, id = "p1") => { const v = card(shell, id).view3d?.view; return v && { yaw: v.yaw, tilt: v.tilt }; };
   const ready = (): FakeShell => {
     const shell = listShell();
     seen(shell);
@@ -225,7 +225,7 @@ describe("hovering and turning a card (AC-05, AC-06, AC-07)", () => {
     orbit(shell, 0, 10000);
     expect(angles(shell)?.tilt).toBe(TILT_MAX);
     orbit(shell, 0, -10000);
-    expect(angles(shell)?.tilt).toBe(TILT_MIN);
+    expect(angles(shell)?.tilt).toBe(lowestTilt("perspective")); // cards draw in perspective (camera3d.08)
   });
 
   it("ignores a width of nothing", () => {
@@ -321,10 +321,10 @@ describe("a card's 3D with surroundings (surroundings.07, AC-07)", () => {
     const shown = 1 / 1.2;
     let worstAnywhere = 0;
     for (let yaw = 0; yaw < 360; yaw += 15) {
-      for (let tilt = TILT_MIN; tilt <= TILT_MAX; tilt += 5) {
+      for (let tilt = lowestTilt("perspective"); tilt <= TILT_MAX; tilt += 5) {
         const f = cardFrame3d(doc, "s0", null, yaw, tilt);
         if (!f) throw new Error("the studio should frame a card");
-        const cam = camera3d(f.scene.bounds, f.angles);
+        const cam = camera3d(f.scene.bounds, f.view);
         const parts = (f.scene.trailer ?? []).filter((x) => /^trailer\/(deck|axle|wheel)/.test(x.owner));
         expect(parts.length).toBeGreaterThan(50);
         const worst = Math.max(...parts.flatMap((x) => x.points.map((p) => Math.abs(cam.project(p).y))));
@@ -335,7 +335,7 @@ describe("a card's 3D with surroundings (surroundings.07, AC-07)", () => {
     expect(worstAnywhere, "the deck nearly reaches the card's edge at its worst view").toBeGreaterThan(0.7);
     const f = cardFrame3d(doc, "s0", null, DEFAULT_ANGLES.yaw, DEFAULT_ANGLES.tilt);
     if (!f) throw new Error("the studio should frame a card");
-    const cam = camera3d(f.scene.bounds, f.angles);
+    const cam = camera3d(f.scene.bounds, f.view);
     const all = (f.scene.trailer ?? []).flatMap((x) => x.points);
     expect(all.some((p) => p.x > 7.1)).toBe(true); // the drawbar is there
     expect(Math.max(...all.map((p) => Math.abs(cam.project(p).y)))).toBeLessThanOrEqual(shown);
@@ -405,16 +405,16 @@ describe("the layout pill (AC-09)", () => {
     const shell = ready();
     shell.ui({ type: "cardHover", id: "p1" });
     shell.ui({ type: "cardOrbit", dx: 50, dy: 0, width: 200 });
-    const angles = card(shell, "p1").view3d?.angles;
+    const angles = card(shell, "p1").view3d?.view;
     expect(bedCentre(shell)).toBeCloseTo(1.5, 3);
     expect(asksFrame(next(shell))).toBe(true);
-    expect(card(shell, "p1").view3d?.angles).toEqual(angles);
+    expect(card(shell, "p1").view3d?.view).toEqual(angles);
     expect(asksFrame(frame(shell, 250))).toBe(true);
     expect(bedCentre(shell)).toBeCloseTo(2.5, 3);
     expect(asksFrame(frame(shell, 600))).toBe(false);
     expect(bedCentre(shell)).toBeCloseTo(3.5, 3);
     expect(shell.state.workspace.cardFlip).toBeNull();
-    expect(card(shell, "p1").view3d?.angles).toEqual(angles);
+    expect(card(shell, "p1").view3d?.view).toEqual(angles);
   });
 
   it("starts from the layout shown on a second click mid-change", () => {

@@ -13,6 +13,7 @@ const ICONS = {
   right: "M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3",
   corner: "M3.5 3h9A1.5 1.5 0 0 1 14 4.5v7a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7A1.5 1.5 0 0 1 3.5 3M8.5 8.5H12V11H8.5z",
   roof: "M1.5 8.5 8 3l6.5 5.5M4 7v6h8V7",
+  lofts: "M2.5 14V6L8 2.5 13.5 6v8M2.5 9h7v2", // a house in section, a loft's slab across its left half (camera3d.50)
 } as const;
 
 type FrameButtonProps = { icon: keyof typeof ICONS; title: string; action: string; testId?: string; pressed?: boolean; onClick(): void };

@@ -148,7 +148,7 @@ describe("cornerTurn", () => {
         const q3 = footprintQuad(got.at, 0.8, 0.8, got.rotation)[3];
         const msg = `corner ${JSON.stringify(c)} start ${start}: ${JSON.stringify(got)}`;
         expect(q3 && Math.hypot(q3.x - corner.x, q3.y - corner.y), msg).toBeLessThan(0.003);
-        expect(footprintFit(doc, footprintQuad(got.at, 0.8, 0.8, got.rotation), "s0", ON_FLOOR, null).fits, msg).toBe(true);
+        expect(footprintFit(doc, footprintQuad(got.at, 0.8, 0.8, got.rotation), "s0", undefined, ON_FLOOR, null).fits, msg).toBe(true);
       }
     }
   });

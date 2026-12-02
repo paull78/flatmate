@@ -100,3 +100,43 @@ describe("the fan rule (I27)", () => {
     expect(refusal(placed, { type: "setObjectSize", objectId: id, w: 0.35, d: { standard: 0.35 }, h: { standard: 0.9 } })).toBe("accepted");
   });
 });
+
+describe("the fan rule under a beam (beamlights.02, .03; AC-04)", () => {
+  // A Standard fan centred at (4.2, 2): y 1.34–2.66. A Beam (2.40 × 0.15, 0.20 deep) across it at y 1.925–2.075.
+  const beam = (doc: Document, backY = 2.075, preset?: string): Command =>
+    ({ type: "placeObject", opId: "b", state: layout(doc), object: { kind: "beam", ...(preset ? { preset } : {}) }, at: { x: 4.2, y: backY }, deck: null });
+  const fanId = (doc: Document): string => Object.values(doc.placements).find((p) => doc.objects[p.object]?.kind === "ceilingFan")?.id ?? "";
+
+  it("refuses a Standard fan under a beam under 2.50 m, at 1.90 m, with the fan rule's sentence", () => {
+    const doc = room();
+    const withBeam = run(doc, beam(doc));
+    const why = refusal(withBeam, fan(withBeam, "Standard"));
+    expect(why).toContain("2.10");
+    expect(why).toContain("1.90");
+  });
+
+  it("places it under 2.70 m at 2.10–2.50, hung from the beam", () => {
+    const doc = room(ceiling(2.7));
+    const withBeam = run(doc, beam(doc));
+    const placed = run(withBeam, fan(withBeam, "Standard"));
+    expect(near(placementRange(placed, fanId(placed)))).toEqual([2.1, 2.5]);
+  });
+
+  it("names the presets that fit at the same place: Small clears a Collar tie at the Standard's edge", () => {
+    // The tie (1.80 × 0.10, 0.15 deep) at y 2.56–2.66, 2.35–2.50: under the Standard's rim, clear of the Small's (to 2.535).
+    const doc = room();
+    const withTie = run(doc, beam(doc, 2.66, "Collar tie"));
+    const why = refusal(withTie, fan(withTie, "Standard"));
+    expect(why).toContain("1.95");
+    expect(why).toContain("Small");
+  });
+
+  it("refuses moving a beam over a placed fan that would then break the rule", () => {
+    const doc = room();
+    const withBeam = run(doc, beam(doc, 3.5)); // y 3.35–3.5: clear of the fan
+    const placed = run(withBeam, fan(withBeam, "Standard"));
+    const beamId = Object.values(placed.placements).find((p) => placed.objects[p.object]?.kind === "beam")?.id ?? "";
+    expect(refusal(placed, { type: "movePlacement", placementId: beamId, at: { x: 4.2, y: 2.075 }, rotation: 0 })).toContain("1.90"); // the fan rule's height, not the beam meeting the fan
+  });
+});
+

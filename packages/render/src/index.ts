@@ -9,5 +9,5 @@ export { BLEND, CAMERA_BINDING, ENTRY, POLYGON_SLOT, QUAD_SLOT, QUAD_VERTICES, R
 export { WGSL } from "./wgsl";
 export { FACE3D_FS, FACE3D_POLYGON_OFFSET, FACE3D_VS, WGSL_FACE3D } from "./shaders3d";
 export { triangles3d } from "./triangles3d";
-export { packView3d, view3dUniform, VIEW3D_BYTES, VIEW3D_GLSL, VIEW3D_UNIFORM, type View3dField } from "./view3d";
+export { fitView3d, packView3d, view3dUniform, VIEW3D_BYTES, VIEW3D_GLSL, VIEW3D_UNIFORM, type View3dField } from "./view3d";
 export { raster3d, type Raster3d } from "./raster3d";

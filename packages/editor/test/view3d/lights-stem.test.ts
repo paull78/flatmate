@@ -48,6 +48,15 @@ describe("a ceiling light's stem", () => {
     expect(item?.stemTop).toBeCloseTo(2.15 - 0.12, 9);
   });
 
+  it("under a beam ends at the beam's underside, as the domain's stemTopOver says (beamlights.07; AC-05)", () => {
+    // A Beam (2.40 × 0.15, 0.20 deep) over the light's centre (3, 1.7) at y 1.625–1.775 (the light, Ø 0.60, at y 1.4–2.0): 2.30–2.50.
+    const beam: Command = { type: "placeObject", deck: null, opId: "b", state: "s0", object: { kind: "beam" }, at: { x: 3, y: 1.775 } };
+    const doc = ok(roomDoc(), beam, light);
+    const item = itemOf(doc, "ceilingLight");
+    expect(item?.top).toBeCloseTo(2.3, 9);
+    expect(item?.stemTop).toBeCloseTo(2.3, 9);
+  });
+
   it("draws a metal stem from the body's top up to the stem's top, above the body's box", () => {
     const parts = appearanceOf("ceilingLight")("standard", 0.6, 0.6, 0.12, undefined, undefined, 0.3);
     const stem = parts.filter((p) => p.shape === "cylinder" && p.slot === "metal" && p.at.z0 >= 0.12); // the base is metal too (lightlook.06)

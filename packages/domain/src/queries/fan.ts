@@ -35,6 +35,6 @@ export function fittingFanPresets(doc: Document, kind: string, centre: Point, ro
     // The preset's footprint anchored so its centre stays where the fan's is.
     const offset = quadCentre(footprintQuad({ x: 0, y: 0 }, p.w, d, rotation)) ?? { x: 0, y: 0 };
     const ring = placedPiece(kind, { x: centre.x - offset.x, y: centre.y - offset.y }, p.w, d, rotation).outline;
-    return fanClear(doc, rangeOf(doc, { h, z }, ring, surface), surface) ? [p.id] : [];
+    return fanClear(doc, rangeOf(doc, kind, { h, z }, ring, surface), surface) ? [p.id] : [];
   });
 }

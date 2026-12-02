@@ -260,6 +260,7 @@ export function closeDocument(state: EditorState): EditorState {
     ...state,
     document: null,
     exportOpen: false, // the next drawing opens on its plan
+    view3d: { ...state.view3d, pivot: null, zoom: 1 }, // and its 3D on the whole house (camera3d.06)
     selectedSheet: null,
     reportDrafts: {},
     viewedDeck: null,

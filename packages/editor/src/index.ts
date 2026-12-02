@@ -61,8 +61,8 @@ export { CANT_OPEN, LEAVE_BLOCKED, NAME_REQUIRED, OFFLINE_LIST, PROJECT_DELETED 
 export { UNDERLAY_REFUSALS } from "./underlay"; // the import refusal toasts, for the web adapter's tests
 export { flipPoses, type Flip, type FlipPose } from "./view/flip-poses";
 export { view3dItems } from "./view3d/items";
-export type { Angles3d, Bounds3, DeckItem, FloorItem, Item3d, PieceItem, Point3, Ring, View3d, View3dFrame, WallCap, WallItem } from "./view3d/types";
-export { camera3d, DEFAULT_ANGLES, shellBounds, TILT_MAX, TILT_MIN } from "./view3d/camera3d";
+export type { Angles3d, Bounds3, Camera3dView, DeckItem, FloorItem, Item3d, PieceItem, Point3, Ring, View3d, View3dFrame, WallCap, WallItem } from "./view3d/types";
+export { camera3d, clampPivot, planeAt, clampTilt, clampZoom, DEFAULT_ANGLES, DEFAULT_VIEW, FIELD_OF_VIEW, frameSphere, lowestTilt, maxZoom, NEAR_FLOOR, pivotOf, shellBounds, TILT_MAX, TILT_MIN, wholeHouseDistance, type Camera3d } from "./view3d/camera3d";
 export { newell } from "./view3d/prism";
 export { hiddenWalls } from "./view3d/hidden";
 export { capFaces, faces3d, type Face3d } from "./view3d/faces";

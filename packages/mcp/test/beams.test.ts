@@ -52,5 +52,9 @@ describe("a beam through place_object", () => {
     const text = tools.find((t) => t.name === "place_object")?.description ?? "";
     expect(text).toContain("a beam's ends may run into walls");
     expect(text).toContain("hangs from what is over it: the ceiling, or a loft's underside");
+    // A hung light or fan also hangs from a beam over it (beamlights.01; AC-07).
+    expect(text).toContain("a ceiling light, a pendant, a track light or a ceilingFan also hangs from a beam's underside over it");
+    // A stove's flue and a fireplace's chimney are drawn up through lofts, beams and the roof (chimney.06; AC-05).
+    expect(text).toContain("A woodStove's flue and a fireplace's chimney are drawn from its top up through any loft, beam and the roof, and refuse nothing");
   });
 });

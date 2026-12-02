@@ -43,8 +43,9 @@ export type Outline = "rect" | "round" | "quarter" | "corner" | "ell" | "soft" |
  * `options` lists the options an object of the kind may have on (library.10, options.ts). `arms` is an `ell` kind's
  * default arms, which a new object copies (catalog.17); null for every other outline. `rug` is what the rug rule asks,
  * through `isRug` (catalog.15). `front` says whether the plan draws its heavier front line (catalog.54): a plant and a
- * rug have no side a person uses. `flue` says the 3D view draws a flue from the piece's top to the ceiling or a deck's
- * underside over it (pieces.04, .08): drawn only, never a solid. `well` is a wheel well's (trailer.07): in every layout as
+ * rug have no side a person uses. `flue` is the smoke way the 3D view draws from the piece's top (pieces.04, .08,
+ * chimney.09): a stove's `"pipe"` or a fireplace's masonry `"stack"`, up to the ceiling or what is over it, or with the
+ * roof drawn through it to above the roof; drawn only, never a solid. Null for every other kind. `well` is a wheel well's (trailer.07): in every layout as
  * a stair is, free to overlap walls, and coverable by a taller piece that encloses it. `beam` is a beam's (beams.02): in
  * every layout, its ends free to run into walls, its centre in a room, meeting pieces and decks by range. `light` is a
  * light's family (lights.14), null for every other kind: the plan symbol above the cut, the 3D stem and the fan rule
@@ -71,13 +72,16 @@ export type ObjectKind = {
   arms: Arms | null;
   rug: boolean;
   front: boolean;
-  flue: boolean;
+  flue: FlueKind | null;
   well: boolean;
   beam: boolean;
   light: LightFamily | null;
 };
 export type Family = "builtIn";
 /** A light's family (lights.14): hung from what is over it ("ceiling", "fan"), on a wall, or standing on the floor. */
+/** A kind's smoke way (chimney.09): a stove's pipe or a fireplace's masonry stack. */
+export type FlueKind = "pipe" | "stack";
+
 export type LightFamily = "ceiling" | "fan" | "wall" | "floor";
 
 /** One worktop height for every kitchen module (spec, "Kinds and default heights"); the corner counter's too. */
@@ -102,5 +106,5 @@ export const FULL_SIDES: Readonly<Record<Side, ZoneDefault>> = { front: FULL, ba
  * presets or family.
  */
 export const plain = (sides: Sides): Pick<ObjectKind, "sides" | "sitAt" | "seat" | "presets" | "family" | "opensInto" | "outline" | "retired" | "zoneDefaults" | "stair" | "seatsUnder" | "aggregate" | "options" | "arms" | "rug" | "front" | "flue" | "well" | "beam" | "light"> => ({
-  sides: { ...sides }, sitAt: false, seat: null, presets: [], family: null, opensInto: null, outline: "rect", retired: false, zoneDefaults: FULL_SIDES, stair: null, seatsUnder: [], aggregate: null, options: [], arms: null, rug: false, front: true, flue: false, well: false, beam: false, light: null,
+  sides: { ...sides }, sitAt: false, seat: null, presets: [], family: null, opensInto: null, outline: "rect", retired: false, zoneDefaults: FULL_SIDES, stair: null, seatsUnder: [], aggregate: null, options: [], arms: null, rug: false, front: true, flue: null, well: false, beam: false, light: null,
 });

@@ -52,9 +52,9 @@ describe("ranges", () => {
   it("a \"ceiling\" elevation resolves to ceiling minus height", () => {
     const doc = rectDoc(0, 0, 4, 3);
     const up = { h: 0.35, z: "ceiling" } as const;
-    expect(rangeOf(doc, up, SQUARE, null)).toEqual({ bottom: 2.5 - 0.35, top: 2.5 });
-    expect(rangeOf(withCeiling(doc, 2.2), up, SQUARE, null)).toEqual({ bottom: 2.2 - 0.35, top: 2.2 });
-    expect(rangeOf(doc, { h: 0.35, z: 1.45 }, SQUARE, null)).toEqual({ bottom: 1.45, top: 1.45 + 0.35 });
+    expect(rangeOf(doc, "liftBed", up, SQUARE, null)).toEqual({ bottom: 2.5 - 0.35, top: 2.5 });
+    expect(rangeOf(withCeiling(doc, 2.2), "liftBed", up, SQUARE, null)).toEqual({ bottom: 2.2 - 0.35, top: 2.2 });
+    expect(rangeOf(doc, "liftBed", { h: 0.35, z: 1.45 }, SQUARE, null)).toEqual({ bottom: 1.45, top: 1.45 + 0.35 });
   });
 
   it("heightsOf reads one configuration of an object, null for one it lacks", () => {
@@ -125,7 +125,7 @@ describe("the cut and the clear height", () => {
     expect(clearAbove(r(0.2, 0.55))).toBe(false);
     // The lift bed at the ceiling under 2.20 still clears: the predicate never reads the ceiling.
     const doc = withCeiling(rectDoc(0, 0, 4, 3), 2.2);
-    expect(clearAbove(rangeOf(doc, { h: 0.35, z: "ceiling" }, SQUARE, null))).toBe(true);
+    expect(clearAbove(rangeOf(doc, "liftBed", { h: 0.35, z: "ceiling" }, SQUARE, null))).toBe(true);
   });
 });
 
@@ -188,9 +188,9 @@ describe("standing on a deck (decks.04, .16)", () => {
   it("a \"ceiling\" elevation hangs from what is over it: on the loft the ceiling, on the floor under it the loft (beams.06)", () => {
     const doc = onLoft(2.15);
     const up = { h: 0.35, z: "ceiling" } as const;
-    expect(rangeOf(doc, up, SQUARE, "loft")).toEqual({ bottom: 2.5 - 0.35, top: 2.5 });
-    expect(rangeOf(doc, up, SQUARE, null)).toEqual({ bottom: 2.03 - 0.35, top: 2.03 });
-    expect(rangeOf(doc, { h: 0.35, z: 0.1 }, SQUARE, "loft")).toEqual({ bottom: 2.15 + 0.1, top: 2.15 + 0.1 + 0.35 });
+    expect(rangeOf(doc, "liftBed", up, SQUARE, "loft")).toEqual({ bottom: 2.5 - 0.35, top: 2.5 });
+    expect(rangeOf(doc, "liftBed", up, SQUARE, null)).toEqual({ bottom: 2.03 - 0.35, top: 2.03 });
+    expect(rangeOf(doc, "liftBed", { h: 0.35, z: 0.1 }, SQUARE, "loft")).toEqual({ bottom: 2.15 + 0.1, top: 2.15 + 0.1 + 0.35 });
   });
 
   it("raising the loft raises the bed's range", () => {

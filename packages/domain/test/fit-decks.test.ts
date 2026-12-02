@@ -46,7 +46,7 @@ function fitOf(doc: Document, id: string): PlacementFit {
   const z = p && o?.z[p.config];
   if (!p || !o || w === undefined || d === undefined || h === undefined || z === undefined) throw new Error(`no piece ${id}`);
   const centre = quadCentre(footprintQuad(p.at, w, d, p.rotation));
-  return footprintFit(doc, placedShape(o.kind, p.at, w, d, p.rotation), p.state, { h, z }, p.deck, [id], centre);
+  return footprintFit(doc, placedShape(o.kind, p.at, w, d, p.rotation), p.state, o.kind, { h, z }, p.deck, [id], centre);
 }
 
 /** Validation's texts and footprintFit's answer for the one placement `id` in `doc`. */
@@ -169,7 +169,7 @@ describe("a piece hung from the ceiling on its own deck (review of decks.04)", (
     const ring = placedShape("liftBed", { x: 3.5, y: 2.4 }, 1.7, 2.1, 0); // x 2.65–4.35: across the loft's edge
     const centre = quadCentre(footprintQuad({ x: 3.5, y: 2.4 }, 1.7, 2.1, 0));
     const up = { h: 0.35, z: "ceiling" as const };
-    expect(landing(doc, { state: "Day", ring, parts: [ring], heights: up, current: undefined, ignore: [], centre }, levelOf(doc, null))).toEqual({ kind: "surface", deck: null });
+    expect(landing(doc, { state: "Day", kind: "liftBed", ring, parts: [ring], heights: up, current: undefined, ignore: [], centre }, levelOf(doc, null))).toEqual({ kind: "surface", deck: null });
     const onFloor = place(doc, { object: "lift", kind: "liftBed", at: [3.5, 2.4], state: "Day", config: "up", deck: null });
     expect(refusals(onFloor)).toEqual([]);
     // Inside the loft, viewing the loft, it lands on it under a 2.50 ceiling; viewing the floor, the loft is no
@@ -177,7 +177,7 @@ describe("a piece hung from the ceiling on its own deck (review of decks.04)", (
     const inside = placedShape("liftBed", { x: 2, y: 2.4 }, 2.4, 1.6, 0);
     const middle = quadCentre(footprintQuad({ x: 2, y: 2.4 }, 2.4, 1.6, 0));
     const high = withCeiling(withLoft(), 2.5);
-    const insideLoft = { state: "Day", ring: inside, parts: [inside], heights: up, current: undefined, ignore: [], centre: middle };
+    const insideLoft = { state: "Day", kind: "liftBed", ring: inside, parts: [inside], heights: up, current: undefined, ignore: [], centre: middle };
     expect(landing(high, insideLoft, levelOf(high, "loft"))).toEqual({ kind: "surface", deck: "loft" });
     expect(landing(high, insideLoft, levelOf(high, null))).toEqual({ kind: "surface", deck: null });
     expect(landing(doc, insideLoft, levelOf(doc, null))).toEqual({ kind: "surface", deck: null });

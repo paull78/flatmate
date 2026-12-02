@@ -72,8 +72,8 @@ describe("a shorter hole (AC-03)", () => {
     const doc = floorWithHole(2.5);
     const shape = candidateShape("stair", { x: 6, y: 1.5 }, 0.9, 3.78, 270);
     const pose = { kind: "stair", at: { x: 6, y: 1.5 }, rotation: 270, w: 0.9, d: 3.78, riser: null };
-    expect(footprintFit(doc, shape.ring, "s0", { h: 2.7, z: 0 }, null, [], shape.centre, pose).fits).toBe(true);
-    expect(footprintFit(doc, shape.ring, "s0", { h: 2.7, z: 0 }, null, [], shape.centre, undefined).fits).toBe(false);
+    expect(footprintFit(doc, shape.ring, "s0", "stair", { h: 2.7, z: 0 }, null, [], shape.centre, pose).fits).toBe(true);
+    expect(footprintFit(doc, shape.ring, "s0", "stair", { h: 2.7, z: 0 }, null, [], shape.centre, undefined).fits).toBe(false);
   });
 });
 
@@ -191,7 +191,7 @@ describe("the preview agrees with validation", () => {
       const shape = candidateShape(kind, at, w, d, 270);
       const pose = { kind, at, rotation: 270, w, d, riser: null };
       const h = defaultSize(kind)?.h.standard ?? 0;
-      const fits = footprintFit(doc, shape.ring, "s0", { h, z: 0 }, null, [], shape.centre, pose).fits;
+      const fits = footprintFit(doc, shape.ring, "s0", kind, { h, z: 0 }, null, [], shape.centre, pose).fits;
       const said = execute(doc, { type: "placeObject", opId: "st", state: "s0", object: { kind, size: { w, d } }, at, rotation: 270, deck: null });
       expect(said.ok, `${kind} at ${at.x},${at.y} ${w}×${d} hole ${length}`).toBe(fits);
       if (said.ok) accepted += 1; else refused += 1;

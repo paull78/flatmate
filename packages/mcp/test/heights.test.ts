@@ -260,10 +260,10 @@ describe("look in 3D (AC-16, heights.32)", () => {
     expect(same(png(open), png(outside))).toBe(false);
   });
 
-  it("a tilt outside 10 to 90 is refused with the range (AC-07)", async () => {
+  it("a tilt outside 17.5 to 90, look's perspective range, is refused with the range (AC-07, camera3d.08)", async () => {
     const { tools } = await room();
-    for (const tilt of [5, 95, 9.99, 90.01]) expect(await tools.look({ view: "3d", tilt })).toEqual({ text: "The tilt is 10 to 90 degrees", isError: true });
-    expect("png" in (await tools.look({ view: "3d", tilt: 10 }))).toBe(true);
+    for (const tilt of [5, 95, 10, 17.49, 90.01]) expect(await tools.look({ view: "3d", tilt })).toEqual({ text: "The tilt is 17.5 to 90 degrees", isError: true });
+    expect("png" in (await tools.look({ view: "3d", tilt: 17.5 }))).toBe(true);
     expect("png" in (await tools.look({ view: "3d", tilt: 90 }))).toBe(true);
   });
 

@@ -82,7 +82,7 @@ export { DEFAULT_ROOF_WINDOW, ROOF_WINDOW_PRESETS, ROOF_WINDOW_SIZES, roofWindow
 export { slabEdges, slabFills, type FrameRect } from "./queries/slab";
 export { carriedBy, deckFrame, deckLabel, deckUnder, deckView, deckViews, holeView, insideDeck, onSlab, overHole, overSlab, slabArea, type DeckFrame, type DeckView, type HoleView, type SlabEdge, type EdgeOwner } from "./queries/decks";
 export {
-  HEAD_CLEAR, MIN_OPENING_HEIGHT, defaultOpeningHeights, PLAN_CUT, ZONE_CLEAR_ABOVE, ceilingAlong, ceilingHeight, ceilingOver, wallTopAt, clearAbove, cutAt, cutHeight, deckRange, elevationOf, halfWallTop, heightsOf, openingRange, placementRange, rangeOf,
+  HEAD_CLEAR, MIN_OPENING_HEIGHT, defaultOpeningHeights, PLAN_CUT, ZONE_CLEAR_ABOVE, ceilingAlong, ceilingHeight, ceilingOver, wallTopAt, clearAbove, cutAt, cutHeight, deckRange, elevationOf, halfWallTop, heightsOf, openingRange, placementRange, rangeOf, stemTopOver, chimneyTop, CHIMNEY_ABOVE_ROOF, ROOF_THICKNESS,
   rangesOverlap, relationToCut, pickOrder, solids, stackOrder, surfaceTop, wallRange, type CutRelation, type Heights, type Range, type Solid, type Stacked,
 } from "./queries/vertical";
 export * from "./serialize";
@@ -96,3 +96,4 @@ export { LOWER_HEIGHT, WALL_SIDES, hasSides, lowerHeightProblem, sameSide, sameS
 export { PLAIN_WHITE, defaultProblem, outsideOf, roomWallsOf, withOutside, withRoomWalls } from "./wall-defaults";
 export { sideFinishes, type FinishSource, type ShownSide, type ShownSides } from "./queries/side-finishes";
 export { roomWallSides } from "./queries/room-walls";
+export { STACK_D, STACK_W, smokeWayShape, smokeWaysAt, type SmokeShape, type SmokeWay } from "./queries/smoke";

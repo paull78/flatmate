@@ -12,12 +12,13 @@ import type { Heights } from "./vertical";
 // rather than in decks.ts, which fit.ts imports.
 
 /**
- * A piece's fit shape `ring` (its outline) and convex `parts` (catalog.16) in `state` with its `heights`, the
+ * A piece of `kind` with its fit shape `ring` (its outline) and convex `parts` (catalog.16) in `state` with its `heights`, the
  * footprint's `centre`, the placements to skip, and the surface it stands on now (`current`: a deck's ID or null for
  * the floor; undefined for a new piece).
  */
 export type LandingCandidate = {
   state: string;
+  kind: string | undefined; // the piece's kind, for the height rule (beamlights.06); undefined for a plain box
   ring: readonly Point[];
   parts: readonly (readonly Point[])[];
   heights: Heights;
@@ -48,7 +49,7 @@ export function landing(doc: Document, c: LandingCandidate, level: Level): Lande
   const all = [...(c.current === undefined ? [] : [c.current]), ...own];
   const order = all.filter((s, i) => all.indexOf(s) === i);
   for (const s of order) {
-    if (footprintFit(doc, c.ring, c.state, c.heights, s, c.ignore, c.centre, c.stair, c.tuck, c.parts, c.rug, c.well, c.beam, c.fan).fits) return { kind: "surface", deck: s };
+    if (footprintFit(doc, c.ring, c.state, c.kind, c.heights, s, c.ignore, c.centre, c.stair, c.tuck, c.parts, c.rug, c.well, c.beam, c.fan).fits) return { kind: "surface", deck: s };
   }
   const first = order[0];
   return own.length === 0 || first === undefined ? { kind: "none" } : { kind: "surface", deck: first };

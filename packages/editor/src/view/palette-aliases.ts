@@ -101,4 +101,5 @@ export const PALETTE_ALIASES: Readonly<Record<string, readonly string[]>> = {
   wheelWell: ["wheel arch", "fender", "wheel box"],
   beam: ["joist", "collar tie", "tie beam", "rafter tie", "girder"],
   woodStove: ["log burner", "wood burner", "fireplace"],
+  fireplace: ["hearth", "mantel", "chimney", "open fire", "log fire"],
 };

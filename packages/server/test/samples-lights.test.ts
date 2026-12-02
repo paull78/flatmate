@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { lightOf } from "@fm/domain";
+import { ROOF_THICKNESS, ceilingOver, chimneyTop, kindOf, lightOf, placementCentre, placementRange } from "@fm/domain";
 import type { Document } from "@fm/domain";
 import { SAMPLES } from "../scripts/samples";
 import { seeded } from "./seeded";
@@ -32,3 +32,44 @@ for (const sample of SAMPLES) {
     });
   });
 }
+
+describe("Notched cottage's table pendant (beamlights.04; AC-06)", () => {
+  /** The one placement of the object `opId/o0` (the seed's op ID). */
+  const placementOf = (doc: Document, opId: string): string => Object.values(doc.placements).find((p) => p.object === `${opId}/o0`)?.id ?? "";
+
+  it("hangs from the middle collar tie, centred over the dining table, about a metre over its top", async () => {
+    const sample = SAMPLES.find((s) => s.name === "Notched cottage");
+    if (!sample) throw new Error("no cottage");
+    const doc = await seeded(sample, dir);
+    const [lamp, table, tie] = ["lamp-table", "table", "tie-2"].map((op) => placementOf(doc, op));
+    const lampPlacement = doc.placements[lamp ?? ""];
+    const tablePlacement = doc.placements[table ?? ""];
+    const centre = lampPlacement ? placementCentre(doc, lampPlacement) : null;
+    const tableCentre = tablePlacement ? placementCentre(doc, tablePlacement) : null;
+    expect(centre?.x).toBeCloseTo(tableCentre?.x ?? NaN, 3);
+    expect(centre?.y).toBeCloseTo(tableCentre?.y ?? NaN, 3);
+    const lampRange = placementRange(doc, lamp ?? "");
+    const tieRange = placementRange(doc, tie ?? "");
+    const tableRange = placementRange(doc, table ?? "");
+    expect(lampRange?.top).toBeCloseTo(tieRange?.bottom ?? NaN, 6);
+    const over = (lampRange?.bottom ?? NaN) - (tableRange?.top ?? NaN);
+    expect(over).toBeGreaterThanOrEqual(0.95);
+    expect(over).toBeLessThanOrEqual(1.05);
+  });
+});
+
+describe("Notched cottage's stove flue (chimney.06; AC-06)", () => {
+  it("its stove's pipe ends 0.90 m above the roof over its centre when the roof is drawn", async () => {
+    const sample = SAMPLES.find((s) => s.name === "Notched cottage");
+    if (!sample) throw new Error("no cottage");
+    const doc = await seeded(sample, dir);
+    const stove = Object.values(doc.placements).find((p) => doc.objects[p.object]?.kind === "woodStove");
+    const centre = stove ? placementCentre(doc, stove) : null;
+    if (!stove || !centre) throw new Error("no stove");
+    expect(kindOf("woodStove")?.flue).toBe("pipe");
+    const roofTop = ceilingOver(doc, [centre]) + ROOF_THICKNESS;
+    expect(chimneyTop(doc, centre)).toBeCloseTo(roofTop + 0.9, 9);
+    expect(chimneyTop(doc, centre)).toBeGreaterThan((placementRange(doc, stove.id)?.top ?? 0) + 2);
+  });
+});
+

@@ -160,12 +160,13 @@ test("the 3D WGSL draws: depths in WebGPU's range, the nearer face, edges in the
       });
     const fills = pipeline("triangle-list");
     const lines = pipeline("line-list");
-    // Identity rows, depth centre 0 and half range 1: the GLSL's clip z is the vertex z (−1..1).
+    // Identity rows, w 1, depth centre 0 and half range 1: the GLSL's clip z is the vertex z (−1..1).
     const uniform = new Float32Array(render.VIEW3D_BYTES / 4);
     const at = (name: string) => (render.VIEW3D_UNIFORM.find((f) => f.name === name)?.offset ?? 0) / 4;
     uniform.set([1, 0, 0, 0], at("row0"));
     uniform.set([0, 1, 0, 0], at("row1"));
     uniform.set([0, 0, 1, 0], at("row2"));
+    uniform.set([0, 0, 0, 1], at("row3")); // w = 1, as orthographic (camera3d step 02)
     uniform.set([0, 1], at("depth"));
     const ubo = device.createBuffer({ size: uniform.byteLength, usage: 0x40 | 0x8 });
     device.queue.writeBuffer(ubo, 0, uniform);

@@ -29,7 +29,7 @@ export type Part =
  * else its kind's default, catalog.17); `stem`, the top of a kind's stem (a stove's flue, a hung light's rod) above the piece's bottom when its item gives one
  * (pieces.08), drawn above `h`.
  */
-export type Appearance = (config: string, w: number, d: number, h: number, options?: ObjectOptions, arms?: Arms, stem?: number) => readonly Part[];
+export type Appearance = (config: string, w: number, d: number, h: number, options?: ObjectOptions, arms?: Arms, stem?: number, cap?: boolean) => readonly Part[];
 /** A group of kinds' appearances, by kind ID. */
 export type AppearanceTable = ReadonlyMap<string, Appearance>;
 

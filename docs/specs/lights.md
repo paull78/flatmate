@@ -17,7 +17,7 @@ A light switches kind only with a light of the same family, keeping its place an
 
 ## Kinds and presets
 
-Every light is an ordinary piece: placed, it goes into every layout at one place, and it can be made an exception in a layout ([layouts.md](layouts.md)). A ceiling light's or fan's elevation is `"ceiling"`: its top is against what is over it, and its height is how far it hangs down. The first preset is the kind's default.
+Every light is an ordinary piece: placed, it goes into every layout at one place, and it can be made an exception in a layout ([layouts.md](layouts.md)). A ceiling light's or fan's elevation is `"ceiling"`: its top is against the lowest thing over its footprint (the ceiling or roof, a loft's underside, or a beam's, even one only partly over it), and its height is how far it hangs down. It follows beam edits ([roofs.md](roofs.md#beams-and-collar-ties)). The first preset is the kind's default.
 
 | Kind | Outline | Presets | Elevation |
 |---|---|---|---|
@@ -36,11 +36,11 @@ A light hung 1.20 m or more over its surface takes no free floor and blocks no u
 
 ## The fan rule
 
-A ceiling fan's bottom is at least `FAN_HEADROOM`, 2.10 m, above the top of the surface it stands on: the floor, a platform or a loft (I27 in [domain.md](domain.md)). The rule reads the `"fan"` family. It is a rule of the drawing, so every edit that would break it is refused: placing or moving a fan, making it taller, lowering the ceiling, adding a loft over it. The Object tool's ghost is red where it would be refused (`footprintFit`'s reason `"headroom"`). The refusal gives the height the blades would have and names the fan's presets that would fit at the same place, worked out from its presets: "Ceiling fan's blades need 2.10 m above the floor; in Layout they'd be at 2.00 m. Low profile fits." Under a 2.40 m ceiling a Standard fan (2.00–2.40) is refused and a Low profile one (2.15–2.40) fits. No fan fits under a loft at 2.15 m, whose underside is at 2.03 m.
+A ceiling fan's bottom is at least `FAN_HEADROOM`, 2.10 m, above the top of the surface it stands on: the floor, a platform or a loft (I27 in [domain.md](domain.md)). The rule reads the `"fan"` family. It is a rule of the drawing, so every edit that would break it is refused: placing or moving a fan, making it taller, lowering the ceiling, adding a loft or moving a beam over it. The Object tool's ghost is red where it would be refused (`footprintFit`'s reason `"headroom"`). The refusal gives the height the blades would have and names the fan's presets that would fit at the same place, worked out from its presets: "Ceiling fan's blades need 2.10 m above the floor; in Layout they'd be at 2.00 m. Low profile fits." Under a 2.40 m ceiling a Standard fan (2.00–2.40) is refused and a Low profile one (2.15–2.40) fits. No fan fits under a loft at 2.15 m, whose underside is at 2.03 m.
 
 ## In 3D
 
-No light gives off light. A ceiling light or fan hangs a thin metal stem from its top to what is over its centre ([view3d.md](view3d.md)), so under a slope it hangs from the roof; a Linear pendant hangs one from each cord. The Globe's and Dome's bodies, the fan's blades and the tripod's legs are faces of their own over their parts, which a section's cut keeps, in the same colours.
+No light gives off light. A ceiling light or fan hangs a thin metal stem from its top to what is over its centre ([view3d.md](view3d.md)): the ceiling or roof, a loft's underside, or a beam's underside (`stemTopOver`). A light dropped by a beam its centre is clear of keeps a rod up to the ceiling; a Linear pendant hangs one from each cord. The Globe's and Dome's bodies, the fan's blades and the tripod's legs are faces of their own over their parts, which a section's cut keeps, in the same colours.
 
 | Kind | Body |
 |---|---|
@@ -87,4 +87,4 @@ Claude places and sizes lights with `place_object` and `set_size`, by kind and p
 - **Floor lamps** stand on the floor, a platform or a loft like any piece, at the loft only when asked; one on a loft takes no free floor from the room under it.
 - **Wall lights** hang at their elevation above what they stand on.
 - **The fan rule** is measured from the top of the surface the fan stands on: a fan on a loft needs 2.10 m above the loft's top, one on a platform above the platform's.
-- **Hung lights** hang from what is over them: a loft's underside where one is overhead, else the ceiling or the roof over the light, as any hung piece.
+- **Hung lights** hang from the lowest thing over them above their surface's top: a loft's or a beam's underside, else the ceiling or roof. A light on a loft never hangs from a beam under the loft.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CEILING_ID, execute, motifDefaults, roofWindowView, unwrap, type Ceiling, type Command, type Document, type Finish } from "@fm/domain";
-import { roofFaces, ROOF_THICKNESS } from "../../src/view3d/roof-faces";
+import { CEILING_ID, ROOF_THICKNESS, execute, motifDefaults, roofWindowView, unwrap, type Ceiling, type Command, type Document, type Finish } from "@fm/domain";
+import { roofFaces } from "../../src/view3d/roof-faces";
 import { STYLE_3D } from "../../src/view3d/style";
 import type { Face3d, Point3 } from "../../src/view3d/types";
 import { view3dFrame } from "../../src/view3d-state";

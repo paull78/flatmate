@@ -1,5 +1,6 @@
 import { NO_MODS, type Event as EditorEvent, type Mods } from "@fm/editor";
 import { isQuickAddShortcut } from "../panels/quick-add";
+import { wheelPixels } from "../wheel-units";
 import type { Point } from "@fm/protocol";
 
 type ModifierSource = { shiftKey: boolean; ctrlKey: boolean; altKey: boolean; metaKey: boolean };
@@ -48,18 +49,8 @@ export function pointerEvent(
   return { type, screen: canvasPoint(e, rect), mods: toMods(e), button };
 }
 
-const LINE_PX = 16;
-const PAGE_PX = 800;
-
 export function wheelEvent(e: WheelSource, rect: Rect): EditorEvent {
-  const scale = e.deltaMode === 1 ? LINE_PX : e.deltaMode === 2 ? PAGE_PX : 1;
-  return {
-    type: "wheel",
-    screen: canvasPoint(e, rect),
-    deltaX: e.deltaX * scale,
-    deltaY: e.deltaY * scale,
-    mods: toMods(e),
-  };
+  return { type: "wheel", screen: canvasPoint(e, rect), ...wheelPixels(e), mods: toMods(e) };
 }
 
 /**

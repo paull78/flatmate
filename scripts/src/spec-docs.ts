@@ -8,7 +8,7 @@ export interface SpecDoc {
 
 /** A document is read whole by a person or an agent, so it stays short; the folder stays readable in a sitting. */
 export const MAX_DOC_BYTES = 30_000;
-export const MAX_FOLDER_BYTES = 500_000;
+export const MAX_FOLDER_BYTES = 600_000;
 
 /** Documents about no feature of a home, which have nothing to say at levels, and the levels document, which is the rule. */
 export const NO_LEVELS: readonly string[] = ["levels.md", "overview.md", "domain.md", "editor.md", "typed-input.md", "rendering.md", "underlay.md", "collaboration.md", "mcp.md", "samples.md", "cards.md", "roadmap.md"];

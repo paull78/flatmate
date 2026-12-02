@@ -1,4 +1,4 @@
-import { roofCovering, roofOf, roofPlanes, roofWindowViews, slabEdges, slabFills } from "@fm/domain";
+import { ROOF_THICKNESS, roofCovering, roofOf, roofPlanes, roofWindowViews, slabEdges, slabFills } from "@fm/domain";
 import type { Document, Finish, FrameRect, Plane, RoofWindowView } from "@fm/domain";
 import { finishGeometry, patternShows } from "../view/finish/geometry";
 import { MIN_SPACING_3D } from "./pattern-faces";
@@ -15,7 +15,6 @@ import { roofWindowFaces } from "./roof-window-faces";
 // ridge, where neither draws a side). Wound from outside like every solid (real3d.09).
 
 /** The slab's thickness, measured up: a drawing value, not a build-up. */
-export const ROOF_THICKNESS = 0.15;
 const OWNER = "roof";
 const EPS = 1e-9;
 const SAME = 1e-3; // a slab edge within a millimetre of a window's side is on it, as slabFills snaps (stairwell.15)

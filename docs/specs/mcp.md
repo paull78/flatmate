@@ -123,10 +123,10 @@ Above 300 walls (`MAX_LISTED_WALLS`) the reply is an overview: counts, layouts, 
 `look` replies with the PNG, then one caption line, with no output schema; no other reply carries the underlay's bytes. A picture is 1,100 px on its long side (`LOOK_LONG_SIDE`); a plan look stays under 1 MB.
 
 - **Plan** (default): `lookPicture` in the editor, in one strong colour: the underlay faded grey, walls, openings, decks, the pieces of `layout` (default the first), room names, dimension lines, metre rulers. `toSvg` draws it and `rasterise.ts`, the only module importing resvg-js, rasterises it in the bundled Inter. Default region: the underlay with a 4 % margin, else the drawing. Caption: `[UNSCALED · ]region … · M m per look pixel · y up[ · layout Name]`, the layout while there are pieces. A region needs min below max, a long side of 0.05 to 100,000 m and a short side at least 1/1,100 of it. It draws the floor level.
-- **3D** (`view: "3d"`): the layout from `yaw` (degrees counter-clockwise from +x, any value, default 225) and `tilt` (10 to 90, default 35, `DEFAULT_ANGLES`); `roof: true` shows the house from outside. The editor's `lookScene3d` gives the faces; `look3d-png.ts` draws them with `raster3d` ([view3d.md](view3d.md)).
+- **3D** (`view: "3d"`): the layout in perspective from `yaw` (degrees counter-clockwise from +x, any value, default 225) and `tilt` (17.5 to 90, default 35, `DEFAULT_ANGLES`), turning round `centre` (a plan point inside the house's box, default its centre) at `zoom` (1, the whole house, by default; refused past the closest zoom the centre allows, which the refusal names); `roof: true` shows the house from outside; `lofts: false` hides the lofts and what stands on them. The same values give the panel's camera. The editor's `lookScene3d` gives the faces; `look3d-png.ts` draws them with `raster3d` ([view3d.md](view3d.md)).
 - **Section** (`view: "section"`, `section`: a letter): `lookSection` in the layout ([sections.md](sections.md)).
 
-A region off the plan, a yaw or tilt off 3D, `roof` off 3D or `section` off its view is refused. The description holds the tracing steps ([underlay.md](underlay.md)).
+A region off the plan, a yaw or tilt off 3D, `roof`, `centre`, `zoom` or `lofts` off 3D, or `section` off its view is refused. The description holds the tracing steps ([underlay.md](underlay.md)).
 
 ## Text budgets
 

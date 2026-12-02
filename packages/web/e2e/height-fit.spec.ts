@@ -139,13 +139,15 @@ for (const look of RENDERERS) {
       if (piece === undefined) throw new Error("no piece");
       await page.keyboard.press("3");
       await expect(page.getByTestId("view3d-panel")).toBeVisible();
-      const face = await screen3d(page, ROOM, { x: piece.at.x, y: piece.at.y - piece.d, z: 0.3 });
+      // On its face, low, so any projection finds it; the window round it is wide enough for the small corner panel in
+      // perspective, where the wardrobe under the loft's middle draws about 30 px across (camera3d step 04).
+      const face = await screen3d(page, ROOM, { x: piece.at.x, y: piece.at.y - piece.d / 2, z: 0.15 });
       await page.waitForTimeout(500); // the panel opens and draws over a few frames
       const withPiece = await panelPixels(page);
       await page.keyboard.press("ControlOrMeta+z");
       await expect.poll(async () => (await pieces(project)).length).toBe(0);
       await waitSaved(page);
-      await expect.poll(async () => changedAround(withPiece, await panelPixels(page), face, 4), { message: "the wardrobe's face in the 3D panel" }).toBeGreaterThan(40);
+      await expect.poll(async () => changedAround(withPiece, await panelPixels(page), face, 8), { message: "the wardrobe's face in the 3D panel" }).toBeGreaterThan(40);
     });
   });
 }

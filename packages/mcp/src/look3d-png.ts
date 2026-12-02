@@ -15,7 +15,7 @@ export function rasterFaces(faces: readonly Face3d[], view: Float32Array, colour
 
 /** The scene's RGBA pixels, LOOK_LONG_SIDE square. */
 export function look3dPixels(scene: Omit<LookScene3d, "caption">): Raster3d {
-  return rasterFaces(scene.faces, view3dUniform(scene.bounds, scene.angles), scene);
+  return rasterFaces(scene.faces, view3dUniform(scene.bounds, scene.view), scene);
 }
 
 /** The scene as a PNG, LOOK_LONG_SIDE square. */

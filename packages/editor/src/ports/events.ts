@@ -103,7 +103,10 @@ export type UiAction =
   | { type: "turn3d"; by: 1 | -1 }
   /** A drag in the 3D panel, in pixels since the last one (real3d.04): the editor turns it into degrees. */
   | { type: "orbit3d"; dx: number; dy: number }
+  | { type: "zoom3d"; at: { x: number; y: number }; deltaY: number } // at: the cursor in the picture's square, −1 to 1, y up
+  | { type: "pan3d"; dx: number; dy: number; side: number } // the hand's move in pixels, over a picture `side` pixels across
   | { type: "reset3d" }
+  | { type: "toggleLofts3d" }
   // The strip under the plan (spec "The strip"): its letters and its close button; never edits.
   | { type: "showSection"; section: string }
   | { type: "closeSection" }

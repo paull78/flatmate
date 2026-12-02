@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { lookScene3d } from "../../src/view3d/look3d";
-import { CEILING_ID, roofPlanes, type Ceiling, type Document } from "@fm/domain";
-import { roofFaces, ROOF_THICKNESS } from "../../src/view3d/roof-faces";
+import { CEILING_ID, ROOF_THICKNESS, roofPlanes, type Ceiling, type Document } from "@fm/domain";
+import { roofFaces } from "../../src/view3d/roof-faces";
 import { STYLE_3D } from "../../src/view3d/style";
 import type { Face3d } from "../../src/view3d/types";
 import { view3dFrame } from "../../src/view3d-state";

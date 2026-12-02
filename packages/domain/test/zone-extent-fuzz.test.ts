@@ -152,19 +152,21 @@ describe("zoneExtent under random input (furnish.20; AC-20, AC-21)", () => {
       const arm = Math.max(kind.arms?.back ?? 0, kind.arms?.left ?? 0);
       const fit = (v: number, to: number): number => (ell ? to + (v - 0.1) * ((3 - to) / 2.9) : v);
       const inset = (v: number): number => (ell && side === "front" ? v * ((2.9 - arm) / 2.9) : v);
-      const depth = 0.1 + random() * 1.9;
-      const start = inset(random() * 2.9);
-      const end = ell && side === "front" ? inset(random() * 2.9) : random() * (2.9 - start); // a strip each: independent
-      const w = fit(0.1 + random() * 2.9, arm + 0.1);
-      // A winder stays deeper than wide by 0.05 at least (I19, steps.09).
+      // A winder stays deeper than wide by 0.05 at least (I19, steps.09), so it is sized 2.90 wide, not 3: its zones keep
+      // 0.10 of that (a trial with start + end over 2.80 once failed only because the kinds' order changed).
       const winder = kind.stair?.shape === "winder";
+      const room0 = winder ? 2.8 : 2.9;
+      const depth = 0.1 + random() * 1.9;
+      const start = inset(random() * room0);
+      const end = ell && side === "front" ? inset(random() * 2.9) : random() * (room0 - start); // a strip each: independent
+      const w = fit(0.1 + random() * 2.9, arm + 0.1);
       const d = winder ? Math.max(fit(0.1 + random() * 2.9, arm + 0.1), w + 0.06) : fit(0.1 + random() * 2.9, arm + 0.1);
       if (ell) ells++;
       if (ell && side === "front") ellFronts++;
       const next = pick(kind.configs);
       const label = `trial ${trial}: ${kind.id} ${config.id}→${next.id} ${rotation}° ${w}×${d}, ${side} {${depth}, ${start}, ${end}}`;
       const allD = (v: number) => Object.fromEntries(kind.configs.map((c) => [c.id, v]));
-      const doc = withCommands(
+      const build = (): Document => withCommands(
         room,
         { type: "placeObject", deck: null, opId: "x", state: "s0", object: { kind: kind.id }, at: { x: 10, y: 10 }, rotation, config: config.id },
         { type: "setObjectSize", objectId: "x/o0", w: winder ? 2.9 : 3, d: allD(3) },
@@ -173,6 +175,12 @@ describe("zoneExtent under random input (furnish.20; AC-20, AC-21)", () => {
         { type: "setObjectSize", objectId: "x/o0", w, d: allD(d) },
         { type: "setConfiguration", placementId: ID, config: next.id },
       );
+      let doc: Document;
+      try {
+        doc = build();
+      } catch (e) {
+        throw new Error(`${label}: ${String(e)}`, { cause: e });
+      }
       const p = placement(doc);
       const zoneDepth = kind.configs.find((c) => c.id === p.config)?.zone ?? null;
       for (const s of SIDE_IDS) {

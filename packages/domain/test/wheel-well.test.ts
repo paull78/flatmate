@@ -103,10 +103,10 @@ describe("a wheel well stands on the floor only", () => {
     const shape = candidateShape("wheelWell", at, 0.9, 0.4, 0);
     const floor = levels(doc)[0];
     if (!floor) throw new Error("no floor level");
-    const landed = landing(doc, { state: STATE, ...shape, heights: { h: 0.35, z: 0 }, current: undefined, ignore: [] }, floor);
+    const landed = landing(doc, { state: STATE, kind: "wheelWell", ...shape, heights: { h: 0.35, z: 0 }, current: undefined, ignore: [] }, floor);
     expect(landed).toEqual({ kind: "surface", deck: null });
     // A box of the same size lands on the platform: the fixture tells the two apart.
-    expect(landing(doc, { state: STATE, ...candidateShape("block", at, 0.9, 0.4, 0), heights: { h: 0.35, z: 0 }, current: undefined, ignore: [] }, floor)).toEqual({ kind: "surface", deck: PLATFORM });
+    expect(landing(doc, { state: STATE, kind: "block", ...candidateShape("block", at, 0.9, 0.4, 0), heights: { h: 0.35, z: 0 }, current: undefined, ignore: [] }, floor)).toEqual({ kind: "surface", deck: PLATFORM });
   });
 
   it("on the floor under the loft it still fits", () => {

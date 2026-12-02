@@ -3,3 +3,6 @@ export { createServerApp, type Connection, type ServerApp, type ServerAppDeps, t
 export { createInMemoryRepository, type InMemoryRepository } from "./app/testing";
 export { domainValidator } from "./adapters/domain-validator";
 export type { ChangesetValidator, ProjectRepository, ProjectState } from "./app/ports";
+// The sample houses and their seeding, for the camera clearance test in @fm/sync-tests (camera3d.45).
+export { SAMPLES, type Sample } from "../scripts/samples";
+export { seedProject } from "../scripts/seed-kit";

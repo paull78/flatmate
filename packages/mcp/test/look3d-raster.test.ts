@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PERF } from "./perf-switch";
 import { execute, SURROUNDINGS_VALUES, unwrap, type Document, type Surroundings } from "@fm/domain";
-import { camera3d, DEFAULT_ANGLES, lookScene3d, shellBounds, STYLE_3D, SURROUNDINGS, type Angles3d, type LookScene3d } from "@fm/editor";
+import { camera3d, DEFAULT_ANGLES, lookScene3d, maxZoom, shellBounds, STYLE_3D, SURROUNDINGS, type Angles3d, type LookScene3d } from "@fm/editor";
 import { LAYOUT3D, packView3d, raster3d, triangles3d, VIEW3D_UNIFORM, view3dUniform } from "@fm/render";
 import { look3dPixels, look3dPng } from "../src/look3d-png";
 import { encodePng } from "../src/png";
@@ -98,7 +98,7 @@ describe("look in 3D on raster3d", () => {
     const scene = lookScene3d(sheet, "s0", DEFAULT_ANGLES);
     if ("refused" in scene) throw new Error(scene.refused);
     const img = look3dPixels(scene);
-    const cam = camera3d(bounds, DEFAULT_ANGLES);
+    const cam = camera3d(scene.bounds, scene.view); // the camera look drew with
     const wrong: string[] = [];
     let probed = 0;
     for (const id of Object.keys(sheet.placements)) {
@@ -151,7 +151,7 @@ describe("look in 3D on raster3d", () => {
     const scene = lookScene3d(studio, studioState, above);
     if ("refused" in scene) throw new Error(scene.refused);
     const img = look3dPixels(scene);
-    const q = camera3d(scene.bounds, above).project({ x: 2.85, y: 1.85, z: 0.45 }); // west of where the new seed's sofa stands
+    const q = camera3d(scene.bounds, scene.view).project({ x: 2.85, y: 1.85, z: 0.45 }); // west of where the new seed's sofa stands
     const i = 4 * (Math.floor(((1 - q.y) / 2) * img.height) * img.width + Math.floor(((q.x + 1) / 2) * img.width));
     const want = [1, 3, 5].map((k) => parseInt(STYLE_3D.deck.top.slice(k, k + 2), 16));
     expect([0, 1, 2].map((c) => Math.abs((img.pixels[i + c] ?? 0) - (want[c] ?? 0)))).toSatisfy((d: number[]) => d.every((v) => v <= TOLERANCE));
@@ -177,8 +177,8 @@ describe("look in 3D with surroundings (surroundings.03, .13, .14)", () => {
   const DRAWN = SURROUNDINGS_VALUES.map((s) => s.value); // every surroundings, each with its row
   /** Each plate's least share of look's pixels in its exact colour at tilts 10 to 90 (at 10, Outside 1.9 %, Interior 1.0 %, Grid 1.8 %, On wheels 5.5 %). */
   const PLATE_SHARE: Record<Surroundings, number> = { outside: 0.01, interior: 0.005, grid: 0.01, wheels: 0.02 };
-  const scene3d = (doc: Document, angles: Angles3d): LookScene3d => {
-    const scene = lookScene3d(doc, studioState, angles);
+  const scene3d = (doc: Document, angles: Angles3d, projection: "perspective" | "orthographic" = "perspective"): LookScene3d => {
+    const scene = lookScene3d(doc, studioState, angles, undefined, false, projection);
     if ("refused" in scene) throw new Error(scene.refused);
     return scene;
   };
@@ -205,10 +205,10 @@ describe("look in 3D with surroundings (surroundings.03, .13, .14)", () => {
     }
   });
 
-  it.each(DRAWN)("%s: look's PNG at tilts 10, 35, 70, 90: no pixel on the square's border differs from the background, within the reply budget (AC-02)", (value) => {
+  it.each(DRAWN)("%s: look's PNG at tilts 17.5, 35, 70, 90: no pixel on the square's border differs from the background, within the reply budget (AC-02)", (value) => {
     const doc = surrounded(value)(studio);
     for (const yaw of [200, 225, 300]) { // at 200 a corner of the studio's box (its diagonal at 200.6°) faces the camera
-      for (const tilt of [10, 35, 70, 90]) {
+      for (const tilt of [17.5, 35, 70, 90]) { // the lowest in perspective (camera3d.08)
         const scene = scene3d(doc, { yaw, tilt });
         const png = look3dPng(scene); // look's own reply, read back
         expect(png.length).toBeLessThan(LOOK_PNG_BUDGET_BYTES);
@@ -227,7 +227,7 @@ describe("look in 3D with surroundings (surroundings.03, .13, .14)", () => {
     }
   }, 30_000);
 
-  it.each(DRAWN)("%s: look's PNG at tilts 10, 35, 70, 90 shows the plate round the house, and None shows none of its colour", (value) => {
+  it.each(DRAWN)("%s: look's PNG at tilts 17.5, 35, 70, 90 shows the plate round the house, and None shows none of its colour", (value) => {
     // Catches a plate lost between the scene and the raster, such as quads wound the wrong way and culled by raster3d.
     // Its exact colour: the studio's own greys come within 8 of Interior's slab (1.6 % of None's pixels at tilt 10).
     const plate = SURROUNDINGS[value].ground;
@@ -239,23 +239,25 @@ describe("look in 3D with surroundings (surroundings.03, .13, .14)", () => {
       return n / (pixels.length / 4);
     };
     const least = PLATE_SHARE[value];
-    for (const tilt of [10, 35, 70, 90]) {
+    for (const tilt of [17.5, 35, 70, 90]) { // the lowest in perspective (camera3d.08)
       expect(share(scene3d(studio, { yaw: 225, tilt })), `None, tilt ${tilt}`).toBe(0);
       expect(share(scene3d(surrounded(value)(studio), { yaw: 225, tilt })), `${value}, tilt ${tilt}`).toBeGreaterThan(least);
     }
   }, 30_000);
 
-  it.each(DRAWN)("%s: a floor's pixels at tilts 10, 35, 60 and 90 show no plate or line through them, against None apart from the framing", (value) => {
+  it.each(DRAWN)("%s: a floor's pixels at tilts 10, 35, 60 and 90 show no plate or line through them, against None apart from the framing (orthographic)", (value) => {
+    // Orthographic: None's framing maps onto the styled one by a scale and a shift only without perspective, where the
+    // pulled frame moves the eye; the perspective check below compares one camera with and without the ground.
     // Every pixel, not every 3rd: with Grid's box cut removed (surroundings.16), its lines show on 39 of 1955 floor
     // pixels at tilt 10 and about 100 of 9161 at 35 (every 3rd: 5 and 13). At 60 and 90 they show on none, under the plate's
     // 5 mm drop, so those two tilts guard the plate alone and 10 and 35 carry the lines.
     const R = 2; // a floor pixel counts when its neighbours this far out are its colour too, so no outline or joint is near
     for (const tilt of [10, 35, 60, 90]) {
-      const none = scene3d(studio, { yaw: 225, tilt });
-      const withSurroundings = scene3d(surrounded(value)(studio), { yaw: 225, tilt });
+      const none = scene3d(studio, { yaw: 225, tilt }, "orthographic");
+      const withSurroundings = scene3d(surrounded(value)(studio), { yaw: 225, tilt }, "orthographic");
       // A point's clip x and y under the styled camera from None's: both look along the same view, so it is a scale (the
       // pull, and On wheels' taller box) about None's centre, then the shift of the framed box's centre (its bottom).
-      const [camNone, camStyled] = [camera3d(none.bounds, none.angles), camera3d(withSurroundings.bounds, withSurroundings.angles)];
+      const [camNone, camStyled] = [camera3d(none.bounds, none.view), camera3d(withSurroundings.bounds, withSurroundings.view)];
       const scale = Math.hypot(...camStyled.matrix.slice(0, 3)) / Math.hypot(...camNone.matrix.slice(0, 3));
       const origin = { x: 0, y: 0, z: 0 };
       const [o, p] = [camNone.project(origin), camStyled.project(origin)];
@@ -287,10 +289,40 @@ describe("look in 3D with surroundings (surroundings.03, .13, .14)", () => {
     }
   }, 30_000);
 
-  it("Grid: its lines change look's PNG at tilts 10, 35, 70 and 90, against the same scene without them (surroundings.16)", () => {
+  it.each(DRAWN)("%s: in perspective, a floor's pixels at tilts 17.5, 35, 60 and 90, at zoom 1 and the inner stop, are the same with the ground's faces and without them (camera3d step 03)", (value) => {
+    const R = 2;
+    for (const tilt of [17.5, 35, 60, 90]) {
+      const seen = scene3d(surrounded(value)(studio), { yaw: 225, tilt });
+      for (const zoom of [1, maxZoom(seen.bounds, null)]) {
+        const view = { ...seen.view, zoom };
+        const withGround = look3dPixels({ ...seen, view });
+        const without = look3dPixels({ ...seen, view, faces: seen.faces.filter((f) => !f.owner.startsWith("ground/")) });
+        const floors = new Set(seen.faces.filter((f) => f.owner.startsWith("floor/")).map((f) => f.color));
+        const n = without.width;
+        const hex = (px: Uint8Array, i: number): string => `#${[0, 1, 2].map((c) => (px[i + c] ?? 0).toString(16).padStart(2, "0")).join("")}`;
+        let samples = 0;
+        const shown: string[] = [];
+        for (let y = R; y < n - R; y++) {
+          for (let x = R; x < n - R; x++) {
+            const colour = hex(without.pixels, 4 * (y * n + x));
+            if (!floors.has(colour)) continue;
+            let clean = true;
+            for (let dy = -R; dy <= R && clean; dy++) for (let dx = -R; dx <= R && clean; dx++) clean = hex(without.pixels, 4 * ((y + dy) * n + x + dx)) === colour;
+            if (!clean) continue;
+            samples++;
+            if (hex(withGround.pixels, 4 * (y * n + x)) !== colour) shown.push(`${x},${y}: ${hex(withGround.pixels, 4 * (y * n + x))} for ${colour}`);
+          }
+        }
+        expect(samples, `tilt ${tilt} zoom ${zoom}`).toBeGreaterThan(1500);
+        expect(shown.slice(0, 5), `tilt ${tilt} zoom ${zoom}: ${shown.length} of ${samples} floor pixels changed`).toEqual([]);
+      }
+    }
+  }, 60_000);
+
+  it("Grid: its lines change look's PNG at tilts 17.5, 35, 70 and 90, against the same scene without them (surroundings.16)", () => {
     // Catches lines lost between the scene and the raster: Grid's ride on a face with no outline (triangles3d). They
     // change 0.37 % of the pixels at tilt 10, 0.81 % at 90.
-    for (const tilt of [10, 35, 70, 90]) {
+    for (const tilt of [17.5, 35, 70, 90]) { // the lowest in perspective (camera3d.08)
       const scene = scene3d(surrounded("grid")(studio), { yaw: 225, tilt });
       const bare = { ...scene, faces: scene.faces.map(({ lines: _, ...f }) => f) };
       expect(scene.faces.some((f) => (f.lines ?? []).length > 0), `tilt ${tilt}`).toBe(true);

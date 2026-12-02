@@ -35,7 +35,7 @@ const frame = (turn: 0 | 1 = 0): View3dFrame => ({
     bounds: { min: { x: 0, y: 0 }, max: { x: 4, y: 3 }, top: 2.5 },
     hidden: new Set(),
   },
-  angles: { yaw: 225 + 90 * turn, tilt: 35 },
+  view: { yaw: 225 + 90 * turn, tilt: 35, pivot: null, zoom: 1, projection: "perspective" },
   size: "corner",
 });
 
@@ -169,7 +169,7 @@ describe("WebGL 3D skips a same frame (graphics step 04)", () => {
     const r = renderer();
     const { scene } = frame();
     for (let step = 0; step < 20; step++) {
-      r.render({ scene, angles: { yaw: 230 + step, tilt: 35 + step / 2 }, size: "corner" });
+      r.render({ scene, view: { yaw: 230 + step, tilt: 35 + step / 2, pivot: null, zoom: 1, projection: "perspective" }, size: "corner" });
       flush();
     }
     expect(draws()).toBe(20);

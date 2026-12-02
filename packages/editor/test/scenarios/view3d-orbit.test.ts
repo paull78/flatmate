@@ -4,7 +4,7 @@ import { FakeShell } from "../fake-shell";
 
 // Orbiting the 3D view (real3d.04, AC-01 to AC-04): the panel forwards pointer deltas in pixels; the editor turns them
 // into degrees, 0.4° a pixel: right lowers the yaw (the model's near side follows the hand, real3d.26), down raises the tilt,
-// held to 10°…90°. [ and ] and the header turn 90° from wherever the yaw is; a double-click resets. Per viewer only.
+// held to 17.5°…90° in perspective, half the field of view (camera3d.08). [ and ] and the header turn 90° from wherever the yaw is; a double-click resets. Per viewer only.
 
 function opened(): FakeShell {
   const shell = FakeShell.withDocument(roomDoc());
@@ -27,7 +27,7 @@ describe("orbiting the 3D view", () => {
     expect(angles(shell).yaw).toBeCloseTo(345, 9);
   });
 
-  it("the tilt never leaves 10°…90°, whatever the drags; the yaw stays in 0°…360° (AC-01)", () => {
+  it("the tilt never leaves 17.5°…90° in perspective, whatever the drags; the yaw stays in 0°…360° (AC-01)", () => {
     const shell = opened();
     let seed = 5;
     const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -40,7 +40,7 @@ describe("orbiting the 3D view", () => {
       expect(yaw).toBeLessThan(360);
     }
     shell.ui({ type: "orbit3d", dx: 0, dy: -10_000 });
-    expect(angles(shell).tilt).toBe(10);
+    expect(angles(shell).tilt).toBe(17.5);
     shell.ui({ type: "orbit3d", dx: 0, dy: 10_000 });
     expect(angles(shell).tilt).toBe(90);
   });

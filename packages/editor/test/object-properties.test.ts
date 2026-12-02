@@ -429,7 +429,7 @@ describe("object presets (AC-08)", () => {
       coffeeTable: "100 × 50", hobUnit: "4 burners", fridge: "Tall", shelf: "Standard", toilet: "Wall-hung",
       liftBed: "King", loftBed: "Single", wallCabinet: "60", seatedDining: "4 seats", seatedRound: "4 seats", deskSet: "120",
       cornerDesk: "160 × 120", cornerWardrobe: "150 × 100", cornerCounter: "240 × 180", cornerSofa: "260 × 200", plant: "40", palm: "90", fern: "60", rosette: "40", radiator: "80", rug: "200", roundRug: "160", range: "60", cookerHood: "Chimney", tallPantry: "80", stool: "Bar", barTable: "120", bench: "Storage bench", storageChest: "80", electricFireplace: "100", wallUnit: "Mini-split head", woodStove: "Small", wheelWell: "Tandem", beam: "Beam",
-      towelRail: "Medium", picture: "Poster", mirror: "Bathroom", clock: "30", wallTv: '55"', pegboard: "90", coatHooks: "90", coatStand: "45", glassCabinet: "80", halfGlassCabinet: "80", ceilingLight: "Flush", globePendant: "Globe", domePendant: "Dome", linearPendant: "120", trackLight: "120", ceilingFan: "Standard", wallLight: "Wall light", candleSconce: "Single", floorLamp: "Standard", tripodLamp: "Tripod",
+      towelRail: "Medium", picture: "Poster", mirror: "Bathroom", clock: "30", wallTv: '55"', pegboard: "90", coatHooks: "90", coatStand: "45", glassCabinet: "80", halfGlassCabinet: "80", ceilingLight: "Flush", globePendant: "Globe", domePendant: "Dome", linearPendant: "120", trackLight: "120", ceilingFan: "Standard", wallLight: "Wall light", candleSconce: "Single", floorLamp: "Standard", tripodLamp: "Tripod", fireplace: "Fireplace",
     };
     const kinds = PALETTE_KINDS.flatMap((g) => g.cards).filter((k) => (kindOf(k.kind)?.presets.length ?? 0) > 0);
     expect(kinds.length).toBeGreaterThanOrEqual(9);

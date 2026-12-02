@@ -11,7 +11,7 @@ describe("model", () => {
     });
   });
 
-  it("OBJECT_KINDS has ninety-eight kinds in spec order; seven have two configurations; chair and the blocks have no use zone", () => {
+  it("OBJECT_KINDS has ninety-nine kinds in spec order; seven have two configurations; chair and the blocks have no use zone", () => {
     expect(OBJECT_KINDS.map((k) => k.id)).toEqual([
       "bed", "mattress", "liftBed", "loftBed", "builtInTable", "builtInDesk", "murphyBed", "sofaBed", "sofa", "armchair", "coffeeTable", "foldingTable", "extendingTable", "roundTable",
       "desk", "deskSet", "kitchenBlock", "hobUnit", "sinkUnit", "counter", "fridge", "dishwasher", "ovenColumn", "wallCabinet",
@@ -26,6 +26,7 @@ describe("model", () => {
       "picture", "mirror", "clock", "wallTv", "pegboard", "coatHooks", "coatStand", // hung on a wall, and a coat stand (spec hangings)
       "glassCabinet", "halfGlassCabinet", // tall bookcases with glass doors
       "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp", // lights and fans (spec lights)
+      "fireplace", // a masonry fireplace (spec fireplaces)
     ]);
     expect(OBJECT_KINDS.filter((k) => k.configs.length === 2).map((k) => k.id)).toEqual(["liftBed", "builtInTable", "builtInDesk", "murphyBed", "sofaBed", "foldingTable", "extendingTable"]);
     expect(kindOf("murphyBed")?.configs).toEqual([

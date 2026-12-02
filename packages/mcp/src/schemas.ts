@@ -1,6 +1,6 @@
 import { DEFAULT_ROOF_WINDOW, ROOF_WINDOW_PRESETS, ROOF_WINDOW_SIZES, SHUTTER_BOX, FALLS_LABELS, LOWER_HEIGHT, MAX_HIGH_SIDE, MAX_OVERHANG, MAX_PITCH, MIN_PITCH, ROOF_PRESETS, ROOF_SHAPES, DECK_PRESETS, GUARDS, GUARD_DROP, GUARD_HEIGHT, MAX_GUARD_HEIGHT, MIN_GUARD_HEIGHT, HANDRAILS, MOTIF_IDS, DECK_THICKNESS, DEFAULT_WALL_THICKNESS, HEAD_CLEAR, defaultOpeningHeights, SIZE_LIMITS, sizeRange, shown, familyKinds, isDeckPreset, kindConfigs, MAX_CEILING, MAX_DECK_TOP, MIN_AREA_SIZE, MIN_DECK_SIZE, MIN_DECK_TOP, MIN_CEILING, MIN_WALL_TOP, MAX_DIMENSION_OFFSET, MAX_SHEET_TEXT, MIN_SECTION_LENGTH, PROJECT_FIELDS, SET_FIELDS, SHEET_SCALES, SHEET_SIZES, SHEET_SLOTS, SHEET_SPLITS, MAX_OBJECT_SIZE, MAX_WALL_THICKNESS, MIN_HEIGHT, SHEET_KINDS, MIN_OBJECT_SIZE, MIN_WALL_THICKNESS, MIN_ZONE_SIZE, OBJECT_KINDS, OPENING_KINDS, OPENING_KIND_IDS, EDGE_TOLERANCE, PLAN_SIDES, type ObjectOption, type OpeningKind, type StairEdgeShape } from "@fm/domain";
 import { PRESET_NAMES, presetNamesOf } from "./preset-names";
-import { DEFAULT_ANGLES, FURNITURE_SETS, TILT_MAX, TILT_MIN } from "@fm/editor";
+import { DEFAULT_ANGLES, FURNITURE_SETS, lowestTilt, TILT_MAX } from "@fm/editor";
 import { isWireId, MAX_NAME_CHARS } from "@fm/protocol";
 import { z } from "zod";
 import { MAX_LISTED_WALLS } from "./drawing";
@@ -509,10 +509,13 @@ export const SCHEMAS = {
     region: lookRegion.optional().describe("The box to show (plan view only); default: the whole underlay with a small margin, else the drawing"),
     view: z.enum(["plan", "3d", "section"]).optional().describe("plan (default): the plan and its rulers; 3d: the furniture and walls in 3D, from a corner; section: one section, named by section"),
     yaw: z.number().optional().describe(`3D only: the camera's side in degrees, counter-clockwise from +x (east) to it, any value; default ${DEFAULT_ANGLES.yaw}, the south-west`),
-    tilt: z.number().optional().describe(`3D only: degrees the camera looks down, ${TILT_MIN} to ${TILT_MAX} (straight down); default ${DEFAULT_ANGLES.tilt}`),
+    tilt: z.number().optional().describe(`3D only: degrees the camera looks down, ${lowestTilt("perspective")} to ${TILT_MAX} (straight down); default ${DEFAULT_ANGLES.tilt}`),
     layout: layout.optional().describe("The layout whose pieces it shows, on the plan, in 3D or in a section; default the first"),
     section: id.optional().describe("Section view only, and needed there: a letter from get_drawing's sections"),
     roof: z.boolean().optional().describe("3D only: true shows every wall from outside, with a shed or gable roof over the house (under a flat ceiling, no roof: its outside walls); default false, open to see inside"),
+    centre: point.optional().describe("3D only: the plan point in metres the camera turns round, the picture's centre, at half the house's height, inside the house's box; default the house's centre"),
+    zoom: z.number().optional().describe("3D only: how close, the whole house being the least and the default; more comes closer, up to the closest the centre allows (a refusal names it)"),
+    lofts: z.boolean().optional().describe("3D only: false hides the lofts and what stands on them, as the 3D view's Lofts switch; default true"),
   },
   scale_underlay: {
     a: point.describe("One end of a printed dimension, in plan metres read off look's rulers; it stays where it is"),

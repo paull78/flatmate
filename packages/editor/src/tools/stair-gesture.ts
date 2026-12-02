@@ -160,7 +160,7 @@ export function stairGhost(doc: Document, ask: StairAsk, edge: StairEdge, at: Po
   const fit = stairFits(doc, parts.value, ask.state);
   const fits = fit.ok;
   const flight = (f: StairFlight): ObjectGhost => {
-    const range = rangeOf(doc, { h: f.h, z: 0 }, footprintQuad(f.at, f.w, f.d, f.rotation), ask.surface);
+    const range = rangeOf(doc, ask.kind, { h: f.h, z: 0 }, footprintQuad(f.at, f.w, f.d, f.rotation), ask.surface);
     return { kind: ask.kind, config, w: f.w, d: f.d, at: f.at, rotation: f.rotation, fits, surface: ask.surface, range, h: f.h };
   };
   const { landing } = parts.value;

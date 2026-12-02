@@ -11,6 +11,7 @@ import { levels, openingShown, placementLevel, shownAt, type Level } from "../sr
 import { roomWallSides } from "../src/queries/room-walls";
 import { sideFinishes } from "../src/queries/side-finishes";
 import { zones } from "../src/queries/zones";
+import { smokeWaysAt } from "../src/queries/smoke";
 import {
   AREA, FLOOR_PIECE, FLOOR_WALL, LOFT, LOFT_DOOR, LOFT_PIECE, LOFT_WALL, LOFT_WINDOW, NAVY, PLACE_LOFT_PIECE, PLATFORM, PLATFORM_PIECE, ROOM, SHELL_WALL, STATE,
   levelsHouse, levelsHouseBare, levelsShell, run,
@@ -185,6 +186,34 @@ const ROWS: { name: string; check: () => void }[] = [
       expect([placementRange(doc, "pl/p0"), placementRange(doc, "ll/p0")].map((r) => [r?.bottom, r?.top].map((v) => Math.round((v ?? NaN) * 100) / 100))).toEqual([[0.45, 2.05], [2.45, 4.05]]);
       const onlyLoft = run(shell, lamp("ll", { x: 1.2, y: 2 }, LOFT));
       expect(furnishedRooms(onlyLoft).size).toBe(0);
+    },
+  },
+  {
+    name: "hung lights: hang from a beam over them above their surface, never from one under a loft they stand on (beamlights.01)",
+    check: () => {
+      // Under the 5.20 m ceiling: a beam on the floor under the loft hangs from its underside (2.13–2.33); a beam on the
+      // loft and one on the floor over the platform hang from the ceiling (5.00–5.20). A Ceiling light (h 0.12) on the
+      // loft over the first ignores it (5.08–5.20); one on the loft under the second and one on the platform under the
+      // third hang from their undersides (4.88–5.00).
+      const beam = (opId: string, centre: { x: number; y: number }, deck: string | null) =>
+        ({ type: "placeObject" as const, opId, state: STATE, object: { kind: "beam", size: { w: 1.6, d: 0.15 } }, at: { x: centre.x, y: centre.y + 0.075 }, deck });
+      const light = (opId: string, centre: { x: number; y: number }, deck: string | null) =>
+        ({ type: "placeObject" as const, opId, state: STATE, object: { kind: "ceilingLight" }, at: { x: centre.x, y: centre.y + 0.175 }, deck });
+      const doc = run(levelsShell(),
+        beam("bf", { x: 2.1, y: 1 }, null), light("l1", { x: 2.1, y: 1 }, LOFT),
+        beam("bl", { x: 2.1, y: 3 }, LOFT), light("l2", { x: 2.1, y: 3 }, LOFT),
+        beam("bp", { x: 6.9, y: 2 }, null), light("l3", { x: 6.9, y: 2 }, PLATFORM));
+      const r = (id: string) => { const got = placementRange(doc, id); return [got?.bottom, got?.top].map((v) => Math.round((v ?? NaN) * 100) / 100); };
+      expect(["bf/p0", "l1/p0", "bl/p0", "l2/p0", "bp/p0", "l3/p0"].map(r)).toEqual([[2.13, 2.33], [5.08, 5.2], [5, 5.2], [4.88, 5], [5, 5.2], [4.88, 5]]);
+    },
+  },
+  {
+    name: "smoke ways: a stove on the floor under the loft passes the loft, shown at its level, not at the floor's (chimney.10)",
+    check: () => {
+      // The loft (top 2.45) over x 0.1–4.1 under the 5.20 m ceiling; the stove at y 1.25–2.0, its pipe under the slab.
+      const doc = run(levelsShell(), { type: "placeObject", opId: "ws", state: STATE, object: { kind: "woodStove" }, at: { x: 2, y: 2 }, deck: null });
+      expect(smokeWaysAt(doc, floorOf(doc), STATE)).toEqual([]);
+      expect(smokeWaysAt(doc, loftOf(doc), STATE).map((w) => w.placement)).toEqual(["ws/p0"]);
     },
   },
 ];

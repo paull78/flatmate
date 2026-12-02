@@ -32,11 +32,11 @@ The plan has its own style, `CARD_STYLE` in `packages/editor/src/view/card-look.
 A hover shows 3D only when `hoversIn3d` in `packages/web/src/panels/card-gesture.ts` allows it: a mouse pointer, a card that can turn (a chosen layout and a shell to frame, `shellBounds`), a browser whose shared 3D view started, and no press in progress. Touch and pens see the plan only, and a tap opens.
 
 - **Hover.** The 3D home fades in (0.18 s) at the default angles, yaw 225° and tilt 35° (`DEFAULT_ANGLES`), standing still. Moving the mouse doesn't turn it. The card's class `can-turn` sets the grab cursor, `dragging` the grabbing one.
-- **Drag.** `press`, `moved` and `release` decide click or drag. A movement of `CLICK_SLOP_PX` (4 px) or more from the press makes a drag, and it stays one even if the mouse comes back. `withCardOrbit` in `packages/editor/src/card-state.ts` turns it as the orbit does: dragging right lowers the yaw, one card width is a full turn; up and down change the tilt at `ORBIT_DEG_PER_PX` (0.4° per pixel), held to 10 to 90°. The card captures the mouse pointer, so a drag carries on outside it.
+- **Drag.** `press`, `moved` and `release` decide click or drag. A movement of `CLICK_SLOP_PX` (4 px) or more from the press makes a drag, and it stays one even if the mouse comes back. `withCardOrbit` in `packages/editor/src/card-state.ts` turns it as the orbit does: dragging right lowers the yaw, one card width is a full turn; up and down change the tilt at `ORBIT_DEG_PER_PX` (0.4° per pixel), held to 17.5 to 90°, the perspective camera's range. The card captures the mouse pointer, so a drag carries on outside it.
 - **Release and leave.** Releasing keeps the angle while the mouse stays on the card. Leaving goes back to the plan, and the next hover starts at the default angles (`withCardHover`).
 - **Click.** A press and release under the slop opens the project, anywhere on the ground. The name opens it too.
 
-The 3D picture is `cardFrame3d` in `packages/editor/src/view3d-state.ts`: the chosen layout's scene with finishes, without the surroundings (a house on wheels keeps its trailer) and without the roof, framed from the corner. The panel draws it 20 % larger than the card's ground (CSS inset −10 %), so the ground clips what passes its edge.
+The 3D picture is `cardFrame3d` in `packages/editor/src/view3d-state.ts`: the chosen layout's scene with finishes, without the surroundings (a house on wheels keeps its trailer) and without the roof, in perspective at the whole-house view, with every loft shown; a card has no zoom or pan. The panel draws it 20 % larger than the card's ground (CSS inset −10 %), so the ground clips what passes its edge.
 
 ## The layout pill
 

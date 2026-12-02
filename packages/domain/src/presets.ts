@@ -235,6 +235,8 @@ export const BEAM_PRESETS: readonly Preset[] = [
   withHeight(preset("Collar tie", 1.8, standard(0.1)), 0.15, "ceiling"),
 ];
 export const WOOD_STOVE_PRESETS: readonly Preset[] = [withHeight(preset("Small", 0.75, standard(0.75)), 0.65), withHeight(preset("Medium", 0.95, standard(0.95)), 0.75)];
+// A masonry fireplace (chimney.04): its breast and the hearth in front, the height its mantel's top.
+export const FIREPLACE_PRESETS: readonly Preset[] = [withHeight(preset("Fireplace", 1.5, standard(0.9)), 1.2), withHeight(preset("Small", 1.2, standard(0.8)), 1.1), withHeight(preset("Wide", 1.8, standard(0.9)), 1.3)];
 
 // The hung pieces' and the coat stand's presets (hangings.02): common product sizes with the height a piece is usually
 // hung at, each its width, depth (2 to 10 cm for a hung piece, hangings.03), height and elevation; the towel rail's.

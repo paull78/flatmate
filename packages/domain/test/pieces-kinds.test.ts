@@ -50,8 +50,8 @@ describe("the pieces for small homes (spec pieces, AC-01)", () => {
     expect(kindOf("barTable")).toMatchObject({ seat: null, sitAt: true, seatsUnder: ["standard"] });
   });
 
-  it("the wood stove alone has a flue (pieces.04, .08)", () => {
-    expect(OBJECT_KINDS.filter((k) => k.flue).map((k) => k.id)).toEqual(["woodStove"]);
+  it("the wood stove and the fireplace alone have a smoke way (pieces.04, .08, chimney.09)", () => {
+    expect(OBJECT_KINDS.filter((k) => k.flue !== null).map((k) => k.id)).toEqual(["woodStove", "fireplace"]);
   });
 
   it("a hood placed by default hangs against the ceiling, its top at 2.50; the slim one from 1.25 to 1.40", () => {

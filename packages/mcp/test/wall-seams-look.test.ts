@@ -26,7 +26,7 @@ describe("look on the studio's T-joint (snags step 05, AC-05)", () => {
   const scene = lookScene3d(partitioned(), "s0", view);
   if ("refused" in scene) throw new Error(scene.refused);
   const img = look3dPixels(scene);
-  const cam = camera3d(scene.bounds, view);
+  const cam = camera3d(scene.bounds, scene.view); // the camera look drew with
   /** How near the edge colour the pixels within 2 of a point come: 0 is exactly the edge colour. */
   const nearestToEdge = (p: Point3): number => {
     const q = cam.project(p);

@@ -5,8 +5,8 @@ import type { ObjectGhost } from "./types";
 // A new piece that fits by getting shorter (clarity.06): the Object tool's second pass, for a ghost and a drawn footprint.
 
 /** The ghost's range in height on `surface`, for the cut (decks.11). */
-export function rangeAt(doc: Document, heights: Heights, size: { w: number; d: number }, at: Point, rotation: number, surface: string | null): Range {
-  return rangeOf(doc, heights, footprintQuad(at, size.w, size.d, rotation), surface);
+export function rangeAt(doc: Document, kind: string, heights: Heights, size: { w: number; d: number }, at: Point, rotation: number, surface: string | null): Range {
+  return rangeOf(doc, kind, heights, footprintQuad(at, size.w, size.d, rotation), surface);
 }
 
 /**
@@ -27,6 +27,6 @@ export function lowerGhost(doc: Document, layout: string, first: ObjectGhost, fu
   const { room, under } = roomOver(doc, parts, ring, surface);
   const h = Math.min(from, roundMm(room - z)); // room is from the surface's top, so the elevation comes off it (clarity.33)
   if (h < lowest || !placementFit(doc, { kind, state: layout, at, rotation, config, w, d, surface, h, z }).fits) return first;
-  const ghost = { ...trial, range: rangeAt(doc, { h, z }, trial, at, rotation, surface) };
+  const ghost = { ...trial, range: rangeAt(doc, kind, { h, z }, trial, at, rotation, surface) };
   return h < from ? { ...ghost, lowered: { h, from, under } } : ghost;
 }

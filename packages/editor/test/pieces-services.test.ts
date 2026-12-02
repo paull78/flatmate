@@ -55,6 +55,6 @@ describe("the wall unit and the electric fireplace on the plan (AC-03, AC-04)", 
 describe("the palette (AC-02)", () => {
   it("Basic gains the electric fireplace and the wall unit after the radiator and the wood stove", () => {
     const basic = [...new Set(PALETTE_KINDS.find((g) => g.group === "Basic")?.cards.map((c) => c.kind))];
-    expect(basic).toEqual(["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]);
+    expect(basic).toEqual(["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "fireplace", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]);
   });
 });

@@ -85,6 +85,7 @@ const DEFAULT_PRESETS: Readonly<Record<string, string>> = {
   candleSconce: "Single",
   floorLamp: "Standard",
   tripodLamp: "Tripod",
+  fireplace: "Fireplace",
   ceilingFan: "Standard",
 };
 

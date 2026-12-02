@@ -4,7 +4,8 @@ import { FACE3D_POLYGON_OFFSET } from "./shaders3d";
 import { VIEW3D_UNIFORM, type View3dField } from "./view3d";
 
 // The 3D view in software (real3d.02): the triangles and edge lines WebGL draws (triangles3d), through the same packed
-// uniform (packView3d), into a z-buffer at twice the size, then averaged 2×2. It is what Claude's `look` shows, so it
+// uniform (packView3d), into a z-buffer at twice the size, then averaged 2×2. In perspective it divides by w and clips
+// at the near plane first, as WebGL does (camera3d.19); orthographic takes the path it always took. It is what Claude's `look` shows, so it
 // mirrors the GLSL vertex shader and the WebGL renderer's state: back faces culled (counter-clockwise on screen is
 // front, as gl.frontFace(CCW)), depth test LEQUAL, fills pushed back by polygonOffset(1, 1) so their edges draw on top,
 // lines about one output pixel wide. Pure: no DOM, no Node built-ins.
@@ -18,6 +19,37 @@ const OFFSET_FACTOR = FACE3D_POLYGON_OFFSET.factor;
 export type Raster3d = { width: number; height: number; pixels: Uint8Array };
 
 type Vertex = { x: number; y: number; z: number; r: number; g: number; b: number };
+/** A vertex in clip space, before the divide by w. */
+type Clip = { x: number; y: number; z: number; w: number; r: number; g: number; b: number };
+
+/** Inside the near plane: clip z ≥ −w, as WebGL clips (camera3d.19). */
+const nearSide = (c: Clip): number => c.z + c.w;
+const between = (a: Clip, b: Clip): Clip => {
+  const t = nearSide(a) / (nearSide(a) - nearSide(b));
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t, w: a.w + (b.w - a.w) * t, r: a.r, g: a.g, b: a.b };
+};
+
+/** A polygon cut by the near plane (Sutherland–Hodgman, one plane), its order kept; empty when wholly behind it. */
+function clipNear(points: readonly Clip[]): Clip[] {
+  if (points.every((p) => nearSide(p) >= 0)) return [...points];
+  const out: Clip[] = [];
+  points.forEach((a, i) => {
+    const b = points[(i + 1) % points.length] ?? a;
+    const [ina, inb] = [nearSide(a) >= 0, nearSide(b) >= 0];
+    if (ina) out.push(a);
+    if (ina !== inb) out.push(between(a, b));
+  });
+  return out.map((p) => ({ ...p, r: points[0]?.r ?? p.r, g: points[0]?.g ?? p.g, b: points[0]?.b ?? p.b })); // a face's one colour
+}
+
+/** A segment cut by the near plane; empty when wholly behind it. */
+function clipNearLine([a, b]: readonly Clip[]): Clip[] {
+  if (!a || !b) return [];
+  const [ina, inb] = [nearSide(a) >= 0, nearSide(b) >= 0];
+  if (ina && inb) return [a, b];
+  if (!ina && !inb) return [];
+  return ina ? [a, { ...between(a, b), r: b.r, g: b.g, b: b.b }] : [{ ...between(a, b), r: a.r, g: a.g, b: a.b }, b];
+}
 
 /**
  * The picture of `fill` and `edges` (LAYOUT3D.face3d vertices) through `view` (packView3d) as `size` × `size` RGBA
@@ -30,15 +62,17 @@ export function raster3d(geometry: { fill: Float32Array; edges: Float32Array }, 
     if (!f) throw new Error(`no ${name} in the 3D uniform`);
     return view.subarray(f.offset / 4, f.offset / 4 + f.floats);
   };
-  const [row0, row1, row2, depth] = [field("row0"), field("row1"), field("row2"), field("depth")];
+  const [row0, row1, row2, row3, depth] = [field("row0"), field("row1"), field("row2"), field("row3"), field("depth")];
   const dot = (row: Float32Array, a: Float32Array, i: number): number => (row[0] ?? 0) * (a[i] ?? 0) + (row[1] ?? 0) * (a[i + 1] ?? 0) + (row[2] ?? 0) * (a[i + 2] ?? 0) + (row[3] ?? 0);
-  // As FACE3D_VS: clip x, y from rows 0 and 1, clip z = (row 2 − centre) / half range; then the viewport, y down.
-  const vertex = (a: Float32Array, i: number): Vertex => ({
-    x: ((dot(row0, a, i) + 1) / 2) * n,
-    y: ((1 - dot(row1, a, i)) / 2) * n,
-    z: 0.5 * ((dot(row2, a, i) - (depth[0] ?? 0)) / (depth[1] ?? 1)) + 0.5,
+  // Orthographic leaves w at 1 for every point: the path it always took, no clipping (camera3d step 02).
+  const perspective = !(row3[0] === 0 && row3[1] === 0 && row3[2] === 0 && row3[3] === 1);
+  // As FACE3D_VS: clip x, y from rows 0 and 1, clip z = (row 2 − centre) / half range, w from row 3.
+  const clip = (a: Float32Array, i: number): Clip => ({
+    x: dot(row0, a, i), y: dot(row1, a, i), z: (dot(row2, a, i) - (depth[0] ?? 0)) / (depth[1] ?? 1), w: perspective ? dot(row3, a, i) : 1,
     r: a[i + 3] ?? 0, g: a[i + 4] ?? 0, b: a[i + 5] ?? 0,
   });
+  // Then the divide and the viewport, y down.
+  const vertex = (c: Clip): Vertex => ({ x: ((c.x / c.w + 1) / 2) * n, y: ((1 - c.y / c.w) / 2) * n, z: 0.5 * (c.z / c.w) + 0.5, r: c.r, g: c.g, b: c.b });
 
   const zbuf = new Float32Array(n * n).fill(1);
   const [br, bg, bb] = colorChannels(background);
@@ -55,10 +89,20 @@ export function raster3d(geometry: { fill: Float32Array; edges: Float32Array }, 
   };
 
   for (let t = 0; t + 3 * STRIDE <= geometry.fill.length; t += 3 * STRIDE) {
-    triangle(vertex(geometry.fill, t), vertex(geometry.fill, t + STRIDE), vertex(geometry.fill, t + 2 * STRIDE), n, plot);
+    const corners = [clip(geometry.fill, t), clip(geometry.fill, t + STRIDE), clip(geometry.fill, t + 2 * STRIDE)];
+    const kept = perspective ? clipNear(corners) : corners; // a fan, in the triangle's own order
+    const [first] = kept;
+    if (!first) continue;
+    for (let k = 1; k + 1 < kept.length; k++) {
+      const [b, c] = [kept[k], kept[k + 1]];
+      if (b && c) triangle(vertex(first), vertex(b), vertex(c), n, plot);
+    }
   }
   for (let t = 0; t + 2 * STRIDE <= geometry.edges.length; t += 2 * STRIDE) {
-    line(vertex(geometry.edges, t), vertex(geometry.edges, t + STRIDE), plot);
+    const ends = [clip(geometry.edges, t), clip(geometry.edges, t + STRIDE)];
+    const kept = perspective ? clipNearLine(ends) : ends;
+    const [a, b] = kept;
+    if (a && b) line(vertex(a), vertex(b), plot);
   }
 
   const pixels = new Uint8Array(size * size * 4);

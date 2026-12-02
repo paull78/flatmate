@@ -212,7 +212,7 @@ describe("buildViewModel", () => {
       trailer: null,
       sectionMarks: null,
       frames: { height: 0.46, larger: false, sectionShare: 0.56, sectionFirst: true, docked: false, side: false },
-      view3d: { open: false, size: "corner", yaw: 225, tilt: 35, roof: false, outside: true, layout: "Layout", surroundings: { value: "", options: SURROUNDINGS_MENU, canEdit: true } },
+      view3d: { open: false, size: "corner", yaw: 225, tilt: 35, pivot: null, zoom: 1, projection: "perspective", roof: false, lofts: null, outside: true, layout: "Layout", surroundings: { value: "", options: SURROUNDINGS_MENU, canEdit: true } },
       sectionStrip: null,
       rooms: null,
       floors: { on: true, tiles: FLOOR_TILES, armed: null }, // the Floors group: the switch on, a tile per motif
@@ -274,7 +274,7 @@ describe("buildViewModel", () => {
       ["Bathroom", ["toilet", "bidet", "washbasin", "vanityUnit", "cornerBasin", "showerTray", "cornerShower", "bathtub", "washingMachine", "towelRail"]],
       ["Storage", ["wardrobe", "drawers", "storageChest", "shelf", "glassCabinet", "halfGlassCabinet", "tvUnit", "cornerWardrobe", "wallTv", "pegboard", "coatHooks", "coatStand"]],
       ["Sets", ["bedAndNightstands", "sofaAndRug"]],
-      ["Basic", ["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]],
+      ["Basic", ["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "fireplace", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]],
       ["Stairs", ["stair", "openStair", "storageStair", "storageSteps", "winderStair", "shipsLadder", "alternatingTread", "rungLadder", "spiralStair"]],
     ]);
     const cards = palette.flatMap((g) => g.cards);

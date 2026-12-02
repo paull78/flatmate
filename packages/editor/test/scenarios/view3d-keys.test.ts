@@ -15,7 +15,7 @@ const pick = (shell: FakeShell, value: string): void => shell.ui({ type: "setShe
 describe("the 3D view's keys", () => {
   it("3 opens and closes, ⇧3 switches corner and split, ] turns four times back to 0, [ turns back", () => {
     const shell = FakeShell.withDocument(roomDoc());
-    expect(shell.state.view3d).toEqual({ open: false, size: "corner", yaw: 225, tilt: 35, roof: false });
+    expect(shell.state.view3d).toEqual({ open: false, size: "corner", yaw: 225, tilt: 35, pivot: null, zoom: 1, projection: "perspective", roof: false, lofts: true });
     shell.key("3");
     expect(shell.state.view3d.open).toBe(true);
     shell.key("3", { shift: true });
@@ -62,8 +62,8 @@ describe("the 3D view's keys", () => {
     shell.ui({ type: "toggle3d" });
     shell.ui({ type: "set3dSize", size: "split" });
     shell.ui({ type: "turn3d", by: -1 });
-    expect(shell.state.view3d).toEqual({ open: true, size: "split", yaw: 135, tilt: 35, roof: false });
-    expect(shell.view().view3d).toEqual({ open: true, size: "split", yaw: 135, tilt: 35, roof: false, outside: true, layout: "Layout", surroundings: { value: "", options: MENU, canEdit: true } });
+    expect(shell.state.view3d).toEqual({ open: true, size: "split", yaw: 135, tilt: 35, pivot: null, zoom: 1, projection: "perspective", roof: false, lofts: true });
+    expect(shell.view().view3d).toEqual({ open: true, size: "split", yaw: 135, tilt: 35, pivot: null, zoom: 1, projection: "perspective", roof: false, lofts: null, outside: true, layout: "Layout", surroundings: { value: "", options: MENU, canEdit: true } });
   });
 
   it("the render effect carries the 3D view only when open; drawing a wall updates its items", () => {
@@ -72,7 +72,7 @@ describe("the 3D view's keys", () => {
     expect(lastRender(shell)?.view3d).toBeNull();
     shell.key("3");
     const open = lastRender(shell)?.view3d;
-    expect(open?.angles).toEqual({ yaw: 225, tilt: 35 });
+    expect(open?.view).toMatchObject({ yaw: 225, tilt: 35 });
     expect(open?.size).toBe("corner");
     const walls = (open?.scene.items ?? []).filter((i) => i.item === "wall").length;
     expect(open?.scene.hidden.size).toBe(2);
@@ -102,7 +102,7 @@ describe("the 3D view's keys", () => {
     shell.click({ x: 3, y: 4 });
     shell.key("Escape");
     shell.key("z", { meta: true });
-    expect(shell.state.view3d).toEqual({ open: true, size: "corner", yaw: 315, tilt: 35, roof: false });
+    expect(shell.state.view3d).toEqual({ open: true, size: "corner", yaw: 315, tilt: 35, pivot: null, zoom: 1, projection: "perspective", roof: false, lofts: true });
     const other = FakeShell.withDocument(roomDoc());
     expect(other.state.view3d.open).toBe(false);
   });

@@ -12,7 +12,7 @@ A `Range` is `{ bottom, top }` in metres above the floor. `packages/domain/src/q
 | Wall or column, numeric top | its base to the base plus that height | `wallRange` |
 | Free column topped by a deck | its base to that deck's underside | `wallRange` |
 | Piece, numeric elevation | its surface's top plus the elevation, then its height | `rangeOf`, `placementRange` |
-| Piece, elevation "ceiling" | what is over it less its height, up to what is over it | `overheadOver` |
+| Piece, elevation "ceiling" | what is over it less its height, up to what is over it | `rangeOf` (`overheadOver`) |
 | Solid deck | 0 to its top | `deckRange` |
 | Hollow deck | its top less 0.12 m (`DECK_THICKNESS`) to its top | `deckRange` |
 
@@ -62,7 +62,7 @@ An object carries two maps beside its widths and depths, one entry per configura
 | `z` | 0 to 10 m above the piece's surface, or the word "ceiling" |
 
 - A numeric elevation is measured from the top of what the piece stands on (`elevationOf`).
-- "ceiling" hangs the piece from what is over it: the lowest ceiling over its shape, or the underside of a hollow deck that is a level and overlaps it, other than the deck it stands on (`overheadOver`).
+- "ceiling" hangs the piece from what is over it: the lowest ceiling over its shape, or the underside of a hollow deck that is a level and overlaps it, other than the deck it stands on; for a hung light or fan also the underside of a beam that overlaps it ([lights.md](lights.md)) (`overheadOver`).
 - `setObjectSize` takes partial `h` and `z` maps, kept to the millimetre; an unknown configuration is refused. `setObjectKind` resets heights and elevations to the new kind's defaults; a stair that reaches a deck keeps its rise ([stairs.md](stairs.md)).
 - Properties has a Height section per configuration: Height, Elevation ("m above Loft" on a deck), an "At ceiling" switch, the top and its gap to the ceiling.
 

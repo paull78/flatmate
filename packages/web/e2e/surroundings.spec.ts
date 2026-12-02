@@ -224,7 +224,7 @@ const ROOM: Bounds3 = { min: { x: -0.1, y: -0.1 }, max: { x: 2.1, y: 2.1 }, top:
 const PULL = 0.88; // the camera's pull with any surroundings (AC-03)
 
 /** A fade to scan: its colours, how far below the floor its ground lies, and a scan it can't take, with why. */
-type Fade = { ground: string; background: string; below: number; not?: { dir: keyof typeof DIRECTIONS; why: string } };
+type Fade = { ground: string; background: string; below: number; not?: { dir: keyof typeof DIRECTIONS; why: string }; notFromAbove?: string };
 
 /**
  * Each drawn style's fade from the approved mock-ups and the spec (the scans' oracle, not read from the code under test),
@@ -233,7 +233,8 @@ type Fade = { ground: string; background: string; below: number; not?: { dir: ke
  */
 const FADES: Readonly<Record<string, Fade | { skip: string }>> = {
   outside: { ground: "#b9c9a3", background: SKY, below: 0 },
-  interior: { ground: "#d9d8d3", background: WHITE, below: 0 },
+  // Interior's plate is a box reaching a little past the walls: from above, in perspective, the walls' tops cover it.
+  interior: { ground: "#d9d8d3", background: WHITE, below: 0, notFromAbove: "the walls' tops cover its box plate (camera3d step 04)" },
   grid: { skip: "its lines are meant to step: the Grid test below reads them" },
   // Outside's grass 0.75 m down (the spec). At yaw 270 screen right is +x, the long side's higher end on the 2 × 2 room
   // (x on a tie), where the drawbar runs past the grass's edge (surroundings.43).
@@ -312,7 +313,8 @@ async function scans(page: Page, dirs: readonly (keyof typeof DIRECTIONS)[], { g
     }
     const pairs = Array.from({ length: end - start }, (_, i) => [at(start + i), at(start + i + 1)] as const);
     const unseen = rings.filter(({ colour }) => !pairs.some(([p, q]) => Math.max(offBy(p, colour), offBy(q, colour)) <= 1)).map(({ k }) => k);
-    return { dir, from: at(start), to: at(end), worst, at: where, length: end - start, fade: reached - left, rings: rings.length, unseen };
+    // The first two rings lie against the walls' box: in perspective the walls' tops reach out over them on some sides.
+    return { dir, from: at(start), to: at(end), worst, at: where, length: end - start, fade: reached - left, rings: rings.length, unseen: unseen.filter((k) => k > 2) };
   });
 }
 
@@ -330,16 +332,19 @@ async function smallRoom(page: Page, value: string): Promise<void> {
   await expect.poll(async () => (await angles3d(page)).yaw).toBeCloseTo(270, 1);
 }
 
-for (const { value, ground, background, below, not } of scanned) {
+for (const { value, ground, background, below, not, notFromAbove } of scanned) {
   test(`radial scans of the panel's fade on ${value} step no more than the ring step plus 2 per channel and show every ring (AC-10)`, async ({ page }) => {
     test.setTimeout(90_000); // a 2400 × 2000 window's screenshots, read twice, under parallel workers
     await smallRoom(page, value);
     const limit = ringStep(ground, background) + 2;
     for (const view of ["side", "top"] as const) {
+      if (view === "top" && notFromAbove !== undefined) continue;
       if (view === "top") await drag3d(page, 0, 300); // tilt 90
       await page.waitForTimeout(200); // the frame after the last move is drawn
       const angles = await angles3d(page);
-      const dirs = (view === "top" ? (["right", "left", "down", "up"] as const) : (["right", "left", "down"] as const)).filter((d) => d !== not?.dir);
+      // From the side, in perspective, the walls' tops stand nearer the eye and cover the plate's sides: only the fade in
+      // front of the house, below it on screen, is there to scan (camera3d step 04).
+      const dirs = (view === "top" ? (["right", "left", "down", "up"] as const) : (["down"] as const)).filter((d) => d !== not?.dir);
       const read = await scans(page, dirs, { ground, background, below });
       console.log(`\n${value} at ${angles.yaw}° ${angles.tilt}° (limit ${limit}): ${read.map((s) => `${s.dir} ${s.length} px, fade ${s.fade} px, worst ${s.worst} at ${s.at}, ${s.rings - s.unseen.length} of ${s.rings} rings seen (unseen ${s.unseen.join(",")}), ${s.from.join(",")} → ${s.to.join(",")}`).join("; ")}\n`);
       for (const s of read) {
@@ -357,9 +362,9 @@ for (const { value, ground, background, below, not } of scanned) {
 }
 
 // Grid's lines in the panel (AC-02, surroundings.34): agreement with look can't see them, as they cover under 1 % of the
-// pixels. From above, short scans across the four lines through the plate's centre, between the walls' box and the
-// fade, each 0.2 m from the box: a scan's ends lie on the plate, and somewhere between it darkens towards the lines'
-// colour by at least a third of the lines' contrast with the plate.
+// pixels. A short scan across a line through the plate's centre, in front of the house seen from the south (camera3d
+// step 04: in perspective the walls' tops cover the plate's sides): its ends lie on the plate, and somewhere between it
+// darkens towards the lines' colour by at least a third of the lines' contrast with the plate.
 // The seeded sample Studio stands on wheels (surroundings step 13, AC-09). Its walls' box and ceiling are the seed's
 // (studio.json's shell: x −0.1–7.1, y −0.1–2.6, 3.05 m), framed from the ground 0.75 m down and pulled to 0.88 (AC-03).
 // The probe is on the deck's south side at x 1.5, clear of the wheels and axles near the middle: with the deck gone the
@@ -404,16 +409,14 @@ test("Grid's lines draw in the panel (AC-02)", async ({ page }) => {
   test.setTimeout(90_000); // as the radial scans
   const [plate, lines] = ["#dbeee3", "#a9c4b4"]; // from the approved mock-ups
   await smallRoom(page, "grid");
-  await drag3d(page, 0, 300); // tilt 90
   await page.waitForTimeout(200); // the frame after the last move is drawn
   const { pixel, local } = await panelView(page);
   const off = (read: number[]): number => offBy(read, rgbOf(plate));
   const contrast = off(rgbOf(lines));
   const z = -0.005; // the plate's 5 mm drop
-  const across = [
-    [{ x: 2.3, y: 0.85, z }, { x: 2.3, y: 1.15, z }], [{ x: -0.3, y: 0.85, z }, { x: -0.3, y: 1.15, z }], // the line y = 1
-    [{ x: 0.85, y: 2.3, z }, { x: 1.15, y: 2.3, z }], [{ x: 0.85, y: -0.3, z }, { x: 1.15, y: -0.3, z }], // the line x = 1
-  ] as const;
+  // In perspective the walls' tops stand nearer the eye and cover the plate round the 2 × 2 room's sides, from above
+  // too: from the south at 35°, the line x = 1 crosses the plate in front of the house, inside its solid part.
+  const across = [[{ x: 0.85, y: -0.5, z }, { x: 1.15, y: -0.5, z }]] as const; // the line x = 1
   for (const [a, b] of across) {
     const [p, q] = [local(a), local(b)];
     const n = Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])));

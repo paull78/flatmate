@@ -56,6 +56,9 @@ test("a sliding door's leaf is parked beside its doorway, which stays clear", as
 });
 
 test("a window's pane shows in the 3D glass, inside a frame in joinery's white", async ({ page }) => {
+  // A window large enough that the rail's top, room side of the pane (y 3.9 to 4.0), is over 3 px tall on screen: at
+  // the default window, in perspective, the far wall draws smaller and the 2 px strip is all outline (camera3d step 04).
+  await page.setViewportSize({ width: 1600, height: 1200 });
   await roomWith(page, "window", 4);
   await expectAt(page, { x: 4, y: 4, z: 1.5 }, [STYLE_3D.glass], "the pane");
   await expectAt(page, { x: 4, y: 3.95, z: 0.96 }, [STYLE_3D.joinery.top], "the frame's bottom rail, from above");

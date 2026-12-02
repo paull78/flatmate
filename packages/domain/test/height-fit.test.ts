@@ -123,8 +123,8 @@ describe("the collision rule in height", () => {
   it("footprintFit takes the moving piece's heights: the loft itself moved onto the desk's spot keeps clear of a desk", () => {
     const withDesk = place(doc, { object: "desk", kind: "desk", at: [4.9, 3.9], state: "day" }); // under the loft
     const ring = placedShape("bed", { x: 4.9, y: 3.9 }, 1, 2.1, 0);
-    expect(footprintFit(withDesk, ring, "day", { h: 0.35, z: 1.45 }, null, ["loft/day"])).toEqual({ fits: true, reason: null });
-    expect(footprintFit(withDesk, ring, "day", { h: 1, z: 0 }, null, ["loft/day"])).toEqual({ fits: false, reason: "object" });
+    expect(footprintFit(withDesk, ring, "day", "bed", { h: 0.35, z: 1.45 }, null, ["loft/day"])).toEqual({ fits: true, reason: null });
+    expect(footprintFit(withDesk, ring, "day", "bed", { h: 1, z: 0 }, null, ["loft/day"])).toEqual({ fits: false, reason: "object" });
   });
 });
 
@@ -253,7 +253,7 @@ function floorStream(doc: Document, objects: readonly string[], ceiling: number,
     const z = o.z.standard ?? 0;
     const centre = quadCentre(footprintQuad(at, w, d, rotation));
     const tuck = tuckRole({ kind: o.kind, config: p.config, at, rotation, w, d }); // the tuck rule needs the moving piece's role
-    const fit = footprintFit(doc, placedShape(o.kind, at, w, d, rotation), "day", { h, z }, p.deck, [id], centre, undefined, tuck);
+    const fit = footprintFit(doc, placedShape(o.kind, at, w, d, rotation), "day", o.kind, { h, z }, p.deck, [id], centre, undefined, tuck);
     const accepted = execute(doc, { type: "movePlacement", placementId: id, at, rotation }).ok;
     if (fit.fits !== accepted) t.disagree(`move ${id} ${ceiling} ${rotation}° (${at.x}, ${at.y}): ${fit.reason}`);
     t.count(`move ${String(fit.reason)}`);
@@ -278,7 +278,7 @@ function deckStream(doc: Document, objects: readonly string[], ceiling: number, 
     const d = o.d[config] ?? 0;
     const centre = quadCentre(footprintQuad(at, w, d, rotation));
     const tuck = tuckRole({ kind: o.kind, config, at, rotation, w, d });
-    const fit = footprintFit(doc, placedShape(o.kind, at, w, d, rotation), "day", { h: o.h[config] ?? 0, z: o.z[config] ?? 0 }, deck.id, [], centre, undefined, tuck);
+    const fit = footprintFit(doc, placedShape(o.kind, at, w, d, rotation), "day", o.kind, { h: o.h[config] ?? 0, z: o.z[config] ?? 0 }, deck.id, [], centre, undefined, tuck);
     const accepted = validateDocument(place(doc, { object, kind: o.kind, at: [at.x, at.y], rotation, config, state: "day", deck: deck.id })).ok;
     if (fit.fits !== accepted) t.disagree(`on ${deck.id} ${object} ${ceiling} ${rotation}° (${at.x}, ${at.y}): ${fit.reason}`);
     t.count(`on ${String(fit.reason)}`);

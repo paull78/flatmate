@@ -21,7 +21,7 @@ The one rule for where a thing belongs in height: what it stands on (its surface
 - A surface belongs to a level: `levelOf(doc, deck)` in `packages/domain/src/queries/levels.ts`. It answers the floor level for null, for a missing deck and for a deck below the floor's cut. `isFloor(level)` is true for the one level without decks.
 - A piece belongs to the level of its surface (`placementLevel`). A wall belongs to the level of its base.
 - An opening on a wall standing on a loft belongs to that loft's level. An opening on a floor wall shows at each level by its own height range (`openingShown`).
-- A numeric elevation is measured from the surface's top. An elevation of "ceiling" hangs the piece from what is over it: the lowest ceiling over its footprint, or the underside of a hollow deck that is a level (`overheadOver` in `packages/domain/src/queries/vertical.ts`).
+- A numeric elevation is measured from the surface's top. An elevation of "ceiling" hangs the piece from what is over it: the lowest ceiling over its footprint, or the underside of a hollow deck that is a level, and for a hung light or fan a beam's underside (`overheadOver` in `packages/domain/src/queries/vertical.ts`).
 - Where a domain query takes a level, the argument is required. None defaults to "every level". Queries with no level argument, such as `clearanceWarnings`, are filtered by their caller. In the editor, `drawnBounds`, `footprintCorner` and `drawnFootprint` default their level to the floor: a caller at an upper level passes it.
 
 ## Decks by height

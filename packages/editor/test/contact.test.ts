@@ -184,7 +184,7 @@ describe("contactPlace", () => {
         if (!faceGaps(doc, id, quad).some((f) => Math.abs(f.gap) < 0.001)) failures.push(`${tag}: ${id} not flush`);
       }
       // (c) a turn comes with a flush and a fit
-      if (r.rotation !== start && (r.flushWalls.length === 0 || !footprintFit(doc, quad, "s0", ON_FLOOR, null).fits)) failures.push(`${tag}: turned to ${r.rotation} without flush and fit`);
+      if (r.rotation !== start && (r.flushWalls.length === 0 || !footprintFit(doc, quad, "s0", undefined, ON_FLOOR, null).fits)) failures.push(`${tag}: turned to ${r.rotation} without flush and fit`);
       // (d) bounded moves
       const c = quadCentre(quad);
       const bound = 2 * tol + Math.abs(w - d) / 2 + 1e-9;

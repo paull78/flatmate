@@ -236,7 +236,7 @@ export function placementFit(doc: Document, c: PlacementCandidate): PlacementFit
   if (!sizePlaceable(kind, w, d, arms)) return { fits: false, reason: null }; // a size its kind's shape rules refuse (sizing.04, .32)
   const { ring, parts, centre, rug, well, beam, fan } = candidateShape(kind, c.at, w, d, c.rotation, arms);
   const pose = { kind, at: c.at, rotation: c.rotation, w, d, riser: existing?.riser ?? null };
-  return footprintFit(doc, ring, c.state, { h: c.h ?? stored.h, z: c.z ?? stored.z }, c.surface, [], centre, pose, tuckRole({ ...pose, config: c.config }), parts, rug, well, beam, fan);
+  return footprintFit(doc, ring, c.state, kind, { h: c.h ?? stored.h, z: c.z ?? stored.z }, c.surface, [], centre, pose, tuckRole({ ...pose, config: c.config }), parts, rug, well, beam, fan);
 }
 
 /**
@@ -262,7 +262,7 @@ export function candidateShape(kind: string | undefined, at: Point, w: number, d
 }
 
 /**
- * Whether a fit shape `ring` with `heights` in `state`, standing on `surface` (a deck's ID or null for the floor), would
+ * Whether a fit shape `ring` of a piece of `kind` (for the height rule, beamlights.06) with `heights` in `state`, standing on `surface` (a deck's ID or null for the floor), would
  * pass I10, I11 and I17: `placementFit`'s test on a shape already built, skipping the placements in `ignore` (a piece
  * being moved or turned need not clear itself). Same reasons, in the same order: wall, deck, object, ceiling, then room
  * on the floor or outsideDeck on a deck. `ring` is the outline: a footprint quad, or a shaped kind's, with its
@@ -272,9 +272,9 @@ export function candidateShape(kind: string | undefined, at: Point, w: number, d
  * `well` whether it is a wheel well (trailer.07), which may run under walls with its centre in a room; `beam` whether it
  * is a beam (beams.05), which meets no wall, its centre in a room, but meets decks; `fan` whether it keeps the fan rule (I27).
  */
-export function footprintFit(doc: Document, ring: readonly Point[], state: string, heights: Heights, surface: string | null, ignore: readonly string[] = [], centre: Point | null = quadCentre(ring), stair?: StairPose, tuck: TuckRole = null, parts: readonly (readonly Point[])[] = [ring], rug = false, well = false, beam = false, fan = false): PlacementFit {
+export function footprintFit(doc: Document, ring: readonly Point[], state: string, kind: string | undefined, heights: Heights, surface: string | null, ignore: readonly string[] = [], centre: Point | null = quadCentre(ring), stair?: StairPose, tuck: TuckRole = null, parts: readonly (readonly Point[])[] = [ring], rug = false, well = false, beam = false, fan = false): PlacementFit {
   if (well && surface !== null) return { fits: false, reason: "floorOnly" }; // a wheel well stands on the floor only (surroundings.md)
-  const range = rangeOf(doc, heights, ring, surface);
+  const range = rangeOf(doc, kind, heights, ring, surface);
   // A moving open flight brings its underside, so the preview says what validation will (stairs.56); its steps begin at its surface here.
   const underside = stair ? undersideAt(stair, range.bottom, range.top) : null;
   const pitch = stair ? pitchLineAt(stair, range.bottom, range.top) : null;

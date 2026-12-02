@@ -83,7 +83,7 @@ describe("the landing agreement fuzz (decks.11)", () => {
       const name = level.height === 0 ? "floor level" : "upper level";
       const landed = landing(doc, c, level);
       const { order, own } = candidates(doc, c, level);
-      const fitting = order.filter((s) => footprintFit(doc, c.ring, c.state, c.heights, s, c.ignore, c.centre, undefined, c.tuck, c.parts).fits);
+      const fitting = order.filter((s) => footprintFit(doc, c.ring, c.state, c.kind, c.heights, s, c.ignore, c.centre, undefined, c.tuck, c.parts).fits);
       const expected = fitting.length > 0 ? fitting[0] : own.length === 0 ? "none" : order[0];
       const answer = landed.kind === "surface" ? landed.deck : "none";
       if (answer !== expected) failures.push(`${tag} at ${level.height}: landed ${answer}, expected ${expected} of ${JSON.stringify(order)}`);
@@ -98,7 +98,7 @@ describe("the landing agreement fuzz (decks.11)", () => {
       const ofLevel = s === null ? level.height === 0 : sameLevel(levelOf(doc, s), level);
       if (s !== c.current && !ofLevel) failures.push(`${tag} at ${level.height}: ${s} is neither current nor the level's`);
       if (s !== null && s === c.current && !sameLevel(levelOf(doc, s), level)) count("current at another level");
-      const fits = footprintFit(doc, c.ring, c.state, c.heights, s, c.ignore, c.centre, undefined, c.tuck, c.parts).fits;
+      const fits = footprintFit(doc, c.ring, c.state, c.kind, c.heights, s, c.ignore, c.centre, undefined, c.tuck, c.parts).fits;
       const r = execute(doc, cmd(s));
       if (r.ok !== fits) failures.push(`${tag}: footprintFit ${fits}, command ${r.ok} on ${s}`);
       count(`${fits ? "fits" : "none"} ${s === null ? "floor" : s === c.current ? "current" : "deck"}`);
@@ -146,7 +146,7 @@ describe("the landing agreement fuzz (decks.11)", () => {
         const rotation = pick([0, 90, 180, 270]);
         const tuck = tuckRole({ kind: o.kind, config: p.config, at, rotation, w, d }); // a chair may tuck under the desk (seating.14)
         const { outline, parts } = placedPiece(o.kind, at, w, d, rotation, o.arms);
-        const c: LandingCandidate = { state: p.state, ring: outline, parts, heights, current: p.deck, ignore: [p.id], centre: quadCentre(footprintQuad(at, w, d, rotation)), tuck };
+        const c: LandingCandidate = { state: p.state, kind: o.kind, ring: outline, parts, heights, current: p.deck, ignore: [p.id], centre: quadCentre(footprintQuad(at, w, d, rotation)), tuck };
         // A piece is dragged where it shows: at the floor level, or at its own deck's level (step 07's selectableAt).
         const moved = check(`${n} move ${p.id}`, c, random() < 0.5 ? null : p.deck, (deck) => ({ type: "movePlacement", placementId: p.id, at, rotation, deck }));
         if (moved) doc = moved;
@@ -168,7 +168,7 @@ describe("the landing agreement fuzz (decks.11)", () => {
         const rotation = pick([0, 90, 180, 30]);
         const tuck = tuckRole({ kind, config, at, rotation, w, d });
         const { outline, parts } = placedPiece(kind, at, w, d, rotation);
-        const c: LandingCandidate = { state: "s0", ring: outline, parts, heights, current: undefined, ignore: [], centre: quadCentre(footprintQuad(at, w, d, rotation)), tuck };
+        const c: LandingCandidate = { state: "s0", kind, ring: outline, parts, heights, current: undefined, ignore: [], centre: quadCentre(footprintQuad(at, w, d, rotation)), tuck };
         const placed = check(`${n} place ${kind}`, c, viewed, (deck) => ({ type: "placeObject", opId: `g${n}`, state: "s0", object: { kind, size: { w, d } }, at, rotation, config, deck, linked: false })); // per layout: a linked move may be refused by another layout (review.06)
         if (placed && loft && Object.values(doc.placements).filter((q) => q.deck === "loft").length < 4) doc = placed; // room left to land
       }

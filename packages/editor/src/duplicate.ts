@@ -266,7 +266,7 @@ export function ghostPieces(t: Copying): ObjectGhost[] {
     const d = p ? object?.d[p.config] : undefined;
     const heights = p && object ? heightsOf(object, p.config) : null;
     if (!p || !object || w === undefined || d === undefined || !heights) return [];
-    const range = rangeOf(t.baseDoc, heights, footprintQuad(place.at, w, d, place.rotation), p.deck); // on its source's surface
+    const range = rangeOf(t.baseDoc, object.kind, heights, footprintQuad(place.at, w, d, place.rotation), p.deck); // on its source's surface
     return [{ kind: object.kind, config: p.config, w, d, at: place.at, rotation: place.rotation, fits: t.attempt.ok, surface: p.deck, range }];
   });
 }

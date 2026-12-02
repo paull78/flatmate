@@ -68,11 +68,11 @@ describe("placementFit", () => {
   it("footprintFit skips the placements it is told to ignore", () => {
     // The night bed's own footprint: x 1.2 … 2.8, y 2.9 … 4.9.
     const quad = footprintQuad({ x: 2, y: 4.9 }, 1.6, 2, 0);
-    expect(footprintFit(doc, quad, "night", BED_HEIGHTS, null)).toEqual({ fits: false, reason: "object" });
-    expect(footprintFit(doc, quad, "night", BED_HEIGHTS, null, ["bed/night"])).toEqual({ fits: true, reason: null });
+    expect(footprintFit(doc, quad, "night", "bed", BED_HEIGHTS, null)).toEqual({ fits: false, reason: "object" });
+    expect(footprintFit(doc, quad, "night", "bed", BED_HEIGHTS, null, ["bed/night"])).toEqual({ fits: true, reason: null });
     // In "day" the sofa (y 4.0 … 4.9) is in the way; without it the night bed doesn't count there.
-    expect(footprintFit(doc, quad, "day", BED_HEIGHTS, null)).toEqual({ fits: false, reason: "object" });
-    expect(footprintFit(doc, quad, "day", BED_HEIGHTS, null, ["sofa/day"])).toEqual({ fits: true, reason: null });
+    expect(footprintFit(doc, quad, "day", "bed", BED_HEIGHTS, null)).toEqual({ fits: false, reason: "object" });
+    expect(footprintFit(doc, quad, "day", "bed", BED_HEIGHTS, null, ["sofa/day"])).toEqual({ fits: true, reason: null });
   });
 
   it("agrees with execute(placeObject) over a grid of positions (0.25 m steps) and angles 0°, 30°, 90°, 180° on a furnished studio with two layouts (AC-15)", () => {

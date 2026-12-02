@@ -63,7 +63,7 @@ function heights(zs: readonly number[], length: number, style: PlanStyle, zoom: 
  */
 export function sectionPicture(doc: Document, section: Section, layout: string, style: PlanStyle, zoom: number): SectionPicture {
   const frame = sectionFrame(section);
-  const items = view3dItems(doc, layout, null, NO_SELECTION, true); // walls beyond in their finishes, in every style (surfaces step 13)
+  const items = view3dItems(doc, layout, null, NO_SELECTION, true, true); // smoke ways through the roof (chimney.05); walls beyond in their finishes, in every style (surfaces step 13)
   const ceiling = ceilingHeight(doc);
   const roof = sectionRoofOf(doc, frame); // under a slope (roofs.14)
   const onLine = roof ? ceilingsInside(doc, frame, roof) : [ceiling];

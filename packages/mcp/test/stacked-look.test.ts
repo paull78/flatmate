@@ -29,7 +29,7 @@ describe("a window stacked over a door in look (sills step 05, AC-10)", () => {
   const scene = lookScene3d(stacked(), "s0", view);
   if ("refused" in scene) throw new Error(scene.refused);
   const img = look3dPixels(scene);
-  const cam = camera3d(scene.bounds, view);
+  const cam = camera3d(scene.bounds, scene.view); // the camera look drew with
   /** The colour at a point of the wall's inside face (y 0.1). */
   const at = (p: Point3): number[] => {
     const q = cam.project(p);

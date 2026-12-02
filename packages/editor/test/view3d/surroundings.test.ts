@@ -371,7 +371,7 @@ describe("On wheels' ground: the grass 0.75 m down, the house where it is (step 
     const withDoor = (doc: Document): Document =>
       withCommands(doc, { type: "addOpening", opId: "d", wall: wallBetween(doc, { x: 0, y: 0 }, { x: 6, y: 0 }), kind: "swing", offset: 2.6 });
     const docs: [string, Document][] = [["studio", withDoor(studioDoc())], ["loft", loftRoomDoc()], ["niches", nichesDoc()]];
-    const views: Angles3d[] = [DEFAULT_ANGLES, { yaw: 315, tilt: 10 }, { yaw: 45, tilt: 60 }, { yaw: 135, tilt: 90 }];
+    const views: Angles3d[] = [DEFAULT_ANGLES, { yaw: 315, tilt: 17.5 }, { yaw: 45, tilt: 60 }, { yaw: 135, tilt: 90 }]; // the lowest in perspective (camera3d.08)
     for (const [name, none] of docs) {
       const doc = set(none, "wheels");
       for (const angles of views) {

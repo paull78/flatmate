@@ -138,10 +138,10 @@ describe("a path across a platform's edge (AC-09)", () => {
       const at = { x: 3.0, y: cm / 100 };
       const shape = candidateShape("chair", at, 0.45, 0.45, 0);
       const heights = { h: 0.85, z: 0 };
-      const c = { state: "s0", ring: shape.ring, parts: shape.parts, heights, current: PLAT, ignore: ["c/p0"], centre: shape.centre };
+      const c = { state: "s0", kind: "chair", ring: shape.ring, parts: shape.parts, heights, current: PLAT, ignore: ["c/p0"], centre: shape.centre };
       const landed = landing(doc, c, levelOf(doc, null));
       const surface = landed.kind === "surface" ? landed.deck : null;
-      const fits = footprintFit(doc, shape.ring, "s0", heights, surface, ["c/p0"], shape.centre, undefined, null, shape.parts).fits;
+      const fits = footprintFit(doc, shape.ring, "s0", "chair", heights, surface, ["c/p0"], shape.centre, undefined, null, shape.parts).fits;
       const r = execute(doc, { type: "movePlacement", placementId: "c/p0", at, rotation: 0, deck: surface });
       expect({ cm, accepted: r.ok }).toEqual({ cm, accepted: fits });
       const tag = !fits ? "refused" : surface === PLAT ? "platform" : "floor";

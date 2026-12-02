@@ -1,8 +1,19 @@
 import type { Page } from "@playwright/test";
-import { camera3d, type Angles3d, type Bounds3, type Point3 } from "@fm/editor";
+import { camera3d, type Angles3d, type Bounds3, type Camera3dView, type Point3 } from "@fm/editor";
 
 // The 3D panel's pixels (real3d steps 04, 07): the WebGL picture fits a centred square of the panel's host, so a world
-// point lands where the editor's own camera puts it, at the angles the panel shows (its data-yaw and data-tilt).
+// point lands where the editor's own camera puts it, at the view the panel shows (its data-yaw, data-tilt, data-zoom,
+// data-pivot-x, data-pivot-y and data-projection; camera3d step 04).
+
+/** The camera's view the 3D panel shows. */
+export async function view3d(page: Page): Promise<Camera3dView> {
+  const panel = page.getByTestId("view3d-panel");
+  const read = (name: string): Promise<string | null> => panel.getAttribute(name);
+  const [angles, zoom, px, py, projection] = await Promise.all([angles3d(page), read("data-zoom"), read("data-pivot-x"), read("data-pivot-y"), read("data-projection")]);
+  if (zoom === null || (projection !== "perspective" && projection !== "orthographic")) throw new Error("the 3D panel shows no view");
+  const pivot = px === null || py === null || px === "" || py === "" ? null : { x: Number(px), y: Number(py) };
+  return { ...angles, pivot, zoom: Number(zoom), projection };
+}
 
 /** The camera's angles the 3D panel shows. */
 export async function angles3d(page: Page): Promise<Angles3d> {
@@ -43,13 +54,13 @@ export async function drag3d(page: Page, dx: number, dy: number, steps = 20): Pr
 }
 
 /**
- * The 3D panel at the angles it shows now: `at` gives the page point, unrounded, where a world point lands, and `square`
+ * The 3D panel at the view it shows now: `at` gives the page point, unrounded, where a world point lands, and `square`
  * the picture's square in page pixels.
  */
 export async function projector3d(page: Page, bounds: Bounds3): Promise<{ at: (p: Point3) => { x: number; y: number }; square: Square }> {
   const box = await host3d(page);
   const square = squareOf(box);
-  const camera = camera3d(bounds, await angles3d(page));
+  const camera = camera3d(bounds, await view3d(page));
   const at = (p: Point3): { x: number; y: number } => {
     const q = camera.project(p);
     return { x: box.x + box.width / 2 + (q.x * square.side) / 2, y: box.y + box.height / 2 - (q.y * square.side) / 2 };
@@ -57,7 +68,7 @@ export async function projector3d(page: Page, bounds: Bounds3): Promise<{ at: (p
   return { at, square };
 }
 
-/** The page point where world point `p` lands in the 3D panel, at the angles it shows. */
+/** The page point where world point `p` lands in the 3D panel, at the view it shows. */
 export async function screen3d(page: Page, bounds: Bounds3, p: Point3): Promise<{ x: number; y: number }> {
   const q = (await projector3d(page, bounds)).at(p);
   return { x: Math.floor(q.x), y: Math.floor(q.y) };

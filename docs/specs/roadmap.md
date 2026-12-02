@@ -4,8 +4,6 @@ What Flatmate does not do yet and is meant to: one paragraph per feature, with w
 
 ## Next, in this order
 
-**Fireplace and chimney.** A piece against a wall with its hearth in front, a firebox and a mantel, and a masonry chimney that rises through the ceiling and ends above the roof; the wood stove's flue goes out of the roof the same way, with a cap. To settle: whether the chimney is part of the piece or a column, and what a loft or beam over it does (a hole, or a refusal). The wood stove's `flue` (`packages/domain/src/kind-rows.ts`) is drawn only, up to what is over it; a chimney needs a solid that passes the ceiling and is cut by the roof's planes (`roofPlanes` in `packages/domain/src/roof.ts`), where every piece today must end below the ceiling.
-
 **The roof terrace and the A-frame.** A roof terrace cuts one slope down to an open floor, with a wall at the back, the slope's cheeks at the sides and a parapet at the eave. An A-frame is a gable whose slopes reach the floor, so its long sides are the roof. Out: dormers, opening sashes, a terrace on a flat roof. The ceiling row (`CEILING_ID`) holds one flat, shed or gable roof, cut only by roof windows ([roofs.md](roofs.md#roof-windows)), and `MIN_CEILING` (1 m, `packages/domain/src/ceiling.ts`) with `MAX_PITCH` (60°, `roof.ts`) keeps every eave at least 1 m up; an A-frame needs an eave at the floor and headroom refusals near it.
 
 **Pieces outside the walls.** An outdoor AC unit first (on a pad, or on brackets at an elevation), then gas bottles, a water tank and bins, standing against an outer wall's outside face, shared by every layout like an opening and listed under no room. Out: the line between the indoor and outdoor units, outdoor furniture. The fit rule (I10 in `packages/domain/src/queries/fit.ts`) keeps every piece inside one room or one deck; this group needs one exception to it, with a plain reason when the piece isn't against an outside face.
@@ -16,15 +14,17 @@ What Flatmate does not do yet and is meant to: one paragraph per feature, with w
 
 **Homes on several floors.** A storey is a level that carries rooms: its own walls, outer walls copied up once and never linked, the floor below as a reference, a height and a traced picture per floor, stairs between floors, stacked 3D, a sheet per floor and Claude on any floor. Built whole or not at all. To settle: how many floors, basements and split levels, and roofs over a stepped house. Levels come only from decks (`levels` in `packages/domain/src/queries/levels.ts`), and the ceiling and the underlay are one row each (`CEILING_ID`, `UNDERLAY_ID` in `packages/domain/src/model.ts`); floors need a level that owns walls and rooms, and a ceiling and a picture per floor.
 
-**3D zoom, pan and perspective, shadows and glass.** Zoom and pan in the 3D view, a perspective camera, lighting with shadows, and see-through glass for windows, a glass shower screen, a Glass guard and a sheer curtain. The camera in `packages/editor/src/view3d/camera3d.ts` is orthographic and framed on the walls' box so it never zooms or slides, and both 3D renderers draw opaque faces with a depth buffer; glass needs transparent faces drawn after the opaque ones, far to near, without writing depth.
+**3D shadows and glass.** Lighting with shadows, and see-through glass for windows, a glass shower screen, a Glass guard and a sheer curtain. Both 3D renderers draw opaque faces with a depth buffer and flat shading; glass needs transparent faces drawn after the opaque ones, far to near, without writing depth.
+
+**An eye-level 3D view.** Standing in a room, the eye placed on the plan. The eye stays outside today (`camera3d.ts`); inside needs clipping near the eye, bottom faces (`prism`, `slabPrism`), head soffits (`wallFaces`), a ceiling and no cutaway.
+
+**A clipping plane in 3D.** Everything above a height cut away, as the plan's cut. Cut solids need caps; sections clip faces already (`view3d/section-cut.ts`).
 
 ## Furniture and windows
 
 **Blinds on windows.** A roller, Roman or Venetian blind on a window's room side, beside the two dressings that exist (a sheer curtain and a roller-shutter box). It needs a third field on `Opening` (`model.ts`) next to `sheer` and `shutterBox`, read where `dressings` allows them in `packages/domain/src/opening-kinds.ts`.
 
 **Window dressings, the rest.** Curtains on doors, a curtain checked against pieces as a use zone, a casement's swing drawn through its sheer, a TV on a swing arm, a picture's image, and gallery walls. Each needs a field or a check on the opening or the hung piece it extends.
-
-**Lights hang from beams.** A ceiling light, pendant or fan under a beam or collar tie hangs from the beam's underside, as a real one is fixed to it, instead of colliding with it; today it needs a gap between beams (the notched cottage's table pendant sits between two collar ties). The height of a hung piece then depends on the layout (beams are pieces) and the kind (only lights), which reaches the ghost, the landing rule, the fan rule (I27), the 3D stem and sections.
 
 **Lights, the rest.** An arc floor lamp, a table lamp, a swing-arm wall light, a torchiere, a picture light, and more looks (a globe on a stem, a bowl or schoolhouse pendant, a lantern, a disc wall light, a barn light). An arc lamp reaches over a sofa, so it needs a collision footprint shaped like its base and arc, as an `ell`'s parts are; a table lamp needs "On top of" (Stacking helpers) to stand on a nightstand. More looks would be better carried by a stored look field on the light kinds (`light` in `packages/domain/src/kind-rows.ts`) than by more kinds, as a piece does not store its preset.
 

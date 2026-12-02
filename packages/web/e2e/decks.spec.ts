@@ -561,7 +561,10 @@ test("the tiny-house sample, start to finish: partition, loft and a mattress dro
   await expect3d(page, STUDIO, bedFront, STYLE_3D.floor, "by Day the floor where the bed stands at Night");
   await pill.last().click(); // Night: the flip slides the bed out
   await expect(page.getByTestId("state-name")).toHaveValue("Night");
-  await expect.poll(() => nearest3d(page, STUDIO, bedFront, [STYLE_3D.slots.linen.lit, STYLE_3D.slots.linen.shaded]), { message: "at Night the bed's front face" }).toBeLessThanOrEqual(14);
+  // At Night its mattress's top, 0.30 up: in perspective the front face's band (z 0.09–0.165) draws under 3 px here and
+  // reads mixed with its outlines (camera3d step 04), while the top is a broad face.
+  const bedTop: Point3 = { x: nightCentre.x, y: nightCentre.y, z: 0.3 };
+  await expect.poll(() => nearest3d(page, STUDIO, bedTop, [STYLE_3D.slots.linen.top]), { message: "at Night the bed's top" }).toBeLessThanOrEqual(14);
 
   // Claude's beat, through a real stdio MCP process: "add a 0.45 m platform under the window with a sofa on it". The
   // default deck (2.00 wide) can't hold the default sofa (2.10), and the sofa turns 180° to face the room.

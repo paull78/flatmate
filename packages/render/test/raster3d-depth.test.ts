@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { camera3d, hiddenWalls, lookScene3d, newell, sceneFaces, shellBounds, STYLE_3D, view3dItems, type Angles3d, type Bounds3, type Face3d, type Point3 } from "@fm/editor";
+import { camera3d, hiddenWalls, lookScene3d, lowestTilt, maxZoom, newell, sceneFaces, shellBounds, STYLE_3D, view3dItems, type Angles3d, type Bounds3, type Camera3d, type Camera3dView, type Face3d, type Point3 } from "@fm/editor";
 import { roomDoc, withCommands } from "@fm/editor/testing";
 import { raster3d, triangles3d, view3dUniform } from "../src/index";
 
@@ -25,31 +25,40 @@ function insideRing(ring: readonly [number, number][], u: number, v: number): bo
   return hit;
 }
 
-/** The colour the nearest front-facing face shows at clip (x, y), or the background; and that face. */
-function caster(faces: readonly Face3d[], matrix: readonly number[]) {
+/**
+ * The colour the nearest front-facing face shows at clip (x, y), or the background; and that face. A ray from the eye
+ * in perspective (rows 0 and 1 against row 3, the w), parallel rays in orthographic (row 3 is (0, 0, 0, 1)). With
+ * `cull` false, every face takes part and the hit says whether it was seen from its front (AC-06).
+ */
+function caster(faces: readonly Face3d[], cam: Camera3d, cull = true) {
+  const matrix = cam.matrix;
   const row = (r: number): Point3 => ({ x: matrix[4 * r] ?? 0, y: matrix[4 * r + 1] ?? 0, z: matrix[4 * r + 2] ?? 0 });
   const off = (r: number): number => matrix[4 * r + 3] ?? 0;
-  const [r0, r1, r2] = [row(0), row(1), row(2)];
+  const [r0, r1, r2, r3] = [row(0), row(1), row(2), row(3)];
   const back = { x: -r2.x, y: -r2.y, z: -r2.z };
+  const eye = cam.eye;
   const prepared = faces.flatMap((f) => {
     const n = newell(f.points);
-    if (dot(n, back) <= 1e-12) return []; // culled by winding
     const a = f.points[0];
     if (!a) return [];
+    const front = eye ? dot(n, { x: eye.x - a.x, y: eye.y - a.y, z: eye.z - a.z }) > 1e-12 : dot(n, back) > 1e-12;
+    if (cull && !front) return []; // culled by winding
     const [ax, ay, az] = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)];
     const flat = az >= ax && az >= ay ? (p: Point3): [number, number] => [p.x, p.y] : ay >= ax ? (p: Point3): [number, number] => [p.x, p.z] : (p: Point3): [number, number] => [p.y, p.z];
-    const xs = f.points.map((p) => dot(r0, p) + off(0));
-    const ys = f.points.map((p) => dot(r1, p) + off(1));
-    const box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; // its screen box
-    return [{ f, n, d: dot(n, a), flat, outer: f.points.map(flat), holes: f.holes.map((h) => h.map(flat)), box }];
+    const qs = f.points.map((p) => cam.project(p));
+    const box = { x0: Math.min(...qs.map((q) => q.x)), x1: Math.max(...qs.map((q) => q.x)), y0: Math.min(...qs.map((q) => q.y)), y1: Math.max(...qs.map((q) => q.y)) }; // its screen box
+    const behind = eye !== null && qs.some((q) => q.z <= 0); // its screen box isn't bounded by its corners: test every ray
+    return [{ f, n, d: dot(n, a), flat, outer: f.points.map(flat), holes: f.holes.map((h) => h.map(flat)), box, behind, front }];
   });
-  return (x: number, y: number): { face: Face3d; depth: number } | null => {
-    let best: { face: Face3d; depth: number } | null = null;
+  return (x: number, y: number): { face: Face3d; depth: number; front: boolean } | null => {
+    let best: { face: Face3d; depth: number; front: boolean } | null = null;
     for (const p of prepared) {
-      if (x < p.box.x0 || x > p.box.x1 || y < p.box.y0 || y > p.box.y1) continue;
-      // Solve r0·q = x − off0, r1·q = y − off1, n·q = d for q (Cramer's rule).
-      const rows = [r0, r1, p.n];
-      const rhs = [x - off(0), y - off(1), p.d];
+      if (!p.behind && (x < p.box.x0 || x > p.box.x1 || y < p.box.y0 || y > p.box.y1)) continue;
+      // Solve (r0 − x r3)·q = x off3 − off0, (r1 − y r3)·q = y off3 − off1, n·q = d for q (Cramer's rule).
+      const rx = { x: r0.x - x * r3.x, y: r0.y - x * r3.y, z: r0.z - x * r3.z };
+      const ry = { x: r1.x - y * r3.x, y: r1.y - y * r3.y, z: r1.z - y * r3.z };
+      const rows = [rx, ry, p.n];
+      const rhs = [x * off(3) - off(0), y * off(3) - off(1), p.d];
       const det = (m: Point3[]): number => dot(m[0] ?? r0, { x: (m[1] ?? r0).y * (m[2] ?? r0).z - (m[1] ?? r0).z * (m[2] ?? r0).y, y: (m[1] ?? r0).z * (m[2] ?? r0).x - (m[1] ?? r0).x * (m[2] ?? r0).z, z: (m[1] ?? r0).x * (m[2] ?? r0).y - (m[1] ?? r0).y * (m[2] ?? r0).x });
       const D = det(rows);
       if (Math.abs(D) < 1e-12) continue;
@@ -58,19 +67,21 @@ function caster(faces: readonly Face3d[], matrix: readonly number[]) {
       const [u, v] = p.flat(q);
       if (!insideRing(p.outer, u, v) || p.holes.some((h) => insideRing(h, u, v))) continue;
       const depth = dot(r2, q) + off(2);
-      if (best === null || depth < best.depth) best = { face: p.f, depth };
+      if (eye && depth <= 0) continue; // behind the eye
+      // Back-to-back faces (a window's two panes) tie: the one seen from its front wins the tie, as culling would pick it.
+      if (best === null || depth < best.depth - 1e-9 || (depth <= best.depth + 1e-9 && p.front && !best.front)) best = { face: p.f, depth, front: p.front };
     }
     return best;
   };
 }
 
-function check(label: string, faces: Face3d[], bounds: Bounds3, angles: Angles3d, background = STYLE_3D.background): { checked: number; wrong: string[] } {
+function check(label: string, faces: Face3d[], bounds: Bounds3, angles: Angles3d | Camera3dView, background = STYLE_3D.background): { checked: number; wrong: string[] } {
   const cam = camera3d(bounds, angles);
   const view = view3dUniform(bounds, angles);
   const tris = triangles3d(faces, STYLE_3D.edge);
   const bare = raster3d({ fill: tris.fill, edges: new Float32Array(0) }, view, SIZE, background);
   const full = raster3d(tris, view, SIZE, background);
-  const cast = caster(faces, cam.matrix);
+  const cast = caster(faces, cam);
   const toClip = (px: number): number => (px / SIZE) * 2 - 1;
   const colour = (img: { pixels: Uint8Array }, i: number, j: number): string => `#${[0, 1, 2].map((c) => (img.pixels[4 * (j * SIZE + i) + c] ?? 0).toString(16).padStart(2, "0")).join("")}`;
   /** The one face all four 2×2 samples of pixel (i, j) hit, undefined when they differ, null for the background. */
@@ -80,7 +91,7 @@ function check(label: string, faces: Face3d[], bounds: Bounds3, angles: Angles3d
   };
   const wrong: string[] = [];
   let checked = 0;
-  const at = `${label} yaw ${angles.yaw} tilt ${angles.tilt}`;
+  const at = `${label} yaw ${angles.yaw} tilt ${angles.tilt}${"projection" in angles ? ` ${angles.projection} zoom ${angles.zoom}` : ""}`;
   for (let j = 1; j < SIZE; j += STEP) {
     for (let i = 1; i < SIZE; i += STEP) {
       const face = covering(i, j);
@@ -164,6 +175,48 @@ describe("raster3d's depth against a ray caster (AC-09)", () => {
       expect(checked).toBeGreaterThan(ANGLES.length * 2000);
       expect(wrong.slice(0, 8)).toEqual([]);
     }, 60_000);
+
+    it(`${label}: in perspective, every sample away from an edge shows the nearest face's colour (camera3d step 02)`, () => {
+      const wrong: string[] = [];
+      let checked = 0;
+      const s0 = scene(doc, 225);
+      const off = { x: s0.bounds.min.x + 0.3 * (s0.bounds.max.x - s0.bounds.min.x), y: s0.bounds.min.y + 0.6 * (s0.bounds.max.y - s0.bounds.min.y) };
+      const views: Camera3dView[] = [
+        { yaw: 225, tilt: 35, pivot: null, zoom: 1, projection: "perspective" },
+        { yaw: 300, tilt: 20, pivot: off, zoom: 2, projection: "perspective" },
+        { yaw: 45, tilt: 90, pivot: null, zoom: 3, projection: "perspective" },
+      ];
+      for (const view of views) {
+        const s = scene(doc, view.yaw);
+        const r = check(label, s.faces, s.bounds, view);
+        checked += r.checked;
+        wrong.push(...r.wrong);
+      }
+      expect(checked).toBeGreaterThan(views.length * 1500);
+      expect(wrong.slice(0, 8)).toEqual([]);
+    }, 60_000);
+
+    it(`${label}: at the lowest tilt in perspective, every ray's first hit is a face seen from its front (AC-06)`, () => {
+      const behind: string[] = [];
+      let hits = 0;
+      for (const yaw of [225, 45, 300]) {
+        const s = scene(doc, yaw);
+        for (const zoom of [1, maxZoom(s.bounds, null)]) {
+          const view: Camera3dView = { yaw, tilt: lowestTilt("perspective"), pivot: null, zoom, projection: "perspective" };
+          const cast = caster(s.faces, camera3d(s.bounds, view), false);
+          for (let j = 0; j < SIZE; j += 3 * STEP) {
+            for (let i = 0; i < SIZE; i += 3 * STEP) {
+              const hit = cast((i / SIZE) * 2 - 1, 1 - (j / SIZE) * 2);
+              if (hit === null) continue;
+              hits++;
+              if (!hit.front) behind.push(`yaw ${yaw} zoom ${zoom.toFixed(2)} at ${i},${j}: ${hit.face.owner}`);
+            }
+          }
+        }
+      }
+      expect(hits).toBeGreaterThan(200);
+      expect(behind.slice(0, 8)).toEqual([]);
+    }, 60_000);
   }
 
   it("a house on wheels, its ground and trailer, at tilt 10° (surroundings step 10)", () => {
@@ -181,10 +234,10 @@ describe("raster3d's depth against a ray caster (AC-09)", () => {
     let checked = 0;
     for (const [label, doc] of docs) {
       for (const yaw of [225, 45, 300, 0]) {
-        const look = lookScene3d(doc, "s0", { yaw, tilt: 10 });
+        const look = lookScene3d(doc, "s0", { yaw, tilt: 10 }, undefined, false, "orthographic"); // tilt 10: the orthographic oracle's case
         if ("refused" in look) throw new Error(look.refused);
         expect(look.faces.filter((f) => f.owner.startsWith("trailer/")).length).toBeGreaterThan(0);
-        const r = check(`${label} on wheels`, look.faces, look.bounds, look.angles, look.background);
+        const r = check(`${label} on wheels`, look.faces, look.bounds, look.view, look.background);
         checked += r.checked;
         wrong.push(...r.wrong);
       }

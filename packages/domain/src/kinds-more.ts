@@ -2,7 +2,7 @@ import type { Arms } from "./arms";
 import { ALL, FRONT, FULL_SIDES, NONE, SEATED_HEIGHT, WORKTOP_HEIGHT, one, plain, type ObjectKind } from "./kind-rows";
 import { SEATED_REACH } from "./sets";
 import { STAIR_RULES } from "./stairs";
-import { CANDLE_SCONCE_PRESETS, FLOOR_LAMP_PRESETS, TRIPOD_LAMP_PRESETS, WALL_LIGHT_PRESETS, CEILING_FAN_PRESETS, CEILING_LIGHT_PRESETS, LINEAR_PENDANT_PRESETS, DOME_PENDANT_PRESETS, GLOBE_PENDANT_PRESETS, TRACK_LIGHT_PRESETS, CLOCK_PRESETS, COAT_HOOKS_PRESETS, COAT_STAND_PRESETS, GLASS_CABINET_PRESETS, MIRROR_PRESETS, PEGBOARD_PRESETS, PICTURE_PRESETS, TOWEL_RAIL_PRESETS, WALL_TV_PRESETS, BAR_TABLE_PRESETS, BEAM_PRESETS, BENCH_PRESETS, COOKER_HOOD_PRESETS, CORNER_COUNTER_PRESETS, CORNER_DESK_PRESETS, CORNER_SOFA_PRESETS, CORNER_WARDROBE_PRESETS, ELECTRIC_FIREPLACE_PRESETS, FERN_PRESETS, PALM_PRESETS, PLANT_PRESETS, RADIATOR_PRESETS, ROSETTE_PRESETS, ROUND_RUG_PRESETS, RUG_PRESETS, WHEEL_WELL_PRESETS, SEATED_DINING_PRESETS, SEATED_ROUND_PRESETS, RANGE_PRESETS, STOOL_PRESETS, STORAGE_CHEST_PRESETS, TALL_PANTRY_PRESETS, VANITY_PRESETS, WALL_UNIT_PRESETS, WOOD_STOVE_PRESETS } from "./presets";
+import { CANDLE_SCONCE_PRESETS, FLOOR_LAMP_PRESETS, TRIPOD_LAMP_PRESETS, WALL_LIGHT_PRESETS, CEILING_FAN_PRESETS, CEILING_LIGHT_PRESETS, LINEAR_PENDANT_PRESETS, DOME_PENDANT_PRESETS, GLOBE_PENDANT_PRESETS, TRACK_LIGHT_PRESETS, CLOCK_PRESETS, COAT_HOOKS_PRESETS, COAT_STAND_PRESETS, GLASS_CABINET_PRESETS, MIRROR_PRESETS, PEGBOARD_PRESETS, PICTURE_PRESETS, TOWEL_RAIL_PRESETS, WALL_TV_PRESETS, BAR_TABLE_PRESETS, BEAM_PRESETS, BENCH_PRESETS, COOKER_HOOD_PRESETS, CORNER_COUNTER_PRESETS, CORNER_DESK_PRESETS, CORNER_SOFA_PRESETS, CORNER_WARDROBE_PRESETS, ELECTRIC_FIREPLACE_PRESETS, FERN_PRESETS, FIREPLACE_PRESETS, PALM_PRESETS, PLANT_PRESETS, RADIATOR_PRESETS, ROSETTE_PRESETS, ROUND_RUG_PRESETS, RUG_PRESETS, WHEEL_WELL_PRESETS, SEATED_DINING_PRESETS, SEATED_ROUND_PRESETS, RANGE_PRESETS, STOOL_PRESETS, STORAGE_CHEST_PRESETS, TALL_PANTRY_PRESETS, VANITY_PRESETS, WALL_UNIT_PRESETS, WOOD_STOVE_PRESETS } from "./presets";
 
 // More object kinds, spread after the core rows into OBJECT_KINDS (kinds.ts). Rows are built from ./kind-rows and
 // ./presets only, never from a value of kinds.ts: this module runs before kinds.ts has built its table.
@@ -58,7 +58,7 @@ export const MORE_KINDS: readonly ObjectKind[] = [
   { id: "electricFireplace", label: "Electric fireplace", configs: one(1, 0.2, null, 0.55, 0.3), ...plain(NONE), presets: ELECTRIC_FIREPLACE_PRESETS, semanticClass: "IfcSpaceHeater USERDEFINED" },
   { id: "wallUnit", label: "Wall unit", configs: one(0.8, 0.2, null, 0.28, 2), ...plain(NONE), presets: WALL_UNIT_PRESETS, semanticClass: "IfcUnitaryEquipment USERDEFINED" },
   // A wood stove on its hearth, the hearth its footprint, its flue drawn in 3D to what is over it (pieces.04, .08).
-  { id: "woodStove", label: "Wood stove", configs: one(0.75, 0.75, 0.3, 0.65), ...plain(FRONT), presets: WOOD_STOVE_PRESETS, semanticClass: "IfcSpaceHeater USERDEFINED", flue: true },
+  { id: "woodStove", label: "Wood stove", configs: one(0.75, 0.75, 0.3, 0.65), ...plain(FRONT), presets: WOOD_STOVE_PRESETS, semanticClass: "IfcSpaceHeater USERDEFINED", flue: "pipe" },
   // A wheel well (trailer.07, .11): the trailer's tyres rising into the room, part of the house, in every layout.
   { id: "wheelWell", label: "Wheel well", configs: one(1.8, 0.4, null, 0.35), ...plain(NONE), presets: WHEEL_WELL_PRESETS, semanticClass: "IfcBuildingElementProxy USERDEFINED", front: false, well: true },
   // A beam (beams.02, .03): hung from what is over it, its ends into walls, in every layout; its width is its length.
@@ -87,4 +87,6 @@ export const MORE_KINDS: readonly ObjectKind[] = [
   { id: "candleSconce", label: "Candle sconce", configs: one(0.15, 0.18, null, 0.35, 1.6), ...plain(NONE), presets: CANDLE_SCONCE_PRESETS, semanticClass: "IfcLightFixture POINTSOURCE", front: false, light: "wall" },
   { id: "floorLamp", label: "Floor lamp", configs: one(0.4, 0.4, null, 1.6), ...plain(NONE), presets: FLOOR_LAMP_PRESETS, semanticClass: "IfcLightFixture POINTSOURCE", outline: "round", front: false, light: "floor" },
   { id: "tripodLamp", label: "Tripod lamp", configs: one(0.55, 0.55, null, 1.55), ...plain(NONE), presets: TRIPOD_LAMP_PRESETS, semanticClass: "IfcLightFixture POINTSOURCE", outline: "round", front: false, light: "floor" },
+  // A masonry fireplace (chimney.04): its breast and hearth fitted as any piece, its stack drawn above it (chimney.01, .09).
+  { id: "fireplace", label: "Fireplace", configs: one(1.5, 0.9, 0.3, 1.2), ...plain(FRONT), presets: FIREPLACE_PRESETS, semanticClass: "IfcSpaceHeater USERDEFINED", flue: "stack" },
 ];

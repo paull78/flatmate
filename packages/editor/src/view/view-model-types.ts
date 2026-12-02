@@ -170,7 +170,7 @@ export type ViewModel = {
   frames: FramesView;
   sectionMarks: boolean | null; // this viewer's switch for the marks on screen; null with no section to hide
   // outside: the switch is Outside under a flat ceiling (inherit step 07): on, it hides no wall and draws no roof.
-  view3d: { open: boolean; size: "corner" | "split"; yaw: number; tilt: number; roof: boolean | null; outside: boolean; layout: string; surroundings: SurroundingsMenu } | null; // roof: the Roof switch, null with no roof to show (roofs.13) // the 3D panel's header, or its chip when closed; null without a drawing
+  view3d: { open: boolean; size: "corner" | "split"; yaw: number; tilt: number; pivot: { x: number; y: number } | null; zoom: number; projection: "perspective" | "orthographic"; roof: boolean | null; lofts: boolean | null; outside: boolean; layout: string; surroundings: SurroundingsMenu } | null; // roof: the Roof switch, null with no roof to show (roofs.13) // the 3D panel's header, or its chip when closed; null without a drawing
   sectionStrip: SectionStrip | null; // null while closed
   // The Underlay section (import.06): with nothing selected, whether a picture is there, whether shared edits are
   // possible, and this viewer's fade and show/hide; null otherwise. Never the picture itself.

@@ -70,7 +70,7 @@ describe("retired kinds in a stored drawing (furnish.19, AC-16)", () => {
     expect(kindField(wardrobe)?.options?.map((o) => o.value).filter((v) => v !== "wardrobe")).toEqual([
       "bed", "mattress", "loftBed", "sofa", "armchair", "coffeeTable", "roundTable", "desk", "hobUnit", "sinkUnit", "counter", "fridge", "dishwasher", "ovenColumn", "wallCabinet",
       "toilet", "bidet", "washbasin", "cornerBasin", "showerTray", "cornerShower", "bathtub", "washingMachine",
-      "drawers", "nightstand", "chair", "shelf", "tvUnit", "block", "roundBlock", "cornerBlock", "plant", "cot", "radiator", "towelRail", "rug", "roundRug", "vanityUnit", "palm", "fern", "rosette", "range", "cookerHood", "tallPantry", "stool", "barTable", "bench", "storageChest", "electricFireplace", "wallUnit", "woodStove", "picture", "mirror", "clock", "wallTv", "pegboard", "coatHooks", "coatStand", "glassCabinet", "halfGlassCabinet", // no L kind (catalog.28)
+      "drawers", "nightstand", "chair", "shelf", "tvUnit", "block", "roundBlock", "cornerBlock", "plant", "cot", "radiator", "towelRail", "rug", "roundRug", "vanityUnit", "palm", "fern", "rosette", "range", "cookerHood", "tallPantry", "stool", "barTable", "bench", "storageChest", "electricFireplace", "wallUnit", "woodStove", "picture", "mirror", "clock", "wallTv", "pegboard", "coatHooks", "coatStand", "glassCabinet", "halfGlassCabinet", "fireplace", // no L kind (catalog.28)
     ]);
 
     const shell = FakeShell.withDocument(stored);

@@ -1,7 +1,7 @@
 import type { EntityKey, Point } from "@fm/protocol";
-import { boxOf, convexOverlap, type Box } from "../geometry";
+import { boxOf, convexOverlap, inConvex, type Box } from "../geometry";
 import { sortedIds, wallFrame } from "../graph";
-import type { OrCeiling } from "../kinds";
+import { isBeam, kindOf, lightOf, type OrCeiling } from "../kinds";
 import { memo } from "../memo";
 import { CEILING_ID, DEFAULT_CEILING, EPS, FLOOR_BASE, type Deck, type Document, type Placement } from "../model";
 import { DECK_THICKNESS } from "../presets";
@@ -94,13 +94,44 @@ export function surfaceTop(doc: Document, deck: string | null): number {
   return row?.top ?? 0;
 }
 
+/** Whether a kind's pieces hang from beams too (beamlights.01, .06): a light of the "ceiling" or "fan" family. */
+function hangsFromBeams(kind: string | undefined): boolean {
+  const family = kind === undefined ? null : lightOf(kind);
+  return family === "ceiling" || family === "fan";
+}
+
+/** A beam as what a light hangs from: its footprint and its range. */
+type BeamOver = { ring: readonly Point[]; range: Range };
+
 /**
- * What a piece hung from the ceiling hangs from (beams.06): the lowest of the ceiling over `ring` and the underside of
- * each loft whose slab overlaps it, other than `surface`, above `surface`'s top. A loft is a hollow deck that is a level,
- * its top at or above the floor's cut (levels.02); a hollow platform below the cut is not (beams.21). A beam under a
- * loft's edge hangs from the loft; a collar tie under a gable from the slopes over its ends (beams.07).
+ * Every beam once per drawing (beamlights.05): a beam is linked in every layout (`inEveryLayout`, and `link.ts` refuses
+ * to unlink one), so one placement of each beam object stands for all of them and no layout enters the height rule. A
+ * beam's own range reads no beams, so this can't loop.
  */
-export function overheadOver(doc: Document, ring: readonly Point[], surface: string | null): number {
+const beamsOf = memo((doc: Document): readonly BeamOver[] => {
+  const seen = new Set<string>();
+  const out: BeamOver[] = [];
+  for (const id of sortedIds(doc.placements)) {
+    const p = doc.placements[id];
+    const object = p && doc.objects[p.object];
+    if (!p || !object || !isBeam(object.kind) || seen.has(p.object)) continue;
+    const ring = fitShapes(doc).get(id);
+    const range = placementRange(doc, id);
+    if (!ring || !range) continue;
+    seen.add(p.object);
+    out.push({ ring, range });
+  }
+  return out;
+});
+
+/**
+ * What a piece of `kind` hung from the ceiling hangs from (beams.06): the lowest of the ceiling over `ring` and the
+ * underside of each loft whose slab overlaps it, other than `surface`, above `surface`'s top. A loft is a hollow deck
+ * that is a level, its top at or above the floor's cut (levels.02); a hollow platform below the cut is not (beams.21).
+ * A beam under a loft's edge hangs from the loft; a collar tie under a gable from the slopes over its ends (beams.07).
+ * A hung light or fan also hangs from the underside of any beam whose footprint overlaps its own (beamlights.02).
+ */
+function overheadOver(doc: Document, kind: string | undefined, ring: readonly Point[], surface: string | null): number {
   let low = ceilingOver(doc, ring);
   const base = surfaceTop(doc, surface);
   let cut: number | null = null; // the floor's cut, worked out only when a hollow deck needs it
@@ -113,25 +144,78 @@ export function overheadOver(doc: Document, ring: readonly Point[], surface: str
     if (under <= base + EPS || under >= low) continue;
     if ((slabs(doc).get(id)?.cells ?? []).some((cell) => convexOverlap(cell, ring))) low = under;
   }
+  if (!hangsFromBeams(kind)) return low;
+  for (const beam of beamsOf(doc)) {
+    const under = beam.range.bottom;
+    if (under <= base + EPS || under >= low) continue;
+    if (convexOverlap(beam.ring, ring)) low = under;
+  }
   return low;
 }
 
 /**
- * The range of a box with these heights over `ring`, standing on `surface` (a deck's ID, or null for the floor): a
- * numeric elevation is measured from the surface's top; "ceiling" hangs it from what is over it (`overheadOver`): the
- * lowest ceiling over the ring, or a loft's underside over it (beams.06, which changes decks.04's "whatever it stands on").
+ * The range of a piece of `kind` with these heights over `ring`, standing on `surface` (a deck's ID, or null for the
+ * floor): a numeric elevation is measured from the surface's top; "ceiling" hangs it from what is over it
+ * (`overheadOver`): the lowest ceiling over the ring, a loft's underside over it (beams.06, which changes decks.04's
+ * "whatever it stands on"), or, for a hung light, a beam's underside over it (beamlights.02). The kind is required:
+ * callers pass the kind they hold, and the rule of which kinds hang from beams stays here (beamlights.06); undefined
+ * is a plain box with no kind, as `candidateShape`'s.
  */
-export function rangeOf(doc: Document, heights: Heights, ring: readonly Point[], surface: string | null): Range {
-  const bottom = heights.z === "ceiling" ? overheadOver(doc, ring, surface) - heights.h : surfaceTop(doc, surface) + heights.z;
+export function rangeOf(doc: Document, kind: string | undefined, heights: Heights, ring: readonly Point[], surface: string | null): Range {
+  const bottom = heights.z === "ceiling" ? overheadOver(doc, kind, ring, surface) - heights.h : surfaceTop(doc, surface) + heights.z;
   return { bottom, top: bottom + heights.h };
 }
 
+/** m: the roof slab's thickness over the ceiling's planes (roofs.md), drawn in 3D and above which a smoke way rises. */
+export const ROOF_THICKNESS = 0.15;
+/** m: how far a chimney or flue rises above the roof's top where it leaves it (chimney.05): the common 3 ft. */
+export const CHIMNEY_ABOVE_ROOF = 0.9;
+
+/**
+ * Where a smoke way ends when the roof is drawn (chimney.05, .08): the roof's top over its `centre` (the ceiling there
+ * plus ROOF_THICKNESS) plus CHIMNEY_ABOVE_ROOF, through any loft or beam (chimney.03). A view drawing no roof ends it at
+ * `stemTopOver` instead: which one is the view's choice, never the domain's.
+ */
+export function chimneyTop(doc: Document, centre: Point): number {
+  return ceilingOver(doc, [centre]) + ROOF_THICKNESS + CHIMNEY_ABOVE_ROOF;
+}
+
+/** Float noise between a piece's top and what it hangs from, as the editor's stem took it (lights.16). */
+const STEM_NOISE = 1e-9;
+
+/**
+ * Where a stem from the top of a piece of `kind` ends (pieces.04, .08; lights.08, .16), a smoke way or a hung light's
+ * rod. A smoke way (a kind with a `flue`) goes through any loft and beam to the ceiling or roof over its `centre`
+ * (chimney.16). A hung light's rod ends at the lowest of the ceiling or roof over its centre and the underside of each
+ * deck over the centre that lies at or above its `top`, or of a beam over the centre (beamlights.07), so the rod is
+ * fixed to the beam; a light dropped by a beam its centre is clear of keeps a rod up to the ceiling. Drawn only, never
+ * fitted.
+ */
+export function stemTopOver(doc: Document, kind: string, centre: Point, top: number): number {
+  let low = ceilingOver(doc, [centre]);
+  if (kindOf(kind)?.flue != null) return low;
+  for (const id of sortedIds(doc.decks)) {
+    const deck = doc.decks[id];
+    if (!deck) continue;
+    const under = deckRange(deck).bottom;
+    if (under < top - STEM_NOISE || under >= low) continue;
+    if ((slabs(doc).get(id)?.cells ?? []).some((cell) => inConvex(centre, cell, EPS))) low = under;
+  }
+  if (!hangsFromBeams(kind)) return low;
+  for (const beam of beamsOf(doc)) {
+    const under = beam.range.bottom;
+    if (under < top - STEM_NOISE || under >= low) continue;
+    if (inConvex(centre, beam.ring, EPS)) low = under;
+  }
+  return low;
+}
+
 /** A placement and its object's stored heights for the configuration it shows, or null for an unknown or broken one. */
-function placed(doc: Document, placementId: string): { p: Placement; heights: Heights } | null {
+function placed(doc: Document, placementId: string): { p: Placement; kind: string; heights: Heights } | null {
   const p = Object.hasOwn(doc.placements, placementId) ? doc.placements[placementId] : undefined;
   const object = p && doc.objects[p.object];
   const heights = p && object ? heightsOf(object, p.config) : null;
-  return p && heights ? { p, heights } : null;
+  return p && object && heights ? { p, kind: object.kind, heights } : null;
 }
 
 /**
@@ -142,9 +226,9 @@ export function placementRange(doc: Document, placementId: string): Range | null
   const found = placed(doc, placementId);
   const ring = fitShapes(doc).get(placementId);
   if (!found || !ring) return null;
-  const { p, heights } = found;
+  const { p, kind, heights } = found;
   if (p.deck !== null && !Object.hasOwn(doc.decks, p.deck)) return null;
-  return rangeOf(doc, heights, ring, p.deck);
+  return rangeOf(doc, kind, heights, ring, p.deck);
 }
 
 /** A placement's stored elevation for the configuration it shows, relative to its surface (decks.16); null for none. */

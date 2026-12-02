@@ -115,6 +115,7 @@ describe("kind columns", () => {
       ["glassCabinet", front], ["halfGlassCabinet", front],
       ["ceilingLight", none], ["globePendant", none], ["domePendant", none], ["linearPendant", none], ["trackLight", none], ["ceilingFan", none],
       ["wallLight", none], ["candleSconce", none], ["floorLamp", none], ["tripodLamp", none],
+      ["fireplace", front],
     ]);
   });
 
@@ -259,7 +260,7 @@ describe("semantic class, outline and retired (furnish.19, .22)", () => {
       pegboard: "IfcFurnishingElement USERDEFINED", coatHooks: "IfcFurnishingElement USERDEFINED", coatStand: "IfcFurniture USERDEFINED",
       glassCabinet: "IfcFurniture USERDEFINED", halfGlassCabinet: "IfcFurniture USERDEFINED",
       ceilingLight: "IfcLightFixture POINTSOURCE", globePendant: "IfcLightFixture POINTSOURCE", domePendant: "IfcLightFixture POINTSOURCE", linearPendant: "IfcLightFixture POINTSOURCE", trackLight: "IfcLightFixture DIRECTIONSOURCE", ceilingFan: "IfcFan PROPELLORFAN",
-      wallLight: "IfcLightFixture POINTSOURCE", candleSconce: "IfcLightFixture POINTSOURCE", floorLamp: "IfcLightFixture POINTSOURCE", tripodLamp: "IfcLightFixture POINTSOURCE",
+      wallLight: "IfcLightFixture POINTSOURCE", candleSconce: "IfcLightFixture POINTSOURCE", floorLamp: "IfcLightFixture POINTSOURCE", tripodLamp: "IfcLightFixture POINTSOURCE", fireplace: "IfcSpaceHeater USERDEFINED",
       kitchenBlock: "IfcFurniture USERDEFINED", hobUnit: "IfcElectricAppliance ELECTRICCOOKER", sinkUnit: "IfcSanitaryTerminal SINK",
       counter: "IfcFurniture USERDEFINED", fridge: "IfcElectricAppliance FRIDGE_FREEZER", dishwasher: "IfcElectricAppliance DISHWASHER",
       ovenColumn: "IfcElectricAppliance ELECTRICCOOKER", bathroomBlock: "IfcFurniture USERDEFINED",
@@ -281,7 +282,7 @@ describe("semantic class, outline and retired (furnish.19, .22)", () => {
     expect(OBJECT_KINDS.filter((k) => k.retired).map((k) => k.id)).toEqual(["kitchenBlock", "bathroomBlock"]);
     expect(kindOf("kitchenBlock")?.configs).toMatchObject([{ id: "standard", label: "Standard", w: 2.4, d: 0.6, zone: 1 }]);
     expect(kindOf("bathroomBlock")?.configs).toMatchObject([{ id: "standard", label: "Standard", w: 1.8, d: 1.5, zone: 0.6 }]);
-    expect(OBJECT_KINDS).toHaveLength(98);
+    expect(OBJECT_KINDS).toHaveLength(99);
   });
 
   it("every kind draws a rectangle outline but the round table and set, the corner basin, the corner shower, the round and corner blocks, the corner kinds, the plant and the round rug", () => {
@@ -352,7 +353,7 @@ describe("default heights", () => {
       range: floor(0.9), cookerHood: [[0.9, "ceiling"]], tallPantry: floor(2.1), stool: floor(0.75), barTable: floor(1.05), bench: floor(0.45), storageChest: floor(0.5), electricFireplace: [[0.55, 0.3]], wallUnit: [[0.28, 2]], wheelWell: floor(0.35), beam: [[0.2, "ceiling"]], woodStove: floor(0.65),
       picture: [[0.73, 1.15]], mirror: [[0.8, 1.1]], clock: [[0.3, 1.8]], wallTv: [[0.72, 1]], pegboard: [[0.6, 1]], coatHooks: [[0.12, 1.6]], coatStand: floor(1.75), glassCabinet: floor(2.02), halfGlassCabinet: floor(2.02),
       ceilingLight: [[0.12, "ceiling"]], globePendant: [[0.8, "ceiling"]], domePendant: [[0.8, "ceiling"]], linearPendant: [[0.8, "ceiling"]], trackLight: [[0.15, "ceiling"]], ceilingFan: [[0.4, "ceiling"]],
-      wallLight: [[0.22, 1.7]], candleSconce: [[0.35, 1.6]], floorLamp: floor(1.6), tripodLamp: floor(1.55),
+      wallLight: [[0.22, 1.7]], candleSconce: [[0.35, 1.6]], floorLamp: floor(1.6), tripodLamp: floor(1.55), fireplace: floor(1.2),
       foldingTable: [[0.75, 0], [0.75, 0]], extendingTable: [[0.75, 0], [0.75, 0]], tvUnit: floor(1.2), nightstand: floor(0.6),
       hobUnit: floor(0.9), sinkUnit: floor(0.9), counter: floor(0.9), dishwasher: floor(0.9), kitchenBlock: floor(0.9),
       fridge: floor(1.9), ovenColumn: floor(2.15), wallCabinet: [[0.75, 1.4]], toilet: floor(0.42), bidet: floor(0.42),

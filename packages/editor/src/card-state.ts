@@ -4,7 +4,7 @@ import type { WorkspaceEvent } from "./ports/events";
 import type { Host } from "./ports/host";
 import type { CardDrawing, EditorState, Step } from "./state";
 import { ORBIT_DEG_PER_PX, wrapped } from "./view3d-state";
-import { DEFAULT_ANGLES, TILT_MAX, TILT_MIN } from "./view3d/camera3d";
+import { clampTilt, DEFAULT_ANGLES } from "./view3d/camera3d";
 
 // The project cards' per-viewer state (cycle cards): the fetched drawings, the hovered card's angles and each card's chosen layout.
 
@@ -45,7 +45,7 @@ export function withCardOrbit(state: EditorState, dx: number, dy: number, width:
   const w = state.workspace;
   if (w.hover === null || !(width > 0)) return state;
   const yaw = wrapped(w.hover.yaw - (dx / width) * 360);
-  const tilt = Math.min(TILT_MAX, Math.max(TILT_MIN, w.hover.tilt + ORBIT_DEG_PER_PX * dy));
+  const tilt = clampTilt("perspective", w.hover.tilt + ORBIT_DEG_PER_PX * dy); // cards draw in perspective (camera3d.02, .08)
   return { ...state, workspace: { ...w, hover: { ...w.hover, yaw, tilt } } };
 }
 

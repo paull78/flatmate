@@ -14,7 +14,7 @@ const withDesk = (x: number): Document =>
 const STAIR = { kind: "openStair", at: { x: 1.9, y: 2 }, rotation: 90, w: 0.9, d: 2.99, riser: null };
 const previews = (doc: Document): boolean => {
   const { ring, centre } = candidateShape(STAIR.kind, STAIR.at, STAIR.w, STAIR.d, STAIR.rotation);
-  return footprintFit(doc, ring, "s0", { h: 2.15, z: 0 }, null, [], centre, STAIR).fits;
+  return footprintFit(doc, ring, "s0", STAIR.kind, { h: 2.15, z: 0 }, null, [], centre, STAIR).fits;
 };
 const commits = (doc: Document): boolean =>
   execute(doc, { type: "placeObject", opId: "st", state: "s0", object: { kind: "openStair" }, at: STAIR.at, rotation: STAIR.rotation, deck: null }).ok;
@@ -35,6 +35,6 @@ describe("footprintFit with a moving open stair", () => {
   it("without the moving stair the preview is the box and refuses the desk under the high end (the old preview)", () => {
     const doc = withDesk(2.6);
     const { ring, centre } = candidateShape(STAIR.kind, STAIR.at, STAIR.w, STAIR.d, STAIR.rotation);
-    expect(footprintFit(doc, ring, "s0", { h: 2.15, z: 0 }, null, [], centre).fits).toBe(false);
+    expect(footprintFit(doc, ring, "s0", STAIR.kind, { h: 2.15, z: 0 }, null, [], centre).fits).toBe(false);
   });
 });

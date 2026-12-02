@@ -6,7 +6,7 @@ The 3D view shows the drawing; the plan edits it. This document covers what the 
 
 - **Read-only.** Clicks and drags in the panel never reach the plan; nothing is selected in 3D. Pieces and decks selected on the plan draw in the selection blue.
 - **Built from plan shape and height range.** Rooms' floors, each wall's mitred outline and range, each opening's range (`openingRange`), decks, guard runs, and each piece's drawn shape, pose and range in the viewed layout. Nothing is stored for 3D.
-- **Per viewer.** `View3dState` in `packages/editor/src/view3d-state.ts` is `{ open, size, yaw, tilt, roof }`, starting as `CLOSED_3D`, never synced, saved or undone.
+- **Per viewer.** `View3dState` in `packages/editor/src/view3d-state.ts` is `{ open, size, roof, lofts }` and the camera's view (`yaw`, `tilt`, `pivot`, `zoom`, `projection`), starting as `CLOSED_3D`, never synced, saved or undone.
 - **Plain data first.** `view3dItems` (`view3d/items.ts`) turns the document into `Item3d` values (`floor`, `wall`, `deck`, `guard`, `piece`, in `view3d/types.ts`); `faces3d` (`view3d/faces.ts`) turns each into faces. The panel and project cards draw them with WebGL2, Claude's `look` with `raster3d`, through one camera uniform (`view3dUniform`).
 - **Finishes.** The panel follows the viewer's Finishes switch ([finishes.md](finishes.md)). A project card's 3D (`cardFrame3d`) always shows finishes, selects nothing, has no ground or background, and draws a trailer only on wheels ([cards.md](cards.md)).
 - During the Day/Night flip ([layouts.md](layouts.md)) pieces take the plan's tweened poses; a piece in one layout only shows until the middle of the flip, or from it.
@@ -15,16 +15,11 @@ The 3D view shows the drawing; the plan edits it. This document covers what the 
 
 ## The camera
 
-The camera is orthographic (`camera3d` in `view3d/camera3d.ts`) at two angles in degrees:
+One camera (`camera3d` in `view3d/camera3d.ts`) is built from the framed box and a view: **yaw** (counter-clockwise from +x; 225 south-west), **tilt**, **pivot** (the plan point it turns round, on the plane at half the box's height, inside the box; null for the centre), **zoom** (1 the whole house) and **projection**. Everything draws in perspective, 35° across (`FIELD_OF_VIEW`), tilt 17.5° to 90°, so no ray climbs; orthographic is for tests and frozen pictures. It starts at `DEFAULT_VIEW` (225, 35, centre, zoom 1). The light comes from the north-west.
 
-- **yaw**: the direction from the drawing to the camera, counter-clockwise from +x (0 east, 90 north, 225 south-west), any value taken round the circle;
-- **tilt**: how far it looks down, `TILT_MIN` 10 to `TILT_MAX` 90 (straight down).
+**Frame and zoom.** The box runs from the floor to the highest ceiling round every wall (`shellBounds`); its sphere (`frameSphere`) just fits the view at zoom 1, pulled back with surroundings ([surroundings.md](surroundings.md)), so turning never zooms. Zoom brings the eye toward the pivot, no nearer than the sphere's radius plus the pivot's offset (`maxZoom`): all drawn stays in front of the eye. The near plane is at least 0.25 m out. Without walls nothing draws.
 
-It starts at `DEFAULT_ANGLES` (225, 35). The light is fixed in the world, from the north-west.
-
-**Framing.** The camera frames the box of every wall's outline from the floor up to the highest ceiling, the roof's high side under a shed or gable (`shellBounds`, top `highSide(doc)`). It fits the box's 3D diagonal into the picture with a margin of 0.06 of the clip square and centres it, so the scale and centre never change while the view turns. Pieces, decks and the flip never move the frame. With surroundings it pulls back ([surroundings.md](surroundings.md)). Without walls the panel draws nothing.
-
-**The cutaway.** The ceiling is not drawn. A wall with a room on one side only is hidden while its outer face looks toward the camera (`hiddenWalls` in `view3d/hidden.ts`); one seen exactly edge-on stays. Dividers and free walls always draw. A wall appears or disappears as the yaw crosses its edge-on angle, with no fade. Its openings and caps hide with it. With the Roof switch on no wall is hidden, and the roof draws only under a shed or gable ([roofs.md](roofs.md)).
+**The cutaway.** No ceiling. A wall with a room on one side hides while the eye is past its outer face's plane (`hiddenWalls`); edge-on stays, straight down none hides. Dividers and free walls always draw. The Roof switch hides none ([roofs.md](roofs.md)).
 
 ## The panel
 
@@ -35,13 +30,15 @@ It starts at `DEFAULT_ANGLES` (225, 35). The light is fixed in the world, from t
 | `corner` | floats over the plan's bottom-right, above the dock | `min(420px, 45%)` wide, `min(340px, half the stage above the dock)` tall |
 | `split` | docked in the strip under the plan | the dock's height: 0.46 of the stage, 0.74 with Larger |
 
-With a section open in the strip too, the two sit side by side: the section takes 0.20 to 0.80 of the width (0.56 at first), and Swap changes sides (`frames-state.ts`; the strip is in [sections.md](sections.md)). The title bar holds the surroundings menu, the Roof switch (absent with no roof to show), turn left and right, corner or dock, Swap and Larger when docked, and Close. A closed panel leaves a "3D" chip that reopens it. The picture fits a centred square.
+With a section open in the strip too, the two sit side by side: the section takes 0.20 to 0.80 of the width (0.56 at first), and Swap changes sides (`frames-state.ts`; the strip is in [sections.md](sections.md)). The title bar holds the surroundings menu, the Roof and Lofts switches (when they apply), turns, corner or dock, Swap and Larger when docked, and Close. A closed panel leaves a "3D" chip. The picture fills the panel at the shorter side's scale (`fitView3d`).
 
-**Orbit.** A primary-button drag orbits like a turntable, 0.4 degrees a pixel (`ORBIT_DEG_PER_PX`). A drag right lowers the yaw, so the camera circles clockwise and the model's near side follows the hand. A drag down raises the tilt, held to 10 and 90. A double-click resets to `DEFAULT_ANGLES`. The panel forwards only pixel deltas, as the UiAction `orbit3d { dx, dy }`; the editor owns the degrees and the range. The yaw is kept from 0 to under 360, rounded to a nanodegree.
+**Gestures.** A drag orbits round the pivot, 0.4° a pixel. A pinch or Ctrl/⌘ with the wheel zooms at the cursor's point on the pivot's plane. The wheel and a middle drag slide the pivot. The panel sends pixels (`orbit3d`, `zoom3d`, `pan3d`); the editor owns the maths. A tooltip names the gestures. A double-click returns to the whole house; opening a drawing resets zoom and pan.
 
-**Keys** (`view3dKey`), never with Ctrl or Cmd: `3` shows or hides the view; `Shift+3` (or `#`, `£`) switches corner and split, opening it; `[` and `]` turn the yaw 90 degrees from wherever it is, while open, Alt allowed.
+**Lofts.** Off, the switch hides every level above the floor with what stands on it (`withoutLofts`); platforms stay.
 
-**Renderer.** WebGL2 is the only one (`packages/web/src/view3d-renderer.ts`). Without it, or after a lost context, the panel says "The 3D view needs WebGL2" and the app carries on. The frame is `{ scene, angles, size }`; the scene keeps its identity while only the angles change, so WebGL builds its triangles once per scene and sets the camera's uniform per draw, at most once per animation frame.
+**Keys** (`view3dKey`), never with Ctrl or Cmd: `3` shows or hides the view; `Shift+3` (or `#`, `£`) switches corner and split; `[` and `]` turn the yaw 90 degrees, while open, Alt allowed.
+
+**Renderer.** WebGL2 only (`packages/web/src/view3d-renderer.ts`); without it the panel says "The 3D view needs WebGL2". The frame is `{ scene, view, size }`; the scene keeps its identity while only the view moves and no wall hides or shows, so triangles are built once per scene.
 
 ## Faces
 
@@ -85,7 +82,7 @@ A wall's own faces take part: those in the plain wall or selected colours, and t
 The box stays the rule: fit, collisions, zones, headroom and selection see only the box or drawn shape; parts are a picture inside it. `faces3d` draws a stair's body ([stairs.md](stairs.md)), else a kind's own faces (plants, the clock, the washing machine, taps, the ceiling fan's blades, the tripod lamp's legs, the globe and dome pendants' bodies: `ownFaces`), else its parts (`partSolids` in `view3d/parts/solids.ts`).
 
 - **The table.** `APPEARANCE` (`view3d/parts/index.ts`) maps every live furniture kind to `(config, w, d, h, options, arms, stem) → Part[]`. A kind without an entry is one plain box.
-- **Stems.** A wood stove's flue and a ceiling light's or fan's rod run from the piece's top to `stemTop` on its 3D item: the underside of the lowest deck over its centre above its top, else the ceiling or roof over its centre. A stem is drawn, never a solid, and takes no part in fit. Under a slope a hung piece's top is the lowest point over its footprint, so its stem reaches the roof over its centre.
+- **Stems.** A smoke way (a wood stove's pipe, a fireplace's stack) and a ceiling light's or fan's rod run from the piece's top to `stemTop` on its 3D item. A smoke way's goes through any loft and beam to the ceiling or roof over its centre, and with the Roof switch on through the roof to a cap ([fireplaces.md](fireplaces.md)). A hung light's ends at the underside of the lowest deck or beam over its centre above its top, else the ceiling or roof over its centre. A stem is drawn, never a solid, and takes no part in fit. Under a slope a hung piece's top is the lowest point over its footprint, so its stem reaches the roof over its centre.
 - **Parts.** An upright prism: a `box`, a 12-sided `cylinder` inscribed in its box, the piece's own `outline`, or a convex `ring`, built in the piece's local frame (`view3d/local-frame.ts`: x across, y from the front at −d/2 to the back, z up from its bottom). Parts are convex by convention.
 - **Sizes by rule** (`parts/sizes.ts`). Legs, frames, arms, plinths and worktops keep a real size capped by a share of the box (`capped`), at every size and every step of the flip; tops, seats and cushions span the rest. A repeated part is counted from the size (`countOf`), at most 8 (`MAX_REPEAT`).
 - **Shared with the plan.** `sofaArm`, `sofaSeats` and `bedPillows` (`view/piece-counts.ts`), and the domain's `MURPHY_MATTRESS_INSET`.
@@ -103,23 +100,24 @@ A deck is its slab ([heights-decks.md](heights-decks.md)) extruded with its hole
 
 ## look in 3D
 
-`look` with `view: "3d"` ([mcp.md](mcp.md)) takes optional `yaw` and `tilt` (the panel's first view by default), `layout`, and `roof` (the Roof switch for that picture). `lookScene3d` (`view3d/look3d.ts`) returns faces, bounds, angles and colours, never pixels. It refuses a tilt outside 10 to 90 ("The tilt is 10 to 90 degrees"), a drawing without walls ("Nothing to look at in 3D yet: draw some walls") and an unknown layout. It always shows finishes, selects nothing and has no flip. The MCP draws it with `raster3d` at 1100 px square (`LOOK_LONG_SIDE`) through the panel's uniform. `raster3d` mirrors the WebGL pass: depth test LEQUAL, back faces culled, the same fill offset, outlines about one pixel wide. The caption names the layout and both angles, what the cutaway or Roof switch shows, and any surroundings as not part of the drawing.
+`look` with `view: "3d"` ([mcp.md](mcp.md)) takes `yaw`, `tilt`, `layout`, `roof`, `centre`, `zoom` and `lofts`, the panel's view by default; the same values give the panel's camera. `lookScene3d` (`view3d/look3d.ts`) returns faces, bounds, the view and colours, never pixels, and refuses a tilt outside 17.5 to 90, a centre outside the house, a zoom under 1 or past the stop (naming the closest), a drawing without walls and an unknown layout. It always shows finishes, selects nothing and has no flip. The MCP draws it with `raster3d` at 1100 px square through the panel's uniform. The caption names the layout, the angles, the centre and zoom when set, what the cutaway, Roof or Lofts switch shows, and any surroundings as not part of the drawing.
 
 ## Testing
 
-Two renderers draw one picture. `raster3d` with culling must equal drawing every triangle both ways, and the panel's WebGL picture of the sample studio must agree with `look`'s PNG on at least 97 % of pixels within 8 per channel.
+Two renderers draw one picture: the panel's WebGL picture of the sample studio agrees with `look`'s PNG on 97 % of pixels within 8 per channel (96.5 % zoomed in). Frozen pictures stay orthographic. On the samples, every drawn point lies 0.30 m or more before the eye at the stop (`camera-clearance.test.ts`).
 
 ## Limits
 
-- No zoom, pan or perspective; no lights or shadows beyond flat shading; nothing see-through.
+- The eye stays outside, 17.5° or more down (no undersides drawn); no vertical pan or keyboard zoom.
+- No lights or shadows beyond flat shading; nothing see-through.
 - No selecting or editing in 3D.
 - The frame reads only walls and ceilings, never door leaves or the roof's overhang: a wide door leaf swinging outward from a very small room can run off the picture.
 - A leaf has one pose ([openings.md](openings.md)). No piece's parts read another's.
 - No textures, imported models, bevels, lying cylinders or sloped parts.
-- No 3D view on the PDF and no WebGPU 3D renderer.
+- No 3D view on the PDF and no WebGPU 3D renderer; `look`'s pictures stay square.
 - An L joint whose walls have different tops keeps its mitred corner.
 - A wall's own faces are told by colour, not by a mark: a frame or leaf drawn in exactly a wall finish's shade, in the wall's plane, would lose a line it shares with the wall. The joinery colours are fixed, so it takes a finish typed to match one.
 
 ## At levels
 
-The 3D view has no viewed level and no cut: changing the viewed level never changes it, and every level draws at once ([levels.md](levels.md)). Walls never draw thin or dashed in 3D. Rooms' floors draw at 0.00. A platform is a solid slab from the floor to its top, its pieces on its top. A loft is a hollow slab with room under it, its pieces on its top, the walls standing on it from its top (`wallRange`) with their openings, and its guards. The cutaway asks the same question of every wall, a loft's included: a room on one side only. Claude's `look` in 3D shows the same, for the layout it names.
+The 3D view has no viewed level and no cut: changing the viewed level never changes it, and every level draws at once ([levels.md](levels.md)), unless the Lofts switch is off: then every level above the floor is hidden with its decks, guards, walls and pieces, and platforms, which are no level, stay. The camera reads no level: the pivot's plane is at half the framed box's height whatever the levels. Walls never draw thin or dashed in 3D. Rooms' floors draw at 0.00. A platform is a solid slab from the floor to its top, its pieces on its top. A loft is a hollow slab with room under it, its pieces on its top, the walls standing on it from its top (`wallRange`) with their openings, and its guards. The cutaway asks the same question of every wall, a loft's included: a room on one side only. Claude's `look` in 3D shows the same, for the layout it names.

@@ -181,17 +181,18 @@ test.describe("the 3D view on WebGL2 (heights.34)", () => {
     await expect(page.locator('[data-testid="view3d"] canvas')).toHaveCount(1);
   }
 
-  test("WebGL2 draws the raised bed's colour at its projected centre and the floor where a hidden wall would be, at turns 0 and 2", async ({ page }) => {
+  test("WebGL2 draws the raised bed's colour at its projected centre and the floor just inside a hidden wall, at turns 0 and 2", async ({ page }) => {
     await studio(page);
     await expect3d(page, { x: 1.5, y: 2, z: 2.5 }, COLORS.objectSelected, "the bed's top, turn 0");
     await expect3d(page, { x: 3, y: 4, z: 2.5 }, STYLE_3D.wall.top, "the far (north) wall's top, turn 0");
-    await expect3d(page, { x: 3, y: 0, z: 2.5 }, STYLE_3D.floor, "floor where the hidden south wall would be, turn 0");
+    // The floor just inside the hidden wall: a drawn wall would stand between it and the eye (in any projection).
+    await expect3d(page, { x: 3, y: 0.4, z: 0 }, STYLE_3D.floor, "floor just inside the hidden south wall, turn 0");
     await page.keyboard.press("]");
     await page.keyboard.press("]");
     await expect(panel(page)).toHaveAttribute("data-yaw", "45");
     await expect3d(page, { x: 1.5, y: 2, z: 2.5 }, COLORS.objectSelected, "the bed's top, turn 2");
     await expect3d(page, { x: 3, y: 0, z: 2.5 }, STYLE_3D.wall.top, "the far (south) wall's top, turn 2");
-    await expect3d(page, { x: 3, y: 4, z: 2.5 }, STYLE_3D.floor, "floor where the hidden north wall would be, turn 2");
+    await expect3d(page, { x: 3, y: 3.6, z: 0 }, STYLE_3D.floor, "floor just inside the hidden north wall, turn 2");
   });
 
   test("WEBGL_lose_context leaves a note in the panel; the plan keeps editing (real3d AC-13)", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, placementFit, rectangleRoom, type Command, type Document } from "../src";
+import { emptyDocument, execute, placementFit, placementRange, rectangleRoom, type Command, type Document } from "../src";
 
 // Beams into walls (beams.05; AC-02, AC-03). A 3 × 3 m room of 0.20 m walls on centrelines: inner faces at 0.1 and
 // 2.9, outer faces at −0.1 and 3.1. At rotation 0 a piece's back edge is at `at.y`, its front at `at.y − d`.
@@ -67,3 +67,47 @@ describe("pieces under a beam (AC-03)", () => {
     expect(refusal(withBeam(), place("w", "wardrobe", 1.5, 1.9, { w: 1, d: 0.6, h: 2.4 }))).toMatch(/Beam/);
   });
 });
+
+describe("hung lights under a beam (beamlights.01; AC-01)", () => {
+  const withBeam = (): Document => ok(room(), place("b", "beam", 1.5, 1.6, ACROSS)); // 2.30–2.50 at y 1.45–1.60
+
+  it("a globe pendant under it is placed; a cooker hood is refused naming the Beam", () => {
+    expect(refusal(withBeam(), place("g", "globePendant", 1.5, 1.675))).toBeNull();
+    expect(previews(withBeam(), "globePendant", 1.5, 1.675, { w: 0.3, d: 0.3 })).toBe(true);
+    expect(refusal(withBeam(), place("h", "cookerHood", 1.5, 1.775))).toMatch(/Beam/);
+  });
+});
+
+describe("beam edits over hung lights (beamlights.03; AC-03)", () => {
+  // A Globe pendant (Ø 0.30, h 0.80) centred at (1.5, 1.0): y 0.85–1.15, 1.70–2.50 from the ceiling.
+  const globe = (doc: Document): Document => ok(doc, place("g", "globePendant", 1.5, 1.15));
+  const r = (doc: Document, id: string): number[] => { const got = placementRange(doc, id); return [got?.bottom, got?.top].map((v) => Math.round((v ?? NaN) * 1000) / 1000); };
+  const beamId = (doc: Document): string => Object.values(doc.placements).find((p) => doc.objects[p.object]?.kind === "beam" && p.state === S(doc))?.id ?? "";
+  const moveBeam = (backY: number) => (doc: Document): Command => ({ type: "movePlacement", placementId: beamId(doc), at: { x: 1.5, y: backY }, rotation: 0 });
+
+  it("moving a beam over a pendant drops it to 1.50–2.30; moving it away raises it back to 1.70–2.50", () => {
+    const start = globe(ok(room(), place("b", "beam", 1.5, 1.6, ACROSS)));
+    expect(r(start, "g/p0")).toEqual([1.7, 2.5]);
+    const over = ok(start, moveBeam(1.075)); // y 0.925–1.075, across the pendant
+    expect(r(over, "g/p0")).toEqual([1.5, 2.3]);
+    expect(r(ok(over, moveBeam(1.6)), "g/p0")).toEqual([1.7, 2.5]);
+  });
+
+  it("adding a beam over a pendant drops it; deleting the beam raises it", () => {
+    const lit = globe(room());
+    const added = ok(lit, place("b", "beam", 1.5, 1.075, ACROSS));
+    expect(r(added, "g/p0")).toEqual([1.5, 2.3]);
+    const removed = ok(added, () => ({ type: "deleteEntities", ids: [{ table: "objects", id: "b/o0" }] }));
+    expect(r(removed, "g/p0")).toEqual([1.7, 2.5]);
+  });
+
+  it("a beam move that would drop a 1.65 m pendant onto a desk is refused, naming the pendant", () => {
+    const sized = ok(globe(ok(room(), place("b", "beam", 1.5, 1.6, ACROSS))), () => ({ type: "setObjectSize", objectId: "g/o0", w: 0.3, d: { standard: 0.3 }, h: { standard: 1.65 } }));
+    const withDesk = ok(sized, place("d", "desk", 1.5, 1.3)); // 0.00–0.75 under it
+    expect(r(withDesk, "g/p0")).toEqual([0.85, 2.5]);
+    const why = refusal(withDesk, moveBeam(1.075));
+    expect(why).toMatch(/Globe pendant/);
+    expect(why).toMatch(/Desk/); // the pendant dropped onto the desk, not the beam meeting the pendant
+  });
+});
+

@@ -36,6 +36,7 @@ function candidate(doc: Document, kind: string, at: Point, o: { size?: Size; rot
   const { outline, parts } = placedPiece(kind, at, w, d, rotation);
   return {
     state: "s0",
+    kind,
     ring: outline,
     parts,
     heights: o.size ? { h: o.size.h, z: o.size.z ?? 0 } : stored,

@@ -10,8 +10,8 @@ import { field, numberField, parseNumber, type FieldCommand } from "./fields";
 const SECTION = "Height";
 
 /** A configuration's elevation as Properties shows and stores it: from the top of what the piece stands on (decks.16). */
-function relativeBottom(doc: Document, p: Placement, hz: Heights): number {
-  return rangeOf(doc, hz, fitShapes(doc).get(p.id) ?? [], p.deck).bottom - surfaceTop(doc, p.deck);
+function relativeBottom(doc: Document, p: Placement, kind: string, hz: Heights): number {
+  return rangeOf(doc, kind, hz, fitShapes(doc).get(p.id) ?? [], p.deck).bottom - surfaceTop(doc, p.deck);
 }
 
 export function heightFields(doc: Document, p: Placement, object: LayoutObject): Field[] {
@@ -24,7 +24,7 @@ export function heightFields(doc: Document, p: Placement, object: LayoutObject):
     if (!hz) return [];
     const tag = configs.length > 1 ? ` (${c.label})` : "";
     const atCeiling = hz.z === "ceiling";
-    const bottom = relativeBottom(doc, p, hz);
+    const bottom = relativeBottom(doc, p, object.kind, hz);
     const elevation = atCeiling ? field(SECTION, `elevation.${c.id}`, `Elevation${tag}`, shown(bottom), unit) : numberField(SECTION, `elevation.${c.id}`, `Elevation${tag}`, shown(bottom), unit, 0.01);
     return [
       numberField(SECTION, `height.${c.id}`, `Height${tag}`, shown(hz.h), "m", 0.01),
@@ -57,7 +57,7 @@ export function heightFieldCommand(doc: Document, p: Placement, object: LayoutOb
       const hz = heightsOf(object, config);
       if (!hz || (value !== "true" && value !== "false")) return null;
       if (value === "true") return { ...size, z: { [config]: "ceiling" } };
-      return { ...size, z: { [config]: roundMm(relativeBottom(doc, p, hz)) } };
+      return { ...size, z: { [config]: roundMm(relativeBottom(doc, p, object.kind, hz)) } };
     }
     default:
       return null;

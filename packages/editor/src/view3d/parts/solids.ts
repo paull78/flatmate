@@ -42,7 +42,7 @@ function ringOf(part: Part, item: PieceItem, at: (x: number, y: number) => Point
 }
 
 export const defaultParts = (item: PieceItem): readonly Part[] =>
-  appearanceOf(item.objectKind)(item.config, item.w, item.d, item.top - item.bottom, item.options, item.arms, item.stemTop === undefined ? undefined : item.stemTop - item.bottom);
+  appearanceOf(item.objectKind)(item.config, item.w, item.d, item.top - item.bottom, item.options, item.arms, item.stemTop === undefined ? undefined : item.stemTop - item.bottom, item.stemCap === true);
 
 const range = (part: Part): [number, number] => (part.shape === "outline" || part.shape === "ring" ? [part.z0, part.z1] : [part.at.z0, part.at.z1]);
 

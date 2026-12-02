@@ -72,6 +72,17 @@ function electricFireplace(w: number, d: number): Primitive[] {
   return [seg(-w / 2 + i, glass, w / 2 - i, glass), ...rings];
 }
 
+/**
+ * A masonry fireplace (chimney.04): the line where its hearth, the front 4/9 of its depth, meets the breast, and the
+ * firebox's opening into the breast, 0.45 of its width.
+ */
+function fireplace(w: number, d: number): Primitive[] {
+  const i = Math.min(0.03, 0.1 * Math.min(w, d));
+  const yb = -d + (4 / 9) * d;
+  const [fw, fd] = [0.45 * w, 0.5 * (-yb)];
+  return [seg(-w / 2 + i, yb, w / 2 - i, yb), seg(-fw / 2, yb, -fw / 2, yb + fd), seg(-fw / 2, yb + fd, fw / 2, yb + fd), seg(fw / 2, yb + fd, fw / 2, yb)];
+}
+
 /** A wheel well (trailer.10): a tyre's outline per about 0.90 m of its length, 0.66 m long, inset from its sides. */
 function wheelWell(w: number, d: number): Primitive[] {
   const n = Math.max(1, Math.round(w / 0.9 + 1e-9));
@@ -100,6 +111,7 @@ export const BASIC: SymbolTable = new Map<string, SymbolOf>([
   ["woodStove.standard", (w, d) => inner(woodStove(w, d))],
   ["wallUnit.standard", (w, d) => inner(wallUnit(w, d))],
   ["electricFireplace.standard", (w, d) => inner(electricFireplace(w, d))],
+  ["fireplace.standard", (w, d) => inner(fireplace(w, d))],
   ["wheelWell.standard", (w, d) => inner(wheelWell(w, d))],
   ["beam.standard", (w, d) => inner(beam(w, d))],
   ["rug.standard", (w, d) => rug(w, d)],

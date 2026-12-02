@@ -55,7 +55,7 @@ describe("the MCP server (in memory, no stdio)", () => {
     expect(TOOL_NAMES).toHaveLength(56);
     const look = tools.find((t) => t.name === "look");
     expect(look?.inputSchema.required).toBeUndefined();
-    expect(Object.keys(look?.inputSchema.properties ?? {})).toEqual(["region", "view", "yaw", "tilt", "layout", "section", "roof"]);
+    expect(Object.keys(look?.inputSchema.properties ?? {})).toEqual(["region", "view", "yaw", "tilt", "layout", "section", "roof", "centre", "zoom", "lofts"]);
     expect(look?.outputSchema).toBeUndefined();
     expect(tools.find((t) => t.name === "scale_underlay")?.inputSchema.required).toEqual(["a", "b", "distance"]);
     // set_desk (seating.12): its text lives in its description, not the instructions (seating.31).

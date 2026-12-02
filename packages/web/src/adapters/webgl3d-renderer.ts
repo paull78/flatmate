@@ -1,5 +1,5 @@
 import { colorChannels, sceneFaces, STYLE_3D, type Face3d, type View3d, type View3dFrame } from "@fm/editor";
-import { FACE3D_FS, FACE3D_POLYGON_OFFSET, FACE3D_VS, LAYOUT3D, triangles3d, VIEW3D_GLSL, VIEW3D_UNIFORM, view3dUniform } from "@fm/render";
+import { FACE3D_FS, FACE3D_POLYGON_OFFSET, FACE3D_VS, fitView3d, LAYOUT3D, triangles3d, VIEW3D_GLSL, VIEW3D_UNIFORM, view3dUniform } from "@fm/render";
 import type { Renderer3d } from "./renderer3d";
 
 const NO_GROUND: readonly Face3d[] = [];
@@ -99,10 +99,9 @@ export function createWebgl3dRenderer(host: HTMLElement, onLost: () => void, onF
     const ground = scene.ground ?? NO_GROUND;
     if (builtGround?.ground !== ground) builtGround = { ground, ...triangles3d(ground, STYLE_3D.edge) }; // once per ground
     const { fill, edges } = built;
-    const side = Math.min(w, h);
-    gl.viewport(Math.floor((w - side) / 2), Math.floor((h - side) / 2), side, side);
+    gl.viewport(0, 0, w, h); // the picture fills the canvas, at its shorter side's scale (camera3d.49)
     gl.useProgram(prog);
-    const packed = view3dUniform(last.scene.bounds, last.angles); // the uniform's one layout and depth range (webgpu.12)
+    const packed = fitView3d(view3dUniform(last.scene.bounds, last.view), w, h); // the uniform's one layout and depth range (webgpu.12)
     for (const { field, at: loc } of uniforms) {
       const value = packed.subarray(field.offset / 4, field.offset / 4 + field.floats);
       if (field.floats === 4) gl.uniform4fv(loc, value);
