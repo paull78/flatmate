@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { stairGeometry } from "../src/queries/stairs";
 import { STAIR_RULES } from "../src/stairs";
 
-// The geometry owns the walk (steps.09, step 05): a stair's pitch line as knots, where tread k's nosing lies, and the
+// The geometry owns the walk (steps.09): a stair's pitch line as knots, where tread k's nosing lies, and the
 // run for a going, read by every rule that used to rebuild a straight run itself. A flight's numbers don't change.
 
 const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;

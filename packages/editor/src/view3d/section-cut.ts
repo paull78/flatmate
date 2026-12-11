@@ -4,9 +4,9 @@ import type { PlanStyle } from "../view/plan-style";
 import type { Primitive } from "../view/scene-types";
 import { partSolids } from "./parts/solids";
 import { STYLE_3D } from "./style";
-import type { Item3d, PieceItem, Ring, WallItem } from "./types";
+import type { Item3d, Opening3d, PieceItem, Ring, WallItem } from "./types";
 import { solidAt, traceCells, uniqueSorted, type Pair, type Span } from "./wall-faces";
-import { roofBands, roofWindowCut, underCeilingLine, type SectionPlane } from "./section-roof";
+import { roofBands, roofWindowCut, type SectionPlane, raisedBands, underRaisedLine, type SectionRaised } from "./section-roof";
 
 // What the plane of a section passes through, as a picture in metres: x along the line, y up.
 //
@@ -114,6 +114,23 @@ export function stripSides(frame: SectionFrame, depth: number | null): ((p: Poin
   ];
 }
 
+/**
+ * An opening's top where the line meets it (gablewin.14): a rectangle's `top`; a To ceiling window's top line where the
+ * line crosses its centre line, or its lowest top for a line along the wall, inside its thickness (the stated limit).
+ */
+function topOn(frame: SectionFrame, o: Opening3d, e: Point, length: number): number {
+  if (!o.head || o.head.length < 2) return o.top;
+  const line = o.head.map((p) => ({ s: dot(sub(p, o.start), e), z: p.z })).sort((a, b) => a.s - b.s);
+  const nrm = perpLeft(e);
+  const across = dot(frame.dir, nrm);
+  if (Math.abs(across) <= EPS) return Math.min(...line.map((p) => p.z));
+  const s = Math.min(length, Math.max(0, dot(sub(frame.origin, o.start), e) - (dot(frame.dir, e) * dot(sub(frame.origin, o.start), nrm)) / across));
+  const i = Math.max(1, line.findIndex((p) => p.s >= s));
+  const [a, b] = [line[i - 1] ?? line[0], line[i] ?? line[line.length - 1]];
+  if (!a || !b) return o.top;
+  return b.s - a.s <= EPS ? b.z : a.z + ((b.z - a.z) * (s - a.s)) / (b.s - a.s);
+}
+
 /** Each door and window as the stretch of the line within its ends. */
 function gapsOf(frame: SectionFrame, item: WallItem): Span[] {
   return item.openings.flatMap((o) => {
@@ -123,7 +140,7 @@ function gapsOf(frame: SectionFrame, item: WallItem): Span[] {
     // Square across the wall, the line stays at one place along it: inside the opening or not, all the way.
     if (Math.abs(rate) <= EPS && (from <= 0 || from >= length)) return [];
     const [x0, x1] = Math.abs(rate) <= EPS ? [0, frame.length] : [-from / rate, (length - from) / rate];
-    return [{ lo: Math.min(x0, x1), hi: Math.max(x0, x1), bottom: o.bottom, top: o.top, glass: o.glass, floor: o.floor }];
+    return [{ lo: Math.min(x0, x1), hi: Math.max(x0, x1), bottom: o.bottom, top: topOn(frame, o, e, length), glass: o.glass, floor: o.floor }];
   });
 }
 
@@ -203,25 +220,27 @@ export function sectionCut(frame: SectionFrame, items: readonly Item3d[], ceilin
   const across = (bottom: number, top: number): Body => ({ lo: 0, hi: frame.length, bottom, top, gaps: [] });
   // Under a slope the ceiling's band is the roof's, drawn apart, and the cut is clipped under the ceiling (roofs.14).
   const band = roof ? [] : [across(ceiling, ceiling + SECTION_BAND)];
-  const bodies = (side: Side): Body[] => [across(-SECTION_BAND, 0), ...band, ...items.flatMap((item) => bodiesOn(frame, item, side))];
+  // The floor's band is never the roof's to clip: under a low eave the planes run below 0.00 past the walls (attic.45).
+  const floor = [across(-SECTION_BAND, 0)];
+  const bodies = (side: Side): Body[] => [...(roof ? [] : floor), ...band, ...items.flatMap((item) => bodiesOn(frame, item, side))];
   const dark = traced(bodies(1), bodies(-1), cut);
   return [
     ...items.flatMap((item) => (item.item === "piece" ? pieceCut(frame, item) : [])).flatMap((r) => outlined(r, furniture, furnitureLine, furnitureWidth)),
     ...items.flatMap((item) => (item.item === "wall" ? panesOf(frame, item) : [])).flatMap((r) => outlined(r, pane, paneLine, paneWidth)),
-    ...(roof ? [...dark.flatMap((d) => sloped(d, roof)), ...roofBands(roof.planes, roof.stretches, SECTION_BAND).map((points): Primitive => ({ kind: "polygon", points, holes: [], color: cut }))] : dark),
+    ...(roof ? [...traced(floor, floor, cut), ...dark.flatMap((d) => sloped(d, roof)), ...[...roofBands(roof.planes, roof.stretches, roof.breaks, SECTION_BAND), ...raisedBands(roof.raised, SECTION_BAND)].map((points): Primitive => ({ kind: "polygon", points, holes: [], color: cut }))] : dark),
     ...(roof ? roof.windows.flatMap((w) => roofWindowCut(roof.planes, w, SECTION_BAND, cut, paneLine, paneWidth)) : []),
   ];
 }
 
 /**
  * The ceiling's planes in the section's frame, the stretches of the line the roof covers (roofs.14), roof windows left
- * out, and the stretches of the roof windows the line crosses (roofwin.08).
+ * out, the stretches of the roof windows the line crosses (roofwin.08), and the x of each crease it crosses (attic.20).
  */
-export type SectionRoof = { planes: readonly SectionPlane[]; stretches: readonly Interval[]; windows: readonly Interval[] };
+export type SectionRoof = { planes: readonly SectionPlane[]; stretches: readonly Interval[]; windows: readonly Interval[]; breaks: readonly number[]; raised: readonly SectionRaised[] };
 
 /** A dark shape clipped under the sloped ceiling; its holes (openings) lie under it and stay. */
 function sloped(p: Primitive, roof: SectionRoof): Primitive[] {
   if (p.kind !== "polygon") return [p];
-  const points = underCeilingLine(p.points, roof.planes);
-  return points.length >= 3 ? [{ ...p, points }] : [];
+  const rings = underRaisedLine(p.points, roof.planes, roof.raised).filter((r) => r.length >= 3);
+  return rings.map((points) => ({ ...p, points, holes: rings.length === 1 ? p.holes : [] }));
 }

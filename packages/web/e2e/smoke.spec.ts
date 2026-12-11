@@ -33,7 +33,7 @@ async function typeLength(page: Page, value: string): Promise<void> {
 
 test("draws the sample room with typed lengths and shows a wall's length", async ({ page }) => {
   // `server=off` keeps local mode even when Playwright reuses a dev server started with VITE_SERVER_URL
-  // (phase 7 reads it; until then it is ignored).
+  // (collaboration reads it; local mode ignores it).
   await page.goto("/?name=Alice&server=off");
   const canvas = page.getByTestId("canvas");
   await expect(canvas).toBeVisible();

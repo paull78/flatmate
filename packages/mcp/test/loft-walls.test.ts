@@ -3,7 +3,7 @@ import { DECK_PRESETS, DEFAULT_WALL_THICKNESS } from "@fm/domain";
 import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 
 // Walls on a loft over MCP (spec "Walls on a loft" and "MCP", pillars.08, .09, .58; AC-17's last clause): add_wall and
 // add_walls take `on`, sent as addWall's base; get_drawing lists `on` for a wall on a deck and its `top` as a height
@@ -16,10 +16,7 @@ afterEach(() => {
 });
 
 type Edited = DrawingSummary & { result?: { deck?: string } };
-function summary(r: Reply): Edited {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Edited => replyJson(r);
 
 const HALF = DEFAULT_WALL_THICKNESS / 2;
 const LOFT_TOP = DECK_PRESETS.loft.top;

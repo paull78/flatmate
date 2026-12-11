@@ -2,12 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EditorSession } from "../src/session";
 import { createTools } from "../src/tools";
 import { TestServer } from "./harness";
-import { QUADRANTS, quadrantJpeg } from "./pictures";
+import { QUADRANT_DATA } from "./pictures";
 
 // Its own file: the mock replaces the rasteriser for every test here, and look.test.ts keeps the real one.
 
-const DATA = Buffer.from(quadrantJpeg(400, 300, QUADRANTS, 90)).toString("base64");
-const MARKER = DATA.slice(1000, 1064);
+const MARKER = QUADRANT_DATA.slice(1000, 1064);
 
 vi.mock("../src/rasterise", () => ({
   svgToPng: () => {
@@ -29,7 +28,7 @@ describe("look when the picture can't be drawn (AC-10)", () => {
     const tools = createTools(claude);
     expect((await tools.createProject({ name: "Look" })).isError).toBe(false);
     expect((await alice.openProject(claude.project()?.id ?? "")).ok).toBe(true);
-    const placed = await alice.edit({ type: "placeUnderlay", pictureId: "picture-1", data: DATA, width: 400, height: 300, at: { x: 0, y: 0 } });
+    const placed = await alice.edit({ type: "placeUnderlay", pictureId: "picture-1", data: QUADRANT_DATA, width: 400, height: 300, at: { x: 0, y: 0 } });
     expect(placed.ok).toBe(true);
     await server.settle();
     expect(MARKER).toHaveLength(64);

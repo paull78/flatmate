@@ -49,7 +49,7 @@ describe("history", () => {
   it("moves the entry to redo only when the undo request is accepted", () => {
     const h1 = accepted(recordCommit(emptyHistory, "c1", m1.patch), "c1");
     const h2 = startRequest(h1, { direction: "undo", id: "u1" });
-    expect([h2.past.map((e) => e.id), h2.future]).toEqual([["c1"], []]); // stays on its stack until acceptance (spec: collaboration step 4)
+    expect([h2.past.map((e) => e.id), h2.future]).toEqual([["c1"], []]); // stays on its stack until acceptance
     expect(canUndo(h2)).toBe(false);
     expect(prepareUndo(h2, m1.doc).ok).toBe(false);
     const h3 = accepted(h2, "u1");

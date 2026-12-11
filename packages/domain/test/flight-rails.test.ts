@@ -1,41 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { parseStoredDocument, unwrap } from "@fm/protocol";
-import { emptyDocument, execute, flightHandrails, rectangleRoom, spiralRails, toStored, fromStored, validateDocument, type Command, type Document, type LayoutObject } from "../src";
+import { flightHandrails, rectangleRoom, spiralRails, toStored, fromStored, validateDocument, type Command, type Document } from "../src";
 import { deserialize, serialize, upgradeStored } from "../src/serialize";
+import { refusal, build, LOFT } from "./helpers";
+import { STAIR, room, object, free } from "./handrail-kit";
 
 // A flight's rails per side (edges.06; AC-05, AC-08, AC-09): left and right walking up, each Railing, Glass or None; an
 // L's flights share each side; a spiral keeps one, now with None; a new stair reads the guard where its top arrives.
 // The 8 × 6 room's loft is at x 0.1–2.1, y 1.5–4.5, top 2.15; a stair placed at (2.1, 3) arrives on its right side (+x).
 // Left and right are as you walk up: a rail's x across the flight is negative on its left (handrails.ts).
 
-const LOFT = "l/k0";
-const STAIR = "ps/s0/o0";
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) {
-    const r = execute(doc, c);
-    if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-    doc = r.value.doc;
-  }
-  return doc;
-};
-const room = (...more: Command[]): Document => build(
-  ...rectangleRoom({ x: 0, y: 0 }, 8, 6, "c"), { type: "setCeiling", height: 3.05 },
-  { type: "addDeck", opId: "l", preset: "loft", at: { x: 1.1, y: 3 }, w: 2, d: 3 },
-  ...more,
-);
 const place = (kind = "stair", shape: "straight" | "l-right" = "straight", y = 3): Command => ({ type: "placeStair", opId: "ps", state: "s0", kind, surface: null, deck: LOFT, at: { x: 2.1, y }, shape });
-const object = (doc: Document, id = STAIR): LayoutObject => {
-  const o = doc.objects[id];
-  if (!o) throw new Error(`no ${id}`);
-  return o;
-};
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 /** A free stair in the room's open floor, reaching nothing, with walls on neither long side. */
-const free: Command = { type: "placeObject", opId: "f", state: "s0", object: { kind: "stair", size: { w: 0.9, d: 2 } }, at: { x: 6, y: 5.8 }, rotation: 0, deck: null };
 const FREE = "f/o0";
 /** The rails a flight draws, by side: x < 0 is its left (handrails.ts). */
 const drawn = (doc: Document, id: string): { left: string[]; right: string[] } => {

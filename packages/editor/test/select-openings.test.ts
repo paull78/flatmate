@@ -1,14 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Document } from "@fm/domain";
 import { COLORS } from "../src/view/colors";
-import { roomDoc, wallBetween, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { doorDoc } from "./kit";
 
 // A swing door d/d0 on the bottom wall (0, 0)–(6, 0): span x 2.6–3.4, opening into the room.
-const doorDoc = (): Document => {
-  const doc = roomDoc();
-  return withCommands(doc, { type: "addOpening", opId: "d", wall: wallBetween(doc, { x: 0, y: 0 }, { x: 6, y: 0 }), kind: "swing", offset: 2.6, side: "left" });
-};
 
 describe("openings with the Select tool (spec: openings)", () => {
   it("a click on a door's span selects the door, not its wall", () => {

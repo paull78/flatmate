@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { deckView, footprintOf, insideDeck, placementRange, validateDocument, type Command, type Document } from "@fm/domain";
-import { Net, sharedRoom, type Client } from "./net";
+import { deckView, footprintOf, insideDeck, placementRange, validateDocument, type Document } from "@fm/domain";
+import { Net, sharedRoom, type Client, run, firstState, toasts } from "./net";
 
 // Deck races with two editors and the real server (AC-13, decks.15, .36). Both edits run before either client hears
 // from the server; `first` reaches the server first. The shared room is 6 × 4 m, inner faces at x 0.1 / 5.9 and
 // y 0.1 / 3.9, ceiling 2.50. A placement's `at` is the middle of its back edge (front towards −y); a deck's is its centre.
 
 const CONFLICT = "Someone else changed this first";
-
-const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
-const firstState = (c: Client): string => Object.values(c.shell.doc().states)[0]?.id ?? "";
 
 /** Sends both clients' edits to the server in the given order, then lets every reply arrive. */
 async function race(net: Net, first: Client, second: Client): Promise<void> {
@@ -31,8 +28,6 @@ function expectConverged(alice: Client, bob: Client): Document {
   }
   return doc;
 }
-
-const toasts = (alice: Client, bob: Client): (string | null)[] => [alice.shell.view().toast, bob.shell.view().toast];
 
 describe("deck races with two editors (AC-13)", () => {
   it("two clients setting a deck's guard converge, on the first to reach the server (guards AC-04)", async () => {

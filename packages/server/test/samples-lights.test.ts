@@ -7,7 +7,7 @@ import type { Document } from "@fm/domain";
 import { SAMPLES } from "../scripts/samples";
 import { seeded } from "./seeded";
 
-// The sample houses show the lights and roof windows (samplelights.02; samplelights steps 01–05, AC-01): at least one
+// The sample houses show the lights and roof windows (samplelights.02; AC-01): at least one
 // light in every house, at least one roof window in each house under a shed or gable, none under the Tokyo loft's flat
 // ceiling.
 

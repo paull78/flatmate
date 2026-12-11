@@ -2,21 +2,13 @@ import { describe, expect, it } from "vitest";
 import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import { motifDefaults } from "../src/finishes";
-import type { Document, Wall, WallSides } from "../src/model";
-import { sidesOf } from "../src/wall-sides";
-
-const wallSidesOf = (w: Wall | undefined): WallSides | undefined => (w ? sidesOf(w) : undefined);
+import type { Document } from "../src/model";
 import { roomWallSides } from "../src/queries/room-walls";
 import { roomWallsOf } from "../src/wall-defaults";
-import { docOf } from "./helpers";
+import { docOf, run } from "./helpers";
+import { white, wallSidesOf } from "./finishes-kit";
 
-// A room's walls (surfaces step 09, inherit.01): the sides facing a room, and its walls default stored on its label.
-
-const run = (doc: Document, cmd: Command): Document => {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-};
+// A room's walls (inherit.01): the sides facing a room, and its walls default stored on its label.
 
 /**
  * An L-shaped room (five wall sides once the partition is counted from the other side) beside a hall: the L is
@@ -32,10 +24,9 @@ function lShaped(): Document {
   return doc;
 }
 
-const white = { ...motifDefaults("plain"), colour: "#f2f0eb" };
 const subway = motifDefaults("subwayTiles");
 
-describe("roomWallSides (step 09)", () => {
+describe("roomWallSides", () => {
   it("lists every side facing the room: its six boundary walls and both sides of a free wall in it", () => {
     const sides = roomWallSides(lShaped(), "L");
     const walls = [...new Set(sides.map((s) => s.wallId))].sort();
@@ -49,7 +40,7 @@ describe("roomWallSides (step 09)", () => {
   });
 });
 
-describe("setRoomWallFinishes (step 09, AC-03)", () => {
+describe("setRoomWallFinishes (AC-03)", () => {
   it("stores the room's walls default on its label and writes no wall (inherit.01)", () => {
     const doc0 = lShaped();
     const doc = run(run(doc0, { type: "setRoomWallFinishes", labelId: "L", part: "finish", finish: white }),

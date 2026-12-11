@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { UNDERLAY_ID, type Command, type Document, type Underlay } from "@fm/domain";
+import { type Command, type Document, type Underlay } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { screenToWorld, worldToScreen } from "../src/camera";
 import { CONNECTION_LOST, GESTURE_CANCELLED } from "../src/gestures";
-import type { Primitive } from "../src/view/scene-types";
 import { roomDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { prompt, overlays } from "./scene-readers";
+import { rng } from "./numbers";
+import { underlayRow } from "./kit";
 
 // The Scale tool (import.02, .13; AC-03, AC-09): two unsnapped clicks and a typed distance send one scaleUnderlay.
 // UNDER's picture is 1000 × 700 px at 0.01 m/px with its top-left at (-1.37, 4.21): x −1.37…8.63, y −2.79…4.21.
@@ -18,20 +20,12 @@ const UNDER = withCommands(roomDoc(), placeUnder);
 const A = P(-0.065, 3.4375);
 const B = P(2.335, 0.2375);
 
-function row(doc: Document): Underlay {
-  const u = doc.underlays[UNDERLAY_ID];
-  if (!u) throw new Error("no underlay row");
-  return u;
-}
-
 const pixelOf = (u: Underlay, p: Point): Point => ({ x: (p.x - u.at.x) / u.metresPerPixel, y: (u.at.y - p.y) / u.metresPerPixel });
 
 const tool = (shell: FakeShell) => {
   const t = shell.state.tool;
   return t.name === "scale" ? t.state : null;
 };
-const overlays = (shell: FakeShell): readonly Primitive[] => shell.scene().layers.find((l) => l.name === "overlays")?.primitives ?? [];
-const prompt = (shell: FakeShell): string => shell.view().commandBar.prompt;
 
 /** UNDER at zoom 113 centred on (0.9, 1.6), as tags.test.ts sets the camera, with the Scale tool picked. */
 function armed(doc: Document = UNDER): FakeShell {
@@ -58,13 +52,13 @@ function expectPoint(p: Point | undefined, q: Point, digits = 9): void {
 describe("the Scale tool (import.13)", () => {
   it("two clicks 400 px apart and 5 give 0.0125 m/px, scaled, about the first point (AC-03)", () => {
     const shell = typing("5");
-    const before = row(shell.doc());
+    const before = underlayRow(shell.doc());
     const camera = shell.state.camera;
     const firstScreen = worldToScreen(camera, A);
     const walls = shell.doc().walls;
     const joints = shell.doc().joints;
     shell.key("Enter");
-    const u = row(shell.doc());
+    const u = underlayRow(shell.doc());
     expect(u.metresPerPixel).toBeCloseTo(0.0125, 12);
     expect(u.scaled).toBe(true);
     expectPoint(u.at, P(-1.69625, 4.403125));
@@ -85,17 +79,17 @@ describe("the Scale tool (import.13)", () => {
 
   it("one Undo restores the previous row exactly; Redo re-applies it (AC-03)", () => {
     const shell = typing("5");
-    const before = row(shell.doc());
+    const before = underlayRow(shell.doc());
     const past = shell.state.undo.past.length;
     shell.key("Enter");
     expect(shell.state.undo.past.length).toBe(past + 1);
-    const scaled = row(shell.doc());
+    const scaled = underlayRow(shell.doc());
     shell.key("z", { ctrl: true });
-    expect(row(shell.doc())).toEqual(before);
+    expect(underlayRow(shell.doc())).toEqual(before);
     expect(before.metresPerPixel).toBe(0.01);
     expect(before.scaled).toBe(false);
     shell.key("z", { ctrl: true, shift: true });
-    expect(row(shell.doc())).toEqual(scaled);
+    expect(underlayRow(shell.doc())).toEqual(scaled);
   });
 
   it("the tool and the command store the same row (AC-09)", () => {
@@ -103,8 +97,8 @@ describe("the Scale tool (import.13)", () => {
     viaTool.key("Enter");
     const viaCommand = FakeShell.withDocument(UNDER);
     viaCommand.command({ type: "scaleUnderlay", a: A, b: B, distance: 5 });
-    const t = row(viaTool.doc());
-    const c = row(viaCommand.doc());
+    const t = underlayRow(viaTool.doc());
+    const c = underlayRow(viaCommand.doc());
     expect([t.pictureId, t.mime, t.data, t.width, t.height, t.scaled]).toEqual([c.pictureId, c.mime, c.data, c.width, c.height, c.scaled]);
     expectPoint(t.at, c.at);
     expect(t.metresPerPixel).toBeCloseTo(c.metresPerPixel, 9);
@@ -202,7 +196,7 @@ describe("the Scale tool (import.13)", () => {
     expect(empty?.kind).toBe("typing");
     expect(shell.view().toast).toBeNull();
     expect(shell.state.undo.past.length).toBe(past);
-    expect(row(shell.doc()).scaled).toBe(false);
+    expect(underlayRow(shell.doc()).scaled).toBe(false);
   });
 
   it("a second click within 4 px of A is ignored; a third click is ignored", () => {
@@ -220,11 +214,11 @@ describe("the Scale tool (import.13)", () => {
 
   it("Escape cancels, a second Escape picks Select", () => {
     const shell = typing("5");
-    const before = row(shell.doc());
+    const before = underlayRow(shell.doc());
     shell.key("Escape");
     expect(shell.view().activeTool).toBe("scale");
     expect(tool(shell)).toEqual({ kind: "idle" });
-    expect(row(shell.doc())).toEqual(before);
+    expect(underlayRow(shell.doc())).toEqual(before);
     shell.key("Escape");
     expect(shell.view().activeTool).toBe("select");
 
@@ -244,7 +238,7 @@ describe("the Scale tool (import.13)", () => {
     // At the default camera these points survive world → screen → world exactly, so k is exactly 1 on a scaled row.
     const shell = FakeShell.withDocument(UNDER);
     shell.command({ type: "scaleUnderlay", a: P(0, 0), b: P(4, 0), distance: 4 });
-    const before = row(shell.doc());
+    const before = underlayRow(shell.doc());
     expect(before.scaled).toBe(true);
     const past = shell.state.undo.past.length;
     shell.ui({ type: "pickTool", tool: "scale" });
@@ -256,7 +250,7 @@ describe("the Scale tool (import.13)", () => {
     expect(shell.view().activeTool).toBe("select");
     expect(shell.state.undo.past.length).toBe(past);
     expect(shell.view().toast).toBeNull();
-    expect(row(shell.doc())).toEqual(before);
+    expect(underlayRow(shell.doc())).toEqual(before);
   });
 
   it("with no underlay the clicks do nothing", () => {
@@ -346,7 +340,7 @@ describe("the Scale tool and other edits (CRITIC 5)", () => {
     r.shell.click(B);
     r.shell.type("5");
     r.reject();
-    expect(row(r.shell.doc()).pictureId).toBe("pic-1");
+    expect(underlayRow(r.shell.doc()).pictureId).toBe("pic-1");
     expect(tool(r.shell)).toEqual({ kind: "idle" });
     expect(r.shell.view().toast).toBe("Someone else changed this first");
     r.shell.key("Enter");
@@ -377,7 +371,7 @@ describe("the Scale tool and other edits (CRITIC 5)", () => {
     shell.ui({ type: "importUnderlay", result: { ok: true, data: "/9j/other", width: 640, height: 900 } });
     expect(shell.view().activeTool).toBe("scale");
     expect(tool(shell)).toEqual({ kind: "idle" });
-    expect(row(shell.doc())).toMatchObject({ data: "/9j/other", scaled: false, metresPerPixel: 0.01 });
+    expect(underlayRow(shell.doc())).toMatchObject({ data: "/9j/other", scaled: false, metresPerPixel: 0.01 });
 
     const other = armed();
     other.click(A);
@@ -393,16 +387,6 @@ describe("the Scale tool and other edits (CRITIC 5)", () => {
 });
 
 /** mulberry32, copied from packages/domain/test/helpers.ts: editor tests don't import domain test helpers. */
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 describe("seeded fuzz (AC-09)", () => {
   it("tool equals command, first point fixed (200 runs)", () => {
@@ -426,7 +410,7 @@ describe("seeded fuzz (AC-09)", () => {
       viaTool.state = { ...viaTool.state, camera: { ...viaTool.state.camera, zoom, center } };
       const a = screenToWorld(viaTool.state.camera, sa);
       const b = screenToWorld(viaTool.state.camera, sb);
-      const before = row(doc);
+      const before = underlayRow(doc);
       viaTool.ui({ type: "pickTool", tool: "scale" });
       viaTool.click(a);
       viaTool.click(b);
@@ -434,8 +418,8 @@ describe("seeded fuzz (AC-09)", () => {
       viaTool.key("Enter");
       const viaCommand = FakeShell.withDocument(doc);
       viaCommand.command({ type: "scaleUnderlay", a, b, distance: Number(typed) });
-      const t = row(viaTool.doc());
-      const c = row(viaCommand.doc());
+      const t = underlayRow(viaTool.doc());
+      const c = underlayRow(viaCommand.doc());
       expect(c.scaled, label).toBe(true);
       expect(t.scaled, label).toBe(true);
       expect(Math.abs(t.metresPerPixel - c.metresPerPixel) / c.metresPerPixel, label).toBeLessThan(1e-9);

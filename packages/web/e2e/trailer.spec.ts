@@ -34,7 +34,7 @@ test("the Trailer section sets the hitch and axles; a bench covers a wheel well 
     await expect(page.getByTestId("project-name")).toHaveText(project);
 
     const section = page.getByTestId("trailer-section");
-    await openSection(section); // closed until opened (inherit step 06)
+    await openSection(section); // closed until opened
     await section.getByRole("button", { name: "Left" }).click();
     await waitSaved(page);
     await section.getByRole("button", { name: "Three" }).click();

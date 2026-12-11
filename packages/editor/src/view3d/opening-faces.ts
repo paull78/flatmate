@@ -1,11 +1,12 @@
 import { OPENING_KINDS, foldedLength } from "@fm/domain";
-import { assertNever } from "@fm/protocol";
+import { assertNever, type Point } from "@fm/protocol";
 import { CURTAIN_OFF, FRAME_M, LEAF_M, REBATE_M, SASH_OVERLAP, WAVE, curtainOffset, foldCorners } from "../view/opening-parts";
 import { dressingFaces } from "./dressing-faces";
-import { orient, prism } from "./prism";
+import { clipRing, mix2 } from "./ceiling-clip";
+import { orient, prism, sideShade } from "./prism";
 import type { Style3d } from "./style";
 import type { Face3d, Opening3d, WallItem } from "./types";
-import { keptSpan, wallAxes, type WallAxes } from "./wall-spans";
+import { keptHead, keptSpan, wallAxes, type WallAxes } from "./wall-spans";
 
 // What stands in a wall's openings in the 3D view (openings3d): a block frame inside the opening's span and range, as
 // deep as the wall, a window's pane, and a door's leaf in its one pose. The wall's own holed solid is `wall-faces.ts`.
@@ -40,6 +41,8 @@ export function openingFaces(owner: string, item: WallItem, style: Style3d): Fac
 function facesOf(owner: string, axes: WallAxes, o: Opening3d, style: Style3d): Face3d[] {
   const { lo, hi } = keptSpan(axes, o);
   if (hi <= lo) return [];
+  const sloped = o.head ? slopedWindow(owner, axes, o, lo, hi, style) : null;
+  if (sloped) return sloped;
   const framed = hi - lo >= MIN_FRAMED - 1e-9 && o.top - o.bottom >= MIN_FRAMED - 1e-9;
   /** A sheet between two (s, d) points on the plan in `color`: two faces back to back, seen from either side. */
   const sheet = (color: string) => (a: Along, b: Along, z0: number, z1: number): Face3d[] => {
@@ -147,6 +150,49 @@ function facesOf(owner: string, axes: WallAxes, o: Opening3d, style: Style3d): F
       return assertNever(o.kind);
   }
 }
+
+/**
+ * A To ceiling window (gablewin.10, .15): its outline on the wall as (s, z), counter-clockwise, the frame between it
+ * and its inset by the frame, as deep as the wall, and the pane the inset at the wall's middle; the pane alone when no
+ * inset is left. Both are convex, so the inset is the outline clipped by each edge moved in. Null for a level top.
+ */
+function slopedWindow(owner: string, axes: WallAxes, o: Opening3d, lo: number, hi: number, style: Style3d): Face3d[] | null {
+  const line = keptHead(axes, o, lo, hi);
+  if (!line) return null;
+  const ring = distinct([{ x: lo, y: o.bottom }, { x: hi, y: o.bottom }, ...[...line].reverse().map((p) => ({ x: p.s, y: p.z }))]);
+  const frame = Math.min(FRAME_M, o.thickness);
+  const inner = ring.reduce<Point[]>((r, a, i) => {
+    const b = ring[(i + 1) % ring.length] ?? a;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    return len < 1e-9 ? r : clipRing(r, (p) => frame - ((p.x - a.x) * -(b.y - a.y) + (p.y - a.y) * (b.x - a.x)) / len, mix2);
+  }, ring);
+  const at = (r: readonly Point[], d: number) => r.map((p) => axes.at(p.x, d, p.y));
+  const side = (sign: number) => ({ x: axes.left.x * sign, y: axes.left.y * sign, z: 0 });
+  const pane = (r: readonly Point[]): Face3d[] => (o.glass ? [1, -1].map((sign) => ({ points: orient(at(r, 0), side(sign)), holes: [], color: style.glass, owner })) : []);
+  if (distinct(inner).length < 3 || Math.abs(area(inner)) < 1e-6) return pane(ring);
+  const across = (r: readonly Point[], out: number): Face3d[] => r.flatMap((a, i) => {
+    const b = r[(i + 1) % r.length] ?? a;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 1e-9) return [];
+    const [ns, nz] = [(out * (b.y - a.y)) / len, (out * -(b.x - a.x)) / len]; // outward from a counter-clockwise ring, times `out`
+    const n = { x: axes.along.x * ns, y: axes.along.y * ns, z: nz };
+    const points = orient([axes.at(a.x, -axes.half, a.y), axes.at(b.x, -axes.half, b.y), axes.at(b.x, axes.half, b.y), axes.at(a.x, axes.half, a.y)], n);
+    return [{ points, holes: [], color: nz > Math.SQRT1_2 ? style.joinery.top : sideShade(n, style.joinery), owner }];
+  });
+  const long = [1, -1].map((sign): Face3d => ({ points: orient(at(ring, sign * axes.half), side(sign)), holes: [at(inner, sign * axes.half)], color: sideShade(side(sign), style.joinery), owner }));
+  return [...long, ...across(ring, 1), ...across(inner, -1), ...pane(inner)];
+}
+
+/** A ring with no point repeated next to itself, around the ring. */
+function distinct(ring: readonly Point[]): Point[] {
+  return ring.filter((p, i) => {
+    const q = ring[(i + 1) % ring.length] ?? p;
+    return ring.length < 2 || Math.hypot(q.x - p.x, q.y - p.y) > 1e-9;
+  });
+}
+
+/** A ring's signed area, positive counter-clockwise. */
+const area = (r: readonly Point[]): number => r.reduce((s, p, i) => s + p.x * (r[(i + 1) % r.length] ?? p).y - (r[(i + 1) % r.length] ?? p).x * p.y, 0) / 2;
 
 /** Where a curtain's flat folds meet, `length` along its span: its two ends and every crest of the plan's wave between. */
 function curtainFolds(length: number): number[] {

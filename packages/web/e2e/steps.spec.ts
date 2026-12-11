@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { isRecord } from "@fm/protocol";
 import { clickAt, dragFromTo, moveTo, type WorldPoint } from "./support/canvas";
-import { waitSaved } from "./support/app-driver";
+import { waitSaved, canvasOf } from "./support/app-driver";
 import { startMcp, type McpClient } from "./support/mcp-stdio";
 import { pixelAt } from "./support/pixels";
 import { deleteProjects, storedDocument } from "./support/stored";
@@ -17,7 +17,6 @@ import { card, showGroup } from "./support/palette";
 // A 6 × 5 room (inner faces x 0.1 / 5.9, y 0.1 / 4.9) under a 3.20 ceiling, with a loft along its west side
 // (x 0.1–1.6, its east edge at x 1.6) and a solid platform at +0.45 over x 3.0–5.0, y 3.5–4.9 (its front edge y 3.5).
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 const AWAY = { x: 8, y: -1 };
 const LOFT_EDGE = 1.6;
 
@@ -136,7 +135,7 @@ test("a Winder stair drawn at the loft's edge enters from the right; Enters from
 
 test("Hooks on a rung ladder from Properties is stored and survives (AC-07)", async ({ browser }) => {
   const { page, project } = await seed(browser, async (claude, { loft }) => {
-    await claude.call("add_stair", { layout: "s0", kind: "rungLadder", deck: loft, at: { x: LOFT_EDGE, y: 2.6 } });
+    await claude.call("add_stair", { layout: "s0", kind: "rungLadder", reaches: loft, at: { x: LOFT_EDGE, y: 2.6 } });
   });
   await page.keyboard.press("v");
   await clickAt(page, canvasOf(page), { x: LOFT_EDGE + 0.3, y: 2.6 });

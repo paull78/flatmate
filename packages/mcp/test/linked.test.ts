@@ -12,7 +12,7 @@ afterEach(() => {
   for (const s of sessions.splice(0)) s.close();
 });
 
-type Summary = DrawingSummary & { result: { object?: string; layout?: { id: string; name: string }; note?: string } };
+type Summary = DrawingSummary & { result: { object?: string; layout?: string; note?: string } };
 const reply = (r: Reply): Summary => {
   expect(r.isError, r.text).toBe(false);
   return JSON.parse(r.text);
@@ -29,7 +29,7 @@ async function twoLayouts(): Promise<{ tools: DrawingTools; server: TestServer; 
   const created = reply(await tools.createProject({ name: "Studio" }));
   expect((await alice.openProject(created.project.id)).ok).toBe(true);
   reply(await tools.drawRoom({ corner: { x: 0, y: 0 }, width: 4, depth: 5 }));
-  const night = reply(await tools.addLayout({ name: "Night" })).result.layout?.id ?? "";
+  const night = reply(await tools.addLayout({ name: "Night" })).result.layout ?? "";
   return { tools, server, alice, night };
 }
 

@@ -7,7 +7,7 @@ import { MESSAGES } from "../src/errors";
 import { FLOOR_BASE, type Document, type Wall } from "../src/model";
 import { swingZone } from "../src/queries/clearance";
 import { doorSpans } from "../src/queries/door-spans";
-import { openingRange } from "../src/queries/vertical";
+import { openingRange } from "../src/queries/opening-outline";
 import { validateDocument } from "../src/validate";
 import { loftStudio, withOpening } from "./helpers";
 
@@ -215,7 +215,7 @@ describe("joints and splits stay within one base (pillars.09)", () => {
   });
 });
 
-describe("doors and windows on a wall on a deck (sills.03, which replaced pillars.08's refusal; sills step 06, AC-04)", () => {
+describe("doors and windows on a wall on a deck (sills.03, which replaced pillars.08's refusal; AC-04)", () => {
   const withLoftWall = (doc = studio()): Document => done(doc, onLoft("k", at(0.5, 1.2), at(2, 1.2)));
   const opening = (kind: "swing" | "window"): Command => ({ type: "addOpening", opId: "d", wall: "k/w0", kind, offset: 0.2 });
   /** The studio under a 4.20 ceiling: its loft's walls run 2.05 m above the loft's top at 2.15. */

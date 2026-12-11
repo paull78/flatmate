@@ -1,3 +1,4 @@
+import { dormerOpenings } from "../dormers";
 import { assertNever, err, ok } from "@fm/protocol";
 import { syncDeps, syncLinkedCopies } from "./linked-copies";
 import { unlinkStairs } from "./stairs";
@@ -40,6 +41,7 @@ export function deleteEntities(doc: Document, cmd: CommandOf<"deleteEntities">):
   const sections = { ...doc.sections };
   const areas = { ...doc.areas };
   const roofWindows = { ...doc.roofWindows };
+  const dormers = { ...doc.dormers };
 
   for (const ref of cmd.ids) {
     switch (ref.table) {
@@ -102,6 +104,11 @@ export function deleteEntities(doc: Document, cmd: CommandOf<"deleteEntities">):
       case "roofWindows":
         if (!isValidId(ref.id) || !doc.roofWindows[ref.id]) return err(domainError("notFound", "Roof window not found"));
         delete roofWindows[ref.id];
+        break;
+      case "dormers":
+        if (!isValidId(ref.id) || !doc.dormers[ref.id]) return err(domainError("notFound", "Dormer not found"));
+        delete dormers[ref.id];
+        for (const o of dormerOpenings(doc, ref.id)) openingsToDelete.add(o); // its openings go with it (dormers.08)
         break;
       case "states":
         // States go with deleteState, which keeps the last one (spec: layouts).
@@ -182,7 +189,7 @@ export function deleteEntities(doc: Document, cmd: CommandOf<"deleteEntities">):
     delete deckHoles[id];
     deps.push({ table: "deckHoles", id });
   }
-  let next: Document = withoutPlacements({ ...base, joints, walls, zoneLabels: labels, decks, deckHoles, openings, dimensions, sections, areas, roofWindows }, placementsToDelete, deps);
+  let next: Document = withoutPlacements({ ...base, joints, walls, zoneLabels: labels, decks, deckHoles, openings, dimensions, sections, areas, roofWindows, dormers }, placementsToDelete, deps);
   next = unlinkStairs(next, decksToDelete); // stairs reaching a deleted deck keep their height (stairs.10)
   const synced = syncLinkedCopies(doc, next); // a stair deleted in one layout goes from every layout (stairs.18)
   deps.push(...syncDeps(next, synced));

@@ -57,7 +57,8 @@ describe("the aggregates' 3D parts (AC-04, seating.15)", () => {
     expect(parts).toHaveLength(table.length + 4 * one.length);
     expect(parts.slice(0, table.length)).toEqual(table);
     // The back chairs face −y unturned, so they stay boxes: one at x −0.30, its back on the set's back edge (+1.00).
-    expect(parts.map(rounded)).toEqual(expect.arrayContaining(shifted(one, -0.3, 1 - 0.225).map(rounded)));
+    expect(parts.map(rounded)).toEqual(expect.arrayContaining(shifted(one, -0.3, 1 - 0.225).map((p): Part => ({ ...rounded(p), fixed: true }))));
+    expect(parts.slice(0, table.length).every((p) => p.fixed === undefined)).toBe(true); // a colour paints the table, not the chairs (colours.08)
     expect(parts.every((p) => p.shape === "box")).toBe(true); // turned by 0° or 180°, boxes stay boxes
   });
 

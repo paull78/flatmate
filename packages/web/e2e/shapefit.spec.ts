@@ -2,14 +2,15 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { COLORS } from "@fm/editor";
 import { isRecord } from "@fm/protocol";
 import { clickAt, dragFromTo, moveTo, type WorldPoint } from "./support/canvas";
-import { openProject, waitSaved } from "./support/app-driver";
+import { openProject, waitSaved, canvasOf } from "./support/app-driver";
 import { drawChain, pieces, type Piece } from "./support/pieces";
 import { distance, expectPixel, pixelAt } from "./support/pixels";
 import { deleteProjects, storedDocument } from "./support/stored";
 import { SERVER } from "./support/server";
 import { pickCard } from "./support/palette";
+import { hex } from "./support/probe3d";
 
-// The shapefit cycle in a real browser (step 04). A round table fits, highlights and is clicked by its circle
+// The shapefit cycle in a real browser. A round table fits, highlights and is clicked by its circle
 // (shapefit.01): chairs at 45° stand in its square's empty corners, placed and dragged without Ctrl (AC-03, AC-09),
 // a click in an empty corner selects nothing and the highlight is round (AC-07). A bed's zone end handles sit at the
 // middle of the zone's end sides (shapefit.03, AC-02); the rotation grip shows the grab cursor and turns (AC-01).
@@ -17,8 +18,6 @@ import { pickCard } from "./support/palette";
 
 const AWAY: WorldPoint = { x: 8, y: -1 }; // the cursor off the drawing, so no hover changes the probes
 const ROOM = [{ x: 0, y: 0 }, { x: 6, y: 0 }, { x: 6, y: 4 }, { x: 0, y: 4 }, { x: 0, y: 0 }];
-
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 
 let projects: string[] = [];
 let contexts: BrowserContext[] = [];
@@ -56,8 +55,6 @@ function expectNear(p: WorldPoint, want: WorldPoint, within = 0.002): void {
 }
 
 const chairs = async (project: string): Promise<Piece[]> => (await pieces(project)).filter((p) => p.kind === "chair");
-
-const hex = (rgb: number[]): string => `#${rgb.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 
 test("chairs at 45° stand in a round table's empty corners, placed and dragged without Ctrl; one on the circle is refused; the table is clicked and highlighted by its circle (AC-03, AC-07, AC-09)", async ({ browser }) => {
   const { page, project } = await openFresh(browser);

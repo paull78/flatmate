@@ -39,7 +39,7 @@ describe("a deck with a notch on the plan (AC-11)", () => {
 
   it("at the floor: the loft's overhead outline is dashed and follows the notch", () => {
     const doc = notchedCabinDoc();
-    const overhead = segments(overheadsLayer(doc, floorView(doc, null).level, CANVAS_STYLE, NONE, null));
+    const overhead = segments(overheadsLayer(doc, floorView(doc, null).level, CANVAS_STYLE, NONE, null, null));
     expect(overhead.length).toBeGreaterThan(0);
     expect(overhead.every((s) => s.dash !== undefined)).toBe(true);
     expect(overhead.map(key)).toContain("1.4,2.25 1.4,2.9");

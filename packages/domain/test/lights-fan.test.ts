@@ -1,20 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, placementRange, rectangleRoom, type Command, type Document } from "../src";
+import { execute, placementRange, rectangleRoom, type Command, type Document } from "../src";
+import { run, build } from "./helpers";
 
-// The Ceiling fan and the fan rule (lights.06, .15; lights step 05, AC-02, AC-04, AC-08): a fan's bottom is at least
+// The Ceiling fan and the fan rule (lights.06, .15; AC-02, AC-04, AC-08): a fan's bottom is at least
 // 2.10 m above the top of the surface it stands on, checked like any rule of the drawing, and the refusal names the
 // fan presets that would fit there. A 6 × 4 m room of 0.20 m walls on centrelines, under a 2.50 m flat ceiling.
 
-const run = (doc: Document, c: Command): Document => {
-  const r = execute(doc, c);
-  if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-  return r.value.doc;
-};
 const refusal = (doc: Document, c: Command): string => {
   const r = execute(doc, c);
   return r.ok ? "accepted" : r.error.message;
 };
-const room = (...cmds: Command[]): Document => [...rectangleRoom({ x: 0, y: 0 }, 6, 4, "c"), ...cmds].reduce(run, emptyDocument());
+const room = (...cmds: Command[]): Document => build(...rectangleRoom({ x: 0, y: 0 }, 6, 4, "c"), ...cmds);
 const layout = (doc: Document): string => Object.keys(doc.states)[0] ?? "";
 /** A fan whose footprint is centred on `centre` (a placement's `at` is its back edge's middle, 0.66 m behind it). */
 const fan = (doc: Document, preset: string, centre = { x: 4.2, y: 2 }, deck: string | null = null): Command =>

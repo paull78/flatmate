@@ -1,17 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
-import type { Document } from "../src/model";
 import { deckFrame, deckView } from "../src/queries/decks";
 import { LOFT, NOTCH, cabinDoc, notchedCabin, run } from "./cabin";
+import { refusal } from "./helpers";
 
 // A hole's commands and own rules (stairwell.04, .14, .20; AC-01): addDeckHole and setDeckHole take plan coordinates,
 // I22 refuses a hole outside its deck's rectangle, under 0.30 a side or overlapping another of its deck.
 
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 const hole = (opId: string, at: { x: number; y: number }, w: number, d: number): Command => ({ type: "addDeckHole", opId, deck: LOFT, at, w, d });
 
 describe("cutting a hole", () => {

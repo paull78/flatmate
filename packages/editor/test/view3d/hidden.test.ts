@@ -1,17 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, unwrap, wallFrame, type Command, type Document } from "@fm/domain";
+import { emptyDocument, wallFrame, type Document } from "@fm/domain";
 import { view3dFrame } from "../../src/view3d-state";
 import { camera3d, shellBounds, type Bounds3, type Camera3dView } from "../../src/view3d/camera3d";
 import { hiddenWalls } from "../../src/view3d/hidden";
 import { roomDoc, studioDoc, withCommands } from "../builders";
 import { FakeShell } from "../fake-shell";
+import { wallCommand } from "../kit";
 
-// The cutaway by the eye (camera3d.10, .22, step 05): a wall with a room on one side only is hidden while the eye lies on
+// The cutaway by the eye (camera3d.10, .22): a wall with a room on one side only is hidden while the eye lies on
 // the outer side of its outer face; the orthographic camera reads the yaw's plan direction, today's rule exactly.
 
-const ok = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
-const wall = (opId: string, a: [number, number], b: [number, number]): Command => ({ type: "addWall", opId, from: { at: { x: a[0], y: a[1] } }, to: { at: { x: b[0], y: b[1] } } });
-const ring = (points: [number, number][]): Document => points.reduce((d, p, i) => ok(d, wall(`w${i}`, p, points[(i + 1) % points.length] ?? p)), emptyDocument());
+const ring = (points: [number, number][]): Document => points.reduce((d, p, i) => withCommands(d, wallCommand(`w${i}`, p, points[(i + 1) % points.length] ?? p)), emptyDocument());
 const L = (): Document => ring([[0, 0], [6, 0], [6, 2], [3, 2], [3, 4], [0, 4]]);
 const boundsOf = (doc: Document): Bounds3 => {
   const b = shellBounds(doc);

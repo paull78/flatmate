@@ -1,21 +1,17 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
-import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer } from "./harness";
+import { createTools, type DrawingTools } from "../src/tools";
+import { TestServer, ok } from "./harness";
 import { KINKED_WALLS, kinkedPoint } from "./fixtures/kinked-house";
 
-// Step 21 (straight.11): get_drawing lists `angle` (degrees off the nearest axis) for a wall up to a degree off, and
+// straight.11: get_drawing lists `angle` (degrees off the nearest axis) for a wall up to a degree off, and
 // leaves it out elsewhere, so an invisible slant is found (AC-16).
 
 const sessions: EditorSession[] = [];
 afterEach(() => {
   for (const s of sessions.splice(0)) s.close();
 });
-function ok(r: Reply): string {
-  expect(r.isError, r.text).toBe(false);
-  return r.text;
-}
 const near = (a: [number, number] | undefined, p: { x: number; y: number }): boolean => a !== undefined && Math.abs(a[0] - p.x) < 1e-6 && Math.abs(a[1] - p.y) < 1e-6;
 
 describe("get_drawing's angle", () => {

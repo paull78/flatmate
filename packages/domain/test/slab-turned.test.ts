@@ -1,17 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { unwrap } from "@fm/protocol";
 import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import type { Document } from "../src/model";
 import { pointInPolygon, signedArea } from "../src/geometry";
 import { deckView } from "../src/queries/decks";
-import { rectDoc } from "./helpers";
+import { rectDoc, run } from "./helpers";
 
 // A hole side within 1 mm of a deck side is flush (fixes AC-14). Holes are stored in plan coordinates to the millimetre, so on
 // a turned deck, or an odd-millimetre one, a side meant to be flush lands a fraction of a millimetre off it. These run through
 // the commands' rounding, because that's where the near-miss comes from.
 
-const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const room = (): Document => rectDoc(0, 0, 12, 10);
 const loft = (w = 2.4, d = 1.4): Command => ({ type: "addDeck", opId: "k", preset: "loft", at: { x: 5, y: 5 }, w, d });
 const NOTCHES: readonly { name: string; at: { x: number; y: number }; w: number; d: number }[] = [

@@ -4,7 +4,7 @@ import type { Command } from "../src/commands/types";
 import { stairGeometry, stairRuleOf } from "../src";
 import type { Document, Placement } from "../src/model";
 import { validateDocument } from "../src/validate";
-import { rectDoc, withDeck } from "./helpers";
+import { rectDoc, withDeck, refusal } from "./helpers";
 
 // The underside of an open stair (stairs.03, .11, AC-03): a piece overlapping it on the plan fits when its top is at or
 // below the pitch line less 0.23 at its end nearest the bottom step; otherwise the move is refused with both heights.
@@ -14,10 +14,6 @@ const run = (doc: Document, cmd: Command): Document => {
   const r = execute(doc, cmd);
   if (!r.ok) throw new Error(`${r.error.message} ${r.error.violations.map((v) => v.message).join("; ")}`);
   return r.value.doc;
-};
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
 };
 
 /**
@@ -107,7 +103,7 @@ describe("other stairs and other heights", () => {
   });
 });
 
-describe("the steep stairs' underside (stairs step 12)", () => {
+describe("the steep stairs' underside", () => {
   // A ship's ladder to the loft: 9 risers of 0.239 over a 1.10 run (8 goings of 0.1375), its front edge at x 3.90.
   const SHIP_FRONT = 5 - 1.1;
   const deskOnShip = (a: number): Command => deskAt(SHIP_FRONT - FRONT_EDGE + a);

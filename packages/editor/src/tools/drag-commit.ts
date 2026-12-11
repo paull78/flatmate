@@ -49,8 +49,14 @@ export function tryCommand(target: DragTarget, tried: DragTry): Command | null {
       return target.kind === "holeSide" ? { type: "setDeckHole", holeId: target.holeId, at: tried.at, w: tried.w, d: tried.d } : null;
     case "roofWindowMove":
       return target.kind === "roofWindow" ? { type: "setRoofWindow", id: target.roofWindowId, at: tried.at } : null;
+    case "openingSize":
+      return target.kind === "openingEnd" ? { type: "setOpening", openingId: target.openingId, offset: tried.offset, width: tried.width } : null;
     case "roofWindowSize":
       return target.kind === "roofWindowSide" ? { type: "setRoofWindow", id: target.roofWindowId, at: tried.at, w: tried.w, l: tried.l } : null;
+    case "dormerMove":
+      return target.kind === "dormer" ? { type: "setDormer", id: target.dormerId, at: tried.at } : null;
+    case "dormerSize":
+      return target.kind === "dormerSide" ? { type: "setDormer", id: target.dormerId, at: tried.at, w: tried.w } : null;
     case "columnMove": // only the centre: the size and angle are typed (pillars.14)
       return target.kind === "column" ? { type: "setColumn", wallId: target.wallId, at: tried.at } : null;
     case "sectionEnd":
@@ -100,6 +106,10 @@ function zeroMove(doc: Document, target: DragTarget): Command {
       return { type: "movePlacements", moves: target.placementIds.flatMap((id) => { const p = doc.placements[id]; return p ? [{ placementId: id, at: p.at, rotation: p.rotation }] : []; }) };
     case "opening":
       return { type: "moveOpening", openingId: target.openingId, offset: doc.openings[target.openingId]?.offset ?? 0 };
+    case "openingEnd": { // as it is; a gone opening is refused as notFound
+      const o = doc.openings[target.openingId];
+      return { type: "setOpening", openingId: target.openingId, offset: o?.offset ?? 0, width: o?.width ?? 0 };
+    }
     case "resize": {
       // The current size; 0 for a piece that is gone, which the domain refuses like the other targets' gone pieces.
       const p = doc.placements[target.placementId];
@@ -133,6 +143,9 @@ function zeroMove(doc: Document, target: DragTarget): Command {
       const v = roofWindowView(doc, target.roofWindowId);
       return { type: "setRoofWindow", id: target.roofWindowId, at: v?.at ?? { x: 0, y: 0 }, ...(target.kind === "roofWindowSide" && v ? { w: v.w, l: v.l } : {}) };
     }
+    case "dormer":
+    case "dormerSide": // no field changes; a gone dormer is refused as notFound
+      return { type: "setDormer", id: target.dormerId };
     case "area":
     case "areaSide": { // as it is; the origin for a gone area, which the domain refuses as notFound
       const a = Object.hasOwn(doc.areas, target.areaId) ? doc.areas[target.areaId] : undefined;

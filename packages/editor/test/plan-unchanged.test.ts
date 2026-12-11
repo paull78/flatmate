@@ -10,8 +10,8 @@ import { FakeShell } from "./fake-shell";
 // configurations, drawn as the canvas draws it, compared with a committed snapshot taken before the cycle's code moved.
 
 // The kinds the snapshot was taken with: the hung pieces and the coat stand came later, and their symbols are
-// hangings-symbols.test.ts's (hangings step 02); this file keeps guarding the older ones unchanged.
-const LATER = new Set(["picture", "mirror", "clock", "wallTv", "pegboard", "coatHooks", "coatStand", "glassCabinet", "halfGlassCabinet", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp", "fireplace"]); // and the glass cabinets and the lights (lights-symbols.test.ts) (cabinets-symbols.test.ts), the fireplace (fireplace.test.ts)
+// hangings-symbols.test.ts's; this file keeps guarding the older ones unchanged.
+const LATER = new Set(["picture", "mirror", "clock", "wallTv", "pegboard", "coatHooks", "coatStand", "glassCabinet", "halfGlassCabinet", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp", "fireplace", "stairFromBelow"]); // and the glass cabinets and the lights (lights-symbols.test.ts) (cabinets-symbols.test.ts), the fireplace (fireplace.test.ts), the stair from below (stair-below-plan.test.ts)
 const kinds = OBJECT_KINDS.filter((k) => !k.retired && k.stair === null && !LATER.has(k.id));
 
 function furnished() {

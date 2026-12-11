@@ -4,7 +4,7 @@ import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import { emptyDocument, type Document } from "../src/model";
 import { zones } from "../src/queries/zones";
-import { deepFreeze } from "./helpers";
+import { deepFreeze, wallRow } from "./helpers";
 
 // docs/try-it.md steps 2–6, driven only through the domain API (world y up, metres).
 const wall = (opId: string, from: [number, number], to: [number, number]): Command => ({
@@ -20,6 +20,8 @@ const step4 = () => run(step3(), [
   { type: "labelZone", id: "L1", at: { x: 1.5, y: 2 }, name: "Room 1", finish: null },
   { type: "labelZone", id: "L2", at: { x: 4.5, y: 2 }, name: "Room 2", finish: null },
 ]);
+// try-it types 3.3, the right wall's clear length between the other walls' faces; the editor sends it centre to centre,
+// 3.3 + 0.10 + 0.10 = 3.5 (ux-polish.35).
 const step5 = () => run(step4(), [{ type: "setWallLength", wallId: "b/w0", length: 3.5, keep: "a" }]);
 
 describe("sample geometry (docs/try-it.md steps 2–6)", () => {
@@ -27,7 +29,7 @@ describe("sample geometry (docs/try-it.md steps 2–6)", () => {
     const doc = step2();
     expect(Object.keys(doc.joints)).toHaveLength(4);
     expect(Object.keys(doc.walls)).toHaveLength(4);
-    expect(doc.walls["d/w0"]).toEqual({ id: "d/w0", a: "c/j0", b: "a/j0", thickness: 0.2, top: "ceiling", base: "floor", column: false }); // closed on the first joint
+    expect(doc.walls["d/w0"]).toEqual(wallRow("d/w0", "c/j0", "a/j0")); // closed on the first joint
     expect(zones(doc)).toHaveLength(1);
     expect(zones(doc)[0]?.area).toBeCloseTo(22.04, 6);
   });
@@ -46,11 +48,11 @@ describe("sample geometry (docs/try-it.md steps 2–6)", () => {
     const doc = step3();
     expect(doc.joints["e/j0"]).toEqual({ id: "e/j0", x: 3, y: 0 });
     expect(doc.joints["e/j1"]).toEqual({ id: "e/j1", x: 3, y: 4 });
-    expect(doc.walls["e/w0"]).toEqual({ id: "e/w0", a: "e/j0", b: "e/j1", thickness: 0.2, top: "ceiling", base: "floor", column: false });
-    expect(doc.walls["a/w0"]).toEqual({ id: "a/w0", a: "a/j0", b: "e/j0", thickness: 0.2, top: "ceiling", base: "floor", column: false });
-    expect(doc.walls["e/w1"]).toEqual({ id: "e/w1", a: "e/j0", b: "a/j1", thickness: 0.2, top: "ceiling", base: "floor", column: false }); // bottom wall's right fragment
-    expect(doc.walls["c/w0"]).toEqual({ id: "c/w0", a: "b/j0", b: "e/j1", thickness: 0.2, top: "ceiling", base: "floor", column: false });
-    expect(doc.walls["e/w2"]).toEqual({ id: "e/w2", a: "e/j1", b: "c/j0", thickness: 0.2, top: "ceiling", base: "floor", column: false }); // top wall's left fragment
+    expect(doc.walls["e/w0"]).toEqual(wallRow("e/w0", "e/j0", "e/j1"));
+    expect(doc.walls["a/w0"]).toEqual(wallRow("a/w0", "a/j0", "e/j0"));
+    expect(doc.walls["e/w1"]).toEqual(wallRow("e/w1", "e/j0", "a/j1")); // bottom wall's right fragment
+    expect(doc.walls["c/w0"]).toEqual(wallRow("c/w0", "b/j0", "e/j1"));
+    expect(doc.walls["e/w2"]).toEqual(wallRow("e/w2", "e/j1", "c/j0")); // top wall's left fragment
     expect(Object.keys(doc.walls)).toHaveLength(7);
     expect(Object.keys(doc.joints)).toHaveLength(6);
   });
@@ -61,12 +63,12 @@ describe("sample geometry (docs/try-it.md steps 2–6)", () => {
     expect(labelAreas(doc)).toEqual({ L1: expect.closeTo(10.64, 6), L2: expect.closeTo(10.64, 6) });
   });
 
-  it("step 5: resizing the right wall (a = (6,0)) to 3.5 moves (6,4) to (6,3.5) and slopes the top wall", () => {
+  it("step 5: resizing the right wall (a = (6,0)) to 3.3 clear, 3.5 centre to centre, moves (6,4) to (6,3.5) and slopes the top wall", () => {
     const doc = step5();
     expect(doc.walls["b/w0"]?.a).toBe("a/j1");
     expect(doc.joints["a/j1"]).toEqual({ id: "a/j1", x: 6, y: 0 }); // the kept end stays put
     expect(doc.joints["b/j0"]).toEqual({ id: "b/j0", x: 6, y: 3.5 });
-    expect(doc.walls["c/w0"]).toEqual({ id: "c/w0", a: "b/j0", b: "e/j1", thickness: 0.2, top: "ceiling", base: "floor", column: false }); // (6,3.5) → (3,4)
+    expect(doc.walls["c/w0"]).toEqual(wallRow("c/w0", "b/j0", "e/j1")); // (6,3.5) → (3,4)
     expect(zones(doc)).toHaveLength(2);
     // Only the right room shrinks: it spans x 3.1–5.9, the top wall's centre is 3.75 high on average and its inner
     // face is inset 0.1·√(1 + 1/36) m, so 2.8 × (3.75 − 0.1 − 0.1·√(1 + 1/36)) ≈ 9.936 m² (displayed 9.94).

@@ -2,7 +2,7 @@ import type { Point } from "@fm/protocol";
 import { toMm } from "../format";
 import { add, cross, dot, scale, sub } from "../geometry";
 import { wallFrame } from "../graph";
-import { OPENING_KINDS, type OpeningKind } from "../kinds";
+import { HEIGHT_WHILE_CEILING, OPENING_KINDS, type OpeningKind, type OrCeiling } from "../kinds";
 import type { Document, Opening } from "../model";
 import { HEAD_CLEAR, ceilingAlong, defaultOpeningHeights, wallRange, wallTopOver } from "./vertical";
 
@@ -86,9 +86,12 @@ export function openingDefaults(
 /**
  * An opening's sill and head once it becomes `kind` and takes the `sill` and `height` given, the one rule Properties,
  * MCP and setOpening share (sills.07): between a door or doorway and a window the head stays and the sill takes the new
- * kind's; a given sill keeps the opening's height, a given height keeps its sill.
+ * kind's; a given sill keeps the opening's height, a given height keeps its sill. A To ceiling window keeps "ceiling"
+ * with a sill given and refuses a height (gablewin.12): a caller switching it off passes the row with its off head
+ * (`ceilingOffHead`).
  */
-export function openingHeightsFor(o: Pick<Opening, "kind" | "sill" | "head">, kind: OpeningKind, given: { sill?: number | undefined; height?: number | undefined } = {}): { sill: number; head: number } {
+export function openingHeightsFor(o: Pick<Opening, "kind" | "sill" | "head">, kind: OpeningKind, given: { sill?: number | undefined; height?: number | undefined } = {}): { sill: number; head: OrCeiling } | { refused: string } {
+  if (o.head === "ceiling") return given.height === undefined ? { sill: given.sill ?? o.sill, head: "ceiling" } : { refused: HEIGHT_WHILE_CEILING };
   const fromFloor = OPENING_KINDS[kind].fromFloor;
   const switched = fromFloor === OPENING_KINDS[o.kind].fromFloor ? o.sill : defaultOpeningHeights(fromFloor, o.head + HEAD_CLEAR).sill;
   const sill = given.sill ?? switched;

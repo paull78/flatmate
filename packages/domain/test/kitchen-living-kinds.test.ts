@@ -26,7 +26,6 @@ const KINDS: [id: string, label: string, w: number, d: number, zone: number | nu
   ["nightstand", "Nightstand", 0.45, 0.4, null, NONE, "IfcFurniture USERDEFINED", "soft"],
 ];
 
-const bed = (w: number, d: number) => ({ kind: "bed", w: { standard: w }, d: { standard: d } });
 type Box = [x0: number, x1: number, y0: number, y1: number];
 const boxOf = (quad: readonly { x: number; y: number }[]): Box => {
   const xs = quad.map((q) => q.x);
@@ -88,17 +87,6 @@ describe("kitchen and living kinds (AC-13)", () => {
     }
     for (const p of kindOf("roundTable")?.presets ?? []) expect(p.w, p.id).toBe(p.d.standard);
     for (const kind of ["ovenColumn", "armchair", "nightstand"]) expect(kindOf(kind)?.presets.length, kind).toBe(0);
-  });
-
-  it("the bed lists Small single and Narrow single first; King stays the default (AC-17)", () => {
-    expect(kindOf("bed")?.presets.slice(0, 3).map((p) => [p.id, p.label, p.w, p.d.standard])).toEqual([
-      ["Small single", "Small single 85 × 195", 0.85, 1.95],
-      ["Narrow single", "Narrow single 95 × 205", 0.95, 2.05],
-      ["Single", "Single 100 × 210", 1, 2.1],
-    ]);
-    expect(presetOf(bed(0.85, 1.95))?.id).toBe("Small single");
-    expect(presetOf(bed(0.95, 2.05))?.id).toBe("Narrow single");
-    expect(presetOf({ kind: "bed", ...(defaultSize("bed") ?? { w: {}, d: {} }) })?.id).toBe("King");
   });
 
   it("canSwitchKind among the new kinds", () => {

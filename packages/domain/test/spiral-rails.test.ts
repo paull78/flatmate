@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, guardRuns, rectangleRoom, spiralLanding, spiralRails, validateDocument, type Command, type Document, type LandingRail, type SpiralRails } from "../src";
+import { guardRuns, rectangleRoom, spiralLanding, spiralRails, validateDocument, type Command, type Document, type LandingRail, type SpiralRails } from "../src";
+import { build, LOFT } from "./helpers";
 
 // A spiral's rail and balustrade (AC-12, edge-catch.06): automatic, in the treads' frame (centred, x across, +y toward the
 // back edge). The 8 × 6 room has a loft at x 0.1–2.1, y 1.5–4.5; the spiral's back edge is on its edge at (2.1, 3), turned 90°:
@@ -7,16 +8,6 @@ import { emptyDocument, execute, guardRuns, rectangleRoom, spiralLanding, spiral
 // (x, y) is (2.9 − y, 3 + x), so its landing is x 2.1–2.9, y 3–3.8: its right side y 3.8, its front side x 2.9, its back side on
 // the deck's edge x 2.1, and the last tread meets it along y 3.
 
-const LOFT = "l/k0";
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) {
-    const r = execute(doc, c);
-    if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-    doc = r.value.doc;
-  }
-  return doc;
-};
 const room = (...more: Command[]): Document => build(
   ...rectangleRoom({ x: 0, y: 0 }, 8, 6, "c"), { type: "setCeiling", height: 3.4 },
   { type: "addDeck", opId: "l", preset: "loft", at: { x: 1.1, y: 3 }, w: 2, d: 3 },

@@ -5,9 +5,9 @@ import type { Document } from "../src/model";
 import { SHEER, SHUTTER_BOX, dressingOf, roomSideOf } from "../src/queries/dressing";
 import { deserialize, serialize } from "../src/serialize";
 import { rehost, runFrom } from "../src/commands/split-openings";
-import { docOf } from "./helpers";
+import { docOf, refusal } from "./helpers";
 
-// A window's dressing (hangings step 04, AC-05, AC-06, AC-07, AC-10): a sheer curtain to the glass or the floor and a
+// A window's dressing (AC-05, AC-06, AC-07, AC-10): a sheer curtain to the glass or the floor and a
 // shutter box, two optional fields on the opening row, only on a window kind, on the room side (hangings.04).
 
 const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, cmd) => {
@@ -15,10 +15,6 @@ const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, cmd
   if (!r.ok) throw new Error(r.error.message);
   return r.value.doc;
 }, doc);
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 
 /**
  * A 6 × 4 room (walls 0.2 thick, 2.5 tall) split at x = 3 into Bath and Main, labelled; AB runs +x along the bottom
@@ -34,7 +30,7 @@ function rooms(): Document {
 const withWindow = (doc: Document, wall: string, opId = "w", extra: Partial<Extract<Command, { type: "addOpening" }>> = {}): Document =>
   run(doc, { type: "addOpening", opId, wall, kind: "window", offset: 1, width: 1, ...extra });
 
-describe("a window's dressing (step 04, AC-05)", () => {
+describe("a window's dressing (AC-05)", () => {
   it("a window takes a sheer to the glass or the floor and a shutter box; none and false remove them", () => {
     let doc = withWindow(rooms(), "AB");
     doc = run(doc, { type: "setOpening", openingId: "w/d0", sheer: "floor", shutterBox: true });
@@ -81,7 +77,7 @@ describe("a window's dressing (step 04, AC-05)", () => {
   });
 });
 
-describe("the shutter box's room (step 04, AC-06)", () => {
+describe("the shutter box's room (AC-06)", () => {
   it("needs 0.25 m of wall above the head: refused naming 0.25 under a high head", () => {
     const high = withWindow(rooms(), "AB", "w", { sill: 1, head: 2.3 }); // 0.20 left under 2.50
     expect(refusal(high, { type: "setOpening", openingId: "w/d0", shutterBox: true })).toMatch(/0\.25 m/);
@@ -90,7 +86,7 @@ describe("the shutter box's room (step 04, AC-06)", () => {
   });
 });
 
-describe("stacked windows (step 04, AC-06)", () => {
+describe("stacked windows (AC-06)", () => {
   it("a window above one with a shutter box keeps the box's 0.25 m clear of it", () => {
     const low = withWindow(rooms(), "AB", "w", { sill: 0.3, head: 1, shutterBox: true });
     expect(refusal(low, { type: "addOpening", opId: "up", wall: "AB", kind: "window", offset: 1, width: 1, sill: 1.15, head: 1.8 })).toMatch(/0\.25 m of wall between/);
@@ -102,7 +98,7 @@ describe("stacked windows (step 04, AC-06)", () => {
   });
 });
 
-describe("the room side (step 04, AC-07)", () => {
+describe("the room side (AC-07)", () => {
   it("an outer window's room side faces its room whichever way the wall runs", () => {
     expect(roomSideOf(withWindow(rooms(), "AB"), "w/d0")).toBe("left"); // AB runs +x: its left is +y, the Bath
     expect(roomSideOf(withWindow(rooms(), "CD"), "w/d0")).toBe("left"); // CD runs +y on the east: its left is −x, Main
@@ -116,7 +112,7 @@ describe("the room side (step 04, AC-07)", () => {
   });
 });
 
-describe("the dressing's geometry (step 04, AC-07)", () => {
+describe("the dressing's geometry (AC-07)", () => {
   it("the box sits on the room-side face above the head, the window's width, 0.25 tall and 0.12 deep", () => {
     const doc = withWindow(rooms(), "AB", "w", { shutterBox: true, sill: 0.9, head: 2.1 });
     const g = dressingOf(doc, "w/d0");
@@ -142,7 +138,7 @@ describe("the dressing's geometry (step 04, AC-07)", () => {
   });
 });
 
-describe("stored rows (step 04, AC-10)", () => {
+describe("stored rows (AC-10)", () => {
   it("rows with and without the fields round-trip", () => {
     const doc = withWindow(withWindow(rooms(), "AB", "a", { sheer: "floor", shutterBox: true }), "CD", "b");
     const back = deserialize(serialize(doc));
@@ -152,7 +148,7 @@ describe("stored rows (step 04, AC-10)", () => {
   });
 });
 
-describe("a dressed window moved onto another wall in its line (step 08 check)", () => {
+describe("a dressed window moved onto another wall in its line", () => {
   it("keeps its sheer and its box, its side flipped with a wall that runs the other way", () => {
     const doc = withWindow(rooms(), "BE", "w", { side: "right", sheer: "floor", shutterBox: true });
     const o = doc.openings["w/d0"];

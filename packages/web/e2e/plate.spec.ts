@@ -1,7 +1,7 @@
-import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { COLORS } from "@fm/editor";
 import { moveTo, toScreen, type WorldPoint } from "./support/canvas";
-import { waitSaved } from "./support/app-driver";
+import { waitSaved, canvasOf } from "./support/app-driver";
 import { startMcp } from "./support/mcp-stdio";
 import { pickCard } from "./support/palette";
 import { pieces } from "./support/pieces";
@@ -34,8 +34,6 @@ test.afterEach(async () => {
   projects = [];
   contexts = [];
 });
-
-const canvasOf = (page: Page): Locator => page.getByTestId("canvas");
 
 /** A 6 × 4 room with a sofa in it, opened by Alice in `renderer`, a wardrobe armed and the pointer off the drawing. */
 async function wardrobeArmed(browser: Browser, { renderer, label }: Renderer): Promise<{ page: Page; project: string }> {

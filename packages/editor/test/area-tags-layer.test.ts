@@ -1,17 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { execute, levelOf, unwrap, type Command, type Document } from "@fm/domain";
+import { levelOf, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { PRESENTATION_STYLE, CANVAS_STYLE, pictureLayers, planPicture } from "../src/view/picture";
 import { floorView, viewAt } from "../src/view/plan-view";
 import type { Primitive } from "../src/view/scene-types";
-import { roomDoc } from "./builders";
+import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
 
-// Area tags on the plan (areas step 03): drawn with the room tags at the floor, on screen, on paper and in look; hidden at
+// Area tags on the plan: drawn with the room tags at the floor, on screen, on paper and in look; hidden at
 // a loft's level (AC-08); never a line along the rectangle (AC-02, areas.02).
 
-const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
-const withKitchen = (): Document => run(roomDoc(),
+const withKitchen = (): Document => withCommands(roomDoc(),
   { type: "addArea", opId: "k", at: { x: 2, y: 2 }, w: 2.4, d: 2, name: "Kitchen" },
   { type: "addDeck", opId: "loft", preset: "loft", at: { x: 4.6, y: 2 }, w: 2, d: 3 });
 const texts = (prims: readonly Primitive[]): string[] => prims.flatMap((p) => (p.kind === "text" ? [p.text] : []));

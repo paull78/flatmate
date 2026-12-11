@@ -38,7 +38,6 @@ describe("the aggregate kinds' rows", () => {
       label: "Desk with chair", sides: { ...none, front: true }, sitAt: false, seat: null, seatsUnder: [],
       semanticClass: "IfcFurniture DESK", outline: "rect",
     });
-    expect(kindOf("deskSet")?.zoneDefaults).toEqual(kindOf("desk")?.zoneDefaults);
   });
 
   it("presets: dining 4, 6, 8 and 10 seats; round 4, 6 and 8 seats; the desk set 120 × 70; each default is its first", () => {

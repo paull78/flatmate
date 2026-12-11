@@ -1,6 +1,6 @@
 # Stairs
 
-Stairs and ladders are pieces sized by their box: width, depth (the run) and height (the rise). This document covers the kinds, risers and goings, what a stair reaches, drawing one from a deck's edge, landings, stairs through holes, the checks, how a stair draws, and what Claude's stair tools take. Guards and handrails are in [guards.md](guards.md), decks and holes in [heights-decks.md](heights-decks.md), levels in [levels.md](levels.md).
+Stairs and ladders are pieces sized by their box: width, depth (the run) and height (the rise). This document covers the kinds, risers and goings, what a stair reaches, drawing one from a deck's edge, landings, stairs through holes, the checks, how a stair draws, and what Claude's stair tools take. The Stair from below, the last card in the palette's Stairs group, is not a stair: see [stair-below.md](stair-below.md).Guards and handrails are in [guards.md](guards.md), decks and holes in [heights-decks.md](heights-decks.md), levels in [levels.md](levels.md).
 
 ## Kinds
 
@@ -182,7 +182,7 @@ The Stair section (`stairFields` in `packages/editor/src/properties/stair.ts`) t
 
 The tool list and replies are in [mcp.md](mcp.md).
 
-- `add_stair { layout, kind, deck, at, shape?, handrail? }` runs `placeStair` standing on the floor, with `at` as given, not clamped to keep the width on the edge. `shape` is `straight`, `l-left` or `l-right`, as seen from the floor facing the edge.
+- `add_stair { layout, kind, reaches, at, shape?, handrail? }` runs `placeStair` up to the deck `reaches` names, standing on the floor, with `at` as given, not clamped to keep the width on the edge. `shape` is `straight`, `l-left` or `l-right`, as seen from the floor facing the edge.
 - `set_stair { object, riser?, going?, handrail?, handrailLeft?, handrailRight?, hooks?, leftEntry? }` runs `setStair`; at least one value is needed, and `riser: null` clears the target.
 - `place_object` takes any stair kind with `reaches` and refuses a width and depth for one. `move_object` takes `reaches`: a deck's ID, or "nothing" to unlink.
 - `get_drawing` gives each stair a line and its failed checks: "starts at Platform +1.08, reaches Loft +2.15, 6 risers of 0.178, going 0.274, run 1.37". A spiral reads "turn 270°, diameter 1.60"; a target riser, "3 winders" and the handrails are given too.

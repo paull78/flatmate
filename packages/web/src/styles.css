@@ -1061,7 +1061,7 @@ select:focus-visible {
 .fm-control input {
   flex: 1;
   width: 100%;
-  min-width: 0;
+  min-width: 3em; /* a value stays readable beside a long unit, "m above Sleeping loft" (fitlower.06) */
   padding: 0;
   border: 0;
   outline: none;
@@ -1085,7 +1085,11 @@ select:focus-visible {
 
 .fm-unit {
   margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
   color: var(--fm-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* A segmented control: a grey track; the selected segment raised in white, bold, with a 1 px shadow.

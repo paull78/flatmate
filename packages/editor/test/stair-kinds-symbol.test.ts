@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, levels, rectangleRoom, type Command, type Document, type Level } from "@fm/domain";
+import { emptyDocument, rectangleRoom, type Command, type Document } from "@fm/domain";
 import { objectsLayer } from "../src/view/objects-layer";
 import { CANVAS_STYLE } from "../src/view/plan-style";
-import { floorView, viewAt } from "../src/view/plan-view";
+import { floorView } from "../src/view/plan-view";
 import type { Primitive } from "../src/view/scene-types";
 import { withCommands } from "./builders";
+import { segments, texts } from "./scene-readers";
+import { close } from "./numbers";
+import { atLoft } from "./kit";
 
-// The stair and the open stair on the plan (stairs step 11): both draw like the storage stair; the open stair adds its
+// The stair and the open stair on the plan: both draw like the storage stair; the open stair adds its
 // side boards, a line 0.04 inside each long side, solid up to the break and dashed past it.
 //
 // A 7 × 2.5 room under a 3.05 ceiling (the floor's cut at 1.20) with a loft (top 2.15) over x 0.1–3.6; the stair stands
@@ -25,12 +28,9 @@ function studio(kind: string): Document {
   );
 }
 
-const segments = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
-const texts = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "text" ? [p.text] : []));
-const near = (a: number, b: number, tol = 1e-6): boolean => Math.abs(a - b) <= tol;
 const layerOf = (doc: Document) => objectsLayer(doc, floorView(doc, "s0"), CANVAS_STYLE, "", 80);
 /** Lines along the run at y (world), between the back edge (3.6) and the front edge (6.59). */
-const alongAt = (ps: readonly Primitive[], y: number) => segments(ps).filter((s) => near(s.a.y, y) && near(s.b.y, y) && Math.min(s.a.x, s.b.x) >= 3.6 - 1e-6 && Math.max(s.a.x, s.b.x) <= 6.59 + 1e-6);
+const alongAt = (ps: readonly Primitive[], y: number) => segments(ps).filter((s) => close(s.a.y, y) && close(s.b.y, y) && Math.min(s.a.x, s.b.x) >= 3.6 - 1e-6 && Math.max(s.a.x, s.b.x) <= 6.59 + 1e-6);
 const BREAK = 6.59 - 6 * (2.99 / 11);
 
 describe("a stair on the plan", () => {
@@ -38,7 +38,7 @@ describe("a stair on the plan", () => {
 
   it("is labelled UP · 12 R and draws 10 tread lines between its edges", () => {
     expect(texts(layer)).toContain("UP · 12 R");
-    const treads = segments(layer).filter((s) => near(s.a.x, s.b.x) && near(Math.abs(s.a.y - s.b.y), 0.9) && s.a.x > 3.6 + 1e-6 && s.a.x < 6.59 - 1e-6);
+    const treads = segments(layer).filter((s) => close(s.a.x, s.b.x) && close(Math.abs(s.a.y - s.b.y), 0.9) && s.a.x > 3.6 + 1e-6 && s.a.x < 6.59 - 1e-6);
     expect(treads).toHaveLength(10);
     expect(treads.filter((s) => s.dash !== undefined)).toHaveLength(4);
   });
@@ -67,20 +67,14 @@ describe("an open stair on the plan", () => {
   });
 });
 
-// The steep stairs (stairs step 12), each at (3.6, 1.95) turned 90° against the loft like the stairs above: the ship's
+// The steep stairs, each at (3.6, 1.95) turned 90° against the loft like the stairs above: the ship's
 // ladder (9 risers of 0.239, 8 goings of 0.1375, front at x 4.70) and the alternating tread (10 risers of 0.215, 9
 // goings of 0.1244, front at x 4.72), 0.60 wide (y 1.65–2.25); the rung ladder (8 spaces of 0.269, 7 rungs 0.0725
 // apart along the run, front at x 4.18), 0.45 wide (y 1.725–2.175). A flight breaks at its first tread above 1.20 (the
 // 6th for both); the ladder where its pitch line crosses 1.20, between rungs 4 and 5.
 
-const loftLevel = (doc: Document): Level => {
-  const level = levels(doc).find((l) => l.deckIds.includes("loft/k0"));
-  if (!level) throw new Error("no loft level");
-  return level;
-};
-const atLoft = (doc: Document) => objectsLayer(doc, viewAt("s0", loftLevel(doc)), CANVAS_STYLE, "", 80);
 /** Lines across the run (constant x) strictly between the back edge (3.6) and the front edge `front`. */
-const acrossBetween = (ps: readonly Primitive[], front: number) => segments(ps).filter((s) => near(s.a.x, s.b.x) && !near(s.a.y, s.b.y) && s.a.x > 3.6 + 1e-6 && s.a.x < front - 1e-6);
+const acrossBetween = (ps: readonly Primitive[], front: number) => segments(ps).filter((s) => close(s.a.x, s.b.x) && !close(s.a.y, s.b.y) && s.a.x > 3.6 + 1e-6 && s.a.x < front - 1e-6);
 const LADDER_GOING = 0.58 / 8;
 
 describe("the steep stairs at both levels (AC-08)", () => {
@@ -93,7 +87,7 @@ describe("the steep stairs at both levels (AC-08)", () => {
     const doc = studio(kind);
     const floor = layerOf(doc);
     expect(texts(floor)).toContain(`UP · ${label}`);
-    const slanted = segments(floor).filter((s) => !near(s.a.x, s.b.x) && !near(s.a.y, s.b.y) && Math.abs((s.a.x + s.b.x) / 2 - xb) < 0.12);
+    const slanted = segments(floor).filter((s) => !close(s.a.x, s.b.x) && !close(s.a.y, s.b.y) && Math.abs((s.a.x + s.b.x) / 2 - xb) < 0.12);
     expect(slanted.length).toBeGreaterThan(0);
     expect(Math.min(...slanted.flatMap((s) => [s.a.y, s.b.y]))).toBeLessThan(1.95 - w / 2);
     expect(Math.max(...slanted.flatMap((s) => [s.a.y, s.b.y]))).toBeGreaterThan(1.95 + w / 2);
@@ -105,7 +99,7 @@ describe("the steep stairs at both levels (AC-08)", () => {
 
   it("the ship's ladder draws its side boards 0.04 inside both long sides, like the open stair", () => {
     const top = atLoft(studio("shipsLadder"));
-    for (const y of [1.69, 2.21]) expect(segments(top).filter((s) => near(s.a.y, y) && near(s.b.y, y)), `y ${y}`).toHaveLength(1);
+    for (const y of [1.69, 2.21]) expect(segments(top).filter((s) => close(s.a.y, y) && close(s.b.y, y)), `y ${y}`).toHaveLength(1);
   });
 
   it("the alternating tread's half nosings alternate sides of its centre line, which runs the whole flight", () => {
@@ -116,8 +110,8 @@ describe("the steep stairs at both levels (AC-08)", () => {
     const sides = nosings.map((s) => Math.sign((s.a.y + s.b.y) / 2 - 1.95));
     expect(sides.length).toBeGreaterThan(0);
     expect(sides.every((side, i) => side !== 0 && (i === 0 || side === -(sides[i - 1] ?? 0)))).toBe(true);
-    const centre = segments(top).filter((s) => near(s.a.y, 1.95) && near(s.b.y, 1.95));
-    expect(centre.some((s) => near(Math.min(s.a.x, s.b.x), 3.6) && near(Math.max(s.a.x, s.b.x), 4.72))).toBe(true);
+    const centre = segments(top).filter((s) => close(s.a.y, 1.95) && close(s.b.y, 1.95));
+    expect(centre.some((s) => close(Math.min(s.a.x, s.b.x), 3.6) && close(Math.max(s.a.x, s.b.x), 4.72))).toBe(true);
   });
 
   it("the rung ladder draws its rails 0.025 inside its long sides and 7 rungs between them, those past the cut dashed", () => {
@@ -127,7 +121,7 @@ describe("the steep stairs at both levels (AC-08)", () => {
     for (const s of rungs) expect(Math.abs(s.a.y - s.b.y)).toBeCloseTo(0.4, 6);
     expect(rungs.map((s) => s.dash !== undefined)).toEqual([false, false, false, false, true, true, true]);
     for (const y of [1.75, 2.15]) {
-      const rail = segments(atLoft(studio("rungLadder"))).filter((s) => near(s.a.y, y) && near(s.b.y, y));
+      const rail = segments(atLoft(studio("rungLadder"))).filter((s) => close(s.a.y, y) && close(s.b.y, y));
       expect(rail.map((s) => [Math.min(s.a.x, s.b.x), Math.max(s.a.x, s.b.x)]), `y ${y}`).toEqual([[expect.closeTo(3.6, 6), expect.closeTo(4.18, 6)]]);
     }
   });

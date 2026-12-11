@@ -1,31 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, jointWalls, rectangleRoom, unwrap, wallOutlines, wallRange, type Command, type Document } from "@fm/domain";
+import { emptyDocument, jointWalls, rectangleRoom, wallOutlines, wallRange, type Command, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { jointCaps } from "../../src/view3d/joint-caps";
 import { view3dItems } from "../../src/view3d/items";
 import { sceneFaces } from "../../src/view3d/scene-faces";
 import type { WallItem } from "../../src/view3d/types";
-import { wallBetween } from "../builders";
+import { wallBetween, withCommands } from "../builders";
 
 // Joint caps (studio.05, .10): where a wall's share of a joint sits below both of its neighbours, the lower neighbour
 // carries the share from the shorter wall's top up to its own, so the taller walls show no notch above the shorter one.
 
-const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const wall = (opId: string, from: Point, to: Point): Command => ({ type: "addWall", opId, from: { at: from }, to: { at: to } });
 const top = (wallId: string, height: number): Command => ({ type: "setWallTop", wallId, top: height });
 
 /** A 7 × 2.5 shell under a 3.05 ceiling, as the studio's (decks.20). */
 function shell(): Document {
-  return run(emptyDocument(), ...rectangleRoom({ x: 0, y: 0 }, 7, 2.5, "s"), { type: "setCeiling", height: 3.05 });
+  return withCommands(emptyDocument(), ...rectangleRoom({ x: 0, y: 0 }, 7, 2.5, "s"), { type: "setCeiling", height: 3.05 });
 }
 
 /** The studio's partition: x 1.5 across the shell, 2.03 tall, a T at each end. */
 function partitioned(): Document {
-  const doc = run(shell(), wall("part", { x: 1.5, y: 0 }, { x: 1.5, y: 2.5 }));
-  return run(doc, top(wallBetween(doc, { x: 1.5, y: 0 }, { x: 1.5, y: 2.5 }), 2.03));
+  const doc = withCommands(shell(), wall("part", { x: 1.5, y: 0 }, { x: 1.5, y: 2.5 }));
+  return withCommands(doc, top(wallBetween(doc, { x: 1.5, y: 0 }, { x: 1.5, y: 2.5 }), 2.03));
 }
 
-const wallItems = (doc: Document): WallItem[] => view3dItems(doc, "s0", null, new Set(), false).flatMap((i) => (i.item === "wall" ? [i] : []));
+const wallItems = (doc: Document): WallItem[] => view3dItems(doc, "s0").flatMap((i) => (i.item === "wall" ? [i] : []));
 const allCaps = (doc: Document) => [...jointCaps(doc)].flatMap(([owner, caps]) => caps.map((c) => ({ owner, ...c })));
 const area = (ring: readonly Point[]): number => ring.reduce((s, p, i) => { const q = ring[(i + 1) % ring.length] ?? p; return s + p.x * q.y - q.x * p.y; }, 0) / 2;
 const inRing = (ring: readonly Point[], p: Point): boolean => {
@@ -56,7 +55,7 @@ describe("jointCaps", () => {
   it("a T whose neighbours differ: the cap goes to the lower one and reaches its top", () => {
     let doc = partitioned();
     const east = wallBetween(doc, { x: 1.5, y: 0 }, { x: 7, y: 0 });
-    doc = run(doc, top(east, 2.5));
+    doc = withCommands(doc, top(east, 2.5));
     const caps = allCaps(doc).filter((c) => c.ring.every((p) => p.y < 0.2));
     expect(caps.map((c) => [c.owner, Number(c.bottom.toFixed(9))])).toEqual([[east, 2.03]]);
     expect(wallItems(doc).find((w) => w.wall === east)?.top).toBeCloseTo(2.5, 9);
@@ -64,9 +63,9 @@ describe("jointCaps", () => {
 
   it("a crossing: each lower wall's share is capped", () => {
     // Walls can't cross: a crossing is four walls meeting at one joint.
-    let doc = run(shell(), wall("v1", { x: 3, y: 0 }, { x: 3, y: 1.25 }), wall("h1", { x: 0, y: 1.25 }, { x: 3, y: 1.25 }),
+    let doc = withCommands(shell(), wall("v1", { x: 3, y: 0 }, { x: 3, y: 1.25 }), wall("h1", { x: 0, y: 1.25 }, { x: 3, y: 1.25 }),
       wall("h2", { x: 3, y: 1.25 }, { x: 7, y: 1.25 }), wall("v2", { x: 3, y: 1.25 }, { x: 3, y: 2.5 }));
-    for (const [p, q] of [[{ x: 3, y: 0 }, { x: 3, y: 1.25 }], [{ x: 3, y: 1.25 }, { x: 3, y: 2.5 }]] as const) doc = run(doc, top(wallBetween(doc, p, q), 1.1));
+    for (const [p, q] of [[{ x: 3, y: 0 }, { x: 3, y: 1.25 }], [{ x: 3, y: 1.25 }, { x: 3, y: 2.5 }]] as const) doc = withCommands(doc, top(wallBetween(doc, p, q), 1.1));
     const atCross = allCaps(doc).filter((c) => c.ring.every((p) => Math.abs(p.x - 3) < 0.2 && Math.abs(p.y - 1.25) < 0.2));
     expect(atCross).toHaveLength(2);
     for (const c of atCross) expect(c.bottom).toBeCloseTo(1.1, 9);
@@ -75,18 +74,18 @@ describe("jointCaps", () => {
   it("no cap when the share is as tall as a neighbour", () => {
     let doc = partitioned();
     const west = wallBetween(doc, { x: 0, y: 0 }, { x: 1.5, y: 0 });
-    doc = run(doc, top(west, 2.03));
+    doc = withCommands(doc, top(west, 2.03));
     expect(allCaps(doc).filter((c) => c.ring.every((p) => p.y < 0.2))).toEqual([]);
   });
 
   it("no cap at an L or a straight joint", () => {
-    let doc = run(emptyDocument(), wall("a", { x: 0, y: 0 }, { x: 3, y: 0 }), wall("b", { x: 3, y: 0 }, { x: 3, y: 3 }), wall("c", { x: 3, y: 3 }, { x: 6, y: 3 }));
-    doc = run(doc, top(wallBetween(doc, { x: 3, y: 0 }, { x: 3, y: 3 }), 1.1));
+    let doc = withCommands(emptyDocument(), wall("a", { x: 0, y: 0 }, { x: 3, y: 0 }), wall("b", { x: 3, y: 0 }, { x: 3, y: 3 }), wall("c", { x: 3, y: 3 }, { x: 6, y: 3 }));
+    doc = withCommands(doc, top(wallBetween(doc, { x: 3, y: 0 }, { x: 3, y: 3 }), 1.1));
     expect(allCaps(doc)).toEqual([]);
   });
 
   it("a drawing whose walls all reach the ceiling gets no caps (AC-07)", () => {
-    const doc = run(shell(), wall("part", { x: 1.5, y: 0 }, { x: 1.5, y: 2.5 }));
+    const doc = withCommands(shell(), wall("part", { x: 1.5, y: 0 }, { x: 1.5, y: 2.5 }));
     expect(allCaps(doc)).toEqual([]);
     for (const w of wallItems(doc)) expect(w.caps).toEqual([]);
   });
@@ -101,15 +100,15 @@ describe("jointCaps", () => {
       // Fins from the south wall to y 1.25, maybe on to the north wall, maybe a wall across at y 1.25 through their
       // ends: Ts on the shell, crossings and Ts where they meet (walls can't cross, so each meets at a joint).
       const xs = [1 + Math.floor(rand() * 2.5), 4 + Math.floor(rand() * 2.5)];
-      for (const [i, x] of xs.entries()) doc = run(doc, wall(`v${i}`, { x, y: 0 }, { x, y: 1.25 }));
+      for (const [i, x] of xs.entries()) doc = withCommands(doc, wall(`v${i}`, { x, y: 0 }, { x, y: 1.25 }));
       if (rand() < 0.6) {
         const stops = [0, ...xs, 7];
-        for (let k = 0; k + 1 < stops.length; k++) doc = run(doc, wall(`h${k}`, { x: stops[k] ?? 0, y: 1.25 }, { x: stops[k + 1] ?? 7, y: 1.25 }));
+        for (let k = 0; k + 1 < stops.length; k++) doc = withCommands(doc, wall(`h${k}`, { x: stops[k] ?? 0, y: 1.25 }, { x: stops[k + 1] ?? 7, y: 1.25 }));
       }
-      for (const [i, x] of xs.entries()) if (rand() < 0.5) doc = run(doc, wall(`u${i}`, { x, y: 1.25 }, { x, y: 2.5 }));
+      for (const [i, x] of xs.entries()) if (rand() < 0.5) doc = withCommands(doc, wall(`u${i}`, { x, y: 1.25 }, { x, y: 2.5 }));
       for (const id of Object.keys(doc.walls).sort()) {
         const t = tops[Math.floor(rand() * tops.length)];
-        if (t !== undefined && t !== "full") doc = run(doc, top(id, t));
+        if (t !== undefined && t !== "full") doc = withCommands(doc, top(id, t));
       }
       // The oracle: neighbours by angle around each joint of three or more walls, computed here.
       const expected: string[] = [];
@@ -149,7 +148,7 @@ describe("jointCaps", () => {
 describe("caps in the scene", () => {
   it("the studio's T joints are capped to 3.05: straight down, the first surface over each share is at 3.05 (AC-06)", () => {
     const doc = partitioned();
-    const faces = sceneFaces({ items: view3dItems(doc, "s0", null, new Set(), false), hidden: new Set() });
+    const faces = sceneFaces({ items: view3dItems(doc, "s0"), hidden: new Set() });
     expect(highestOver(faces, { x: 1.5, y: 0.06 })).toBeCloseTo(3.05, 9);
     expect(highestOver(faces, { x: 1.5, y: 2.44 })).toBeCloseTo(3.05, 9);
   });
@@ -157,7 +156,7 @@ describe("caps in the scene", () => {
   it("the cap hides with its owner (AC-08)", () => {
     const doc = partitioned();
     const owner = [wallBetween(doc, { x: 0, y: 0 }, { x: 1.5, y: 0 }), wallBetween(doc, { x: 1.5, y: 0 }, { x: 7, y: 0 })].sort()[0] ?? "";
-    const items = view3dItems(doc, "s0", null, new Set(), false);
+    const items = view3dItems(doc, "s0");
     expect(highestOver(sceneFaces({ items, hidden: new Set([owner]) }), { x: 1.5, y: 0.06 })).toBeLessThan(3);
     expect(highestOver(sceneFaces({ items, hidden: new Set() }), { x: 1.5, y: 0.06 })).toBeCloseTo(3.05, 9);
   });

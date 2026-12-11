@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { unwrap } from "@fm/protocol";
+import { applyPatch, invertPatch } from "../src/patch";
 import { execute } from "../src/commands/execute";
 import { newOpeningId, newWallId } from "../src/commands/created-ids";
 import type { Command } from "../src/commands/types";
@@ -8,20 +9,16 @@ import { clearanceWarnings } from "../src/queries/clearance";
 import { freeFloor } from "../src/queries/free-floor";
 import { openingGeometry, suggestOpening } from "../src/queries/openings";
 import { zones } from "../src/queries/zones";
-import { BED_160x200, place, rectDoc, tinyHouse, withOpening } from "./helpers";
+import { BED_160x200, place, rectDoc, tinyHouse, withOpening, refusal } from "./helpers";
 
 // The 6 × 4 room: W1 runs J1 (0, 0) → J2 (6, 0), so its left side (+y) is the room.
 
 function run(doc: Document, cmd: Command): Document {
   return unwrap(execute(doc, cmd)).doc;
 }
-function refusal(doc: Document, cmd: Command): string {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-}
 const roomAreas = (doc: Document) => zones(doc).map((z) => [z.face.key, z.area]);
 
-describe("created ids (cleanup step 09)", () => {
+describe("created ids", () => {
   it("newOpeningId and newWallId name what addOpening and addWall create", () => {
     const room = rectDoc(0, 0, 4, 3);
     const wall = Object.keys(room.walls)[0] ?? "";
@@ -57,7 +54,7 @@ describe("addOpening (spec: openings)", () => {
     const room = withOpening(rectDoc(0, 0, 6, 4), { id: "x/d0", wall: "W2", offset: 1 });
     expect(refusal(room, { type: "addOpening", opId: "a", wall: "W9", kind: "swing", offset: 1 })).toBe("Wall not found");
     expect(refusal(room, { type: "addOpening", opId: "a", wall: "W1", kind: "swing", offset: 1, width: 0.4 })).toBe("Swing door width must be between 0.50 and 2.00 m");
-    expect(refusal(room, { type: "addOpening", opId: "a", wall: "W1", kind: "window", offset: 1, width: 3.5 })).toBe("Fixed window width must be between 0.30 and 3.00 m");
+    expect(refusal(room, { type: "addOpening", opId: "a", wall: "W1", kind: "window", offset: 1, width: 4.5 })).toBe("Fixed window width must be between 0.30 and 4.00 m");
     expect(refusal(room, { type: "addOpening", opId: "x", wall: "W1", kind: "swing", offset: 1 })).toBe("Operation ID already used");
     expect(refusal(room, { type: "addOpening", opId: "a", wall: "W1", kind: "swing", offset: 5.5 })).toBe("Door a/d0 doesn't fit on wall W1");
   });
@@ -140,6 +137,32 @@ describe("moveOpening, setOpening, removeOpening", () => {
   it("removeOpening and deleteEntities both remove an opening", () => {
     expect(run(door(), { type: "removeOpening", openingId: "d" }).openings).toEqual({});
     expect(run(door(), { type: "deleteEntities", ids: [{ table: "openings", id: "d" }] }).openings).toEqual({});
+  });
+});
+
+describe("setOpening with an offset: an end moved, the other kept (opendrag.06)", () => {
+  // A 1.00 m window at 1.00 on W1 (0, 0) → (6, 0); a door at 3.00 to 3.80 beside it.
+  const room = (): Document => withOpening(withOpening(rectDoc(0, 0, 6, 4), { id: "w", wall: "W1", offset: 1, width: 1, kind: "window" }), { id: "d", wall: "W1", offset: 3 });
+
+  it("an offset and a width together move the near end, the far end staying, as one patch", () => {
+    const before = room();
+    const r = unwrap(execute(before, { type: "setOpening", openingId: "w", offset: 0.6, width: 1.4 }));
+    expect([r.doc.openings.w?.offset, r.doc.openings.w?.width]).toEqual([0.6, 1.4]);
+    expect(unwrap(applyPatch(r.doc, invertPatch(r.patch)))).toEqual(before);
+  });
+
+  it("an offset alone moves the opening, as moveOpening does", () => {
+    expect(run(room(), { type: "setOpening", openingId: "w", offset: 2 }).openings.w).toMatchObject({ offset: 2, width: 1 });
+  });
+
+  it("an offset that leaves the wall, or meets a neighbour, is refused and changes nothing", () => {
+    expect(refusal(room(), { type: "setOpening", openingId: "w", offset: -0.2, width: 1.4 })).toMatch(/doesn't fit on wall W1/);
+    expect(refusal(room(), { type: "setOpening", openingId: "w", offset: 1, width: 2.2 })).toMatch(/overlaps/);
+  });
+
+  it("a width outside the kind's range is refused as before, with an offset too", () => {
+    expect(refusal(room(), { type: "setOpening", openingId: "w", offset: 0.5, width: 4.5 })).toBe("Fixed window width must be between 0.30 and 4.00 m");
+    expect(refusal(room(), { type: "setOpening", openingId: "w", offset: Number.NaN })).toBe("Invalid offset");
   });
 });
 

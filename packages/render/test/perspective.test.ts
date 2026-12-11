@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { camera3d, maxZoom, type Bounds3, type Camera3dView, type Face3d, type Point3 } from "@fm/editor";
 import { FACE3D_VS, VIEW3D_BYTES, VIEW3D_GLSL, VIEW3D_UNIFORM, WGSL_FACE3D, raster3d, triangles3d, view3dUniform } from "../src/index";
 
-// The pass in perspective (camera3d step 02): one 4 × 4 matrix whose last row is w, 1 in orthographic; both shaders
+// The pass in perspective: one 4 × 4 matrix whose last row is w, 1 in orthographic; both shaders
 // and raster3d divide by it, and raster3d clips at the near plane as WebGL does (camera3d.19, .25).
 
 const studio: Bounds3 = { min: { x: -0.1, y: -0.1 }, max: { x: 7.1, y: 2.6 }, top: 3.05 };

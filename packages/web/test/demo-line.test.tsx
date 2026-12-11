@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DemoLine, SOURCE_URL } from "../src/demo/DemoLine";
 
-// The demo's top line ends with its version, linked (siteversion.03; siteversion step 02, AC-01).
+// The demo's top line ends with its version, linked (siteversion.03, AC-01).
 
 const lastLink = (html: string): { text: string; attrs: string } => {
   const links = [...html.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)];

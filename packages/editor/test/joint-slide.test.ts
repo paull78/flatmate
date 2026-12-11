@@ -3,7 +3,7 @@ import { emptyDocument, execute, unwrap, type Command, type Document } from "@fm
 import { jointAt, pointOf } from "./builders";
 import { FakeShell } from "./fake-shell";
 
-// Step 08 (straight.21): a straight joint slides along its line, by the 0.2 m grid at 80 px/m here; Ctrl frees it.
+// straight.21: a straight joint slides along its line, by the 0.2 m grid at 80 px/m here; Ctrl frees it.
 
 /** Two walls in line, a → s → b, drawn one after the other so s is a straight joint. */
 function line(a: [number, number], s: [number, number], b: [number, number]): Document {

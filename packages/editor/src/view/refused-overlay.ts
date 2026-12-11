@@ -1,4 +1,4 @@
-import { add, areaRing, columnOf, deckRing, deckView, footprintOf, holeView, footprints, roofWindowCandidate, roofWindowView, geometryOf, sub, wallBodies, type Arms, type Document, type Opening } from "@fm/domain";
+import { add, areaRing, columnOf, deckRing, deckView, footprintOf, holeView, footprints, roofWindowCandidate, roofWindowView, dormerCandidate, dormerView, geometryOf, sub, wallBodies, type Arms, type Document, type Opening } from "@fm/domain";
 import { assertNever, type Point } from "@fm/protocol";
 import { resizedPreview } from "../snapping/resize";
 import type { DragTarget, DragTry, MoveAttempt } from "../tools/types";
@@ -20,6 +20,7 @@ export function measuredPlacements(target: DragTarget): string[] {
     case "joint":
     case "walls":
     case "opening":
+    case "openingEnd":
     case "rotate":
     case "armGrip": // the footprint stays: the depth label tells the arm
     case "dimension":
@@ -31,6 +32,8 @@ export function measuredPlacements(target: DragTarget): string[] {
     case "holeSide":
     case "roofWindow":
     case "roofWindowSide":
+    case "dormer":
+    case "dormerSide":
     case "area":
     case "areaSide":
     case "sectionEnd":
@@ -52,6 +55,7 @@ export function guideTargets(target: DragTarget): string[] {
     case "joint":
     case "walls":
     case "opening":
+    case "openingEnd":
     case "resize":
     case "rotate":
     case "armGrip":
@@ -64,6 +68,8 @@ export function guideTargets(target: DragTarget): string[] {
     case "holeSide":
     case "roofWindow":
     case "roofWindowSide":
+    case "dormer":
+    case "dormerSide":
     case "area":
     case "areaSide":
     case "sectionEnd":
@@ -110,7 +116,8 @@ function refusedTarget(baseDoc: Document, target: DragTarget, tried: DragTry): P
       return tried.kind === "place" || tried.kind === "noFloor" ? refusedPlace(baseDoc, target.placementId, tried) : [];
     case "placements":
       return tried.kind === "places" ? tried.places.flatMap((p) => refusedPlace(baseDoc, p.placementId, p)) : []; // every piece red
-    case "opening": {
+    case "opening":
+    case "openingEnd": {
       const opening = attemptedOpening(baseDoc, target, tried);
       const g = opening ? geometryOf(baseDoc, opening) : null;
       return g ? [spanQuad(g, COLORS.invalidFill)] : [];
@@ -142,6 +149,9 @@ function refusedTarget(baseDoc: Document, target: DragTarget, tried: DragTry): P
     case "roofWindow":
     case "roofWindowSide": // its rectangle on the plan at the refused place or size, in red (roofwin.09)
       return refusedRoofWindow(baseDoc, target.roofWindowId, tried);
+    case "dormer":
+    case "dormerSide": // its rectangle at the refused place or width, in red (dormers.12)
+      return refusedDormer(baseDoc, target.dormerId, tried);
     case "area":
     case "areaSide": { // the refused rectangle's outline in red (areas.29)
       const a = Object.hasOwn(baseDoc.areas, target.areaId) ? baseDoc.areas[target.areaId] : undefined;
@@ -184,11 +194,20 @@ function refusedHole(baseDoc: Document, holeId: string, tried: DragTry): Primiti
   return ringEdges(deckRing({ at, w, d, rotation: found.deck.rotation }), COLORS.invalid, 2, "round");
 }
 
+/** A dormer at its refused place or width: its rectangle on the plan in red, through the domain's own geometry. */
+function refusedDormer(baseDoc: Document, dormerId: string, tried: DragTry): Primitive[] {
+  const v = dormerView(baseDoc, dormerId);
+  if (!v || (tried.kind !== "dormerMove" && tried.kind !== "dormerSize")) return [];
+  const r = dormerCandidate(baseDoc, { id: v.id, falls: v.falls, at: tried.at, w: tried.kind === "dormerSize" ? tried.w : v.w, height: v.height, pitch: v.pitch });
+  return r ? ringEdges(r.rect, COLORS.invalid, 2, "round") : [];
+}
+
 /** A roof window at its refused place or size: its rectangle on the plan in red, through the views' own geometry. */
 function refusedRoofWindow(baseDoc: Document, roofWindowId: string, tried: DragTry): Primitive[] {
   const v = roofWindowView(baseDoc, roofWindowId);
   if (!v || (tried.kind !== "roofWindowMove" && tried.kind !== "roofWindowSize")) return [];
-  const r = roofWindowCandidate(baseDoc, { ...v, ...tried, id: v.id });
+  const { at, w, l } = { ...v, ...tried };
+  const r = roofWindowCandidate(baseDoc, { id: v.id, at, w, l }); // no falls: the slope there, as the edit would store
   if (!r) return [];
   const { minX, minY, maxX, maxY } = r.rect;
   return ringEdges([{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }], COLORS.invalid, 2, "round");
@@ -213,6 +232,7 @@ function refusedPlace(baseDoc: Document, placementId: string, place: { at: Point
 
 /** The dragged opening at its attempted offset (its wall's chain follows it, valid or not; ux-polish item 3), or null. */
 export function attemptedOpening(baseDoc: Document, target: DragTarget, tried: DragTry): Opening | null {
-  const o = target.kind === "opening" ? baseDoc.openings[target.openingId] : undefined;
+  const o = target.kind === "opening" || target.kind === "openingEnd" ? baseDoc.openings[target.openingId] : undefined;
+  if (o && tried.kind === "openingSize") return { ...o, offset: tried.offset, width: tried.width };
   return o && tried.kind === "slide" ? { ...o, offset: tried.offset } : null;
 }

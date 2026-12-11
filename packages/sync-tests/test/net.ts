@@ -1,3 +1,5 @@
+import { motifDefaults, validateDocument, type Command, type Document } from "@fm/domain";
+import { expect } from "vitest";
 import { clientMessageFor, initialState, serverMessageEvent, type Effect, type ServerEffect } from "@fm/editor";
 import { FakeHost, FakeShell } from "@fm/editor/testing";
 import type { ClientMessage, Point, ServerMessage } from "@fm/protocol";
@@ -184,3 +186,30 @@ export async function sharedRoom(net: Net): Promise<{ alice: Client; bob: Client
   await net.settle();
   return { alice, bob, projectId };
 }
+
+/** Sends a command from a client's editor, as a person's edit would. */
+export const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
+
+/** The client's first layout id. */
+export const firstState = (c: Client): string => Object.values(c.shell.doc().states)[0]?.id ?? "";
+
+/** Both clients hold the same valid document; returns it. */
+export function expectConverged(alice: Client, bob: Client): Document {
+  const doc = alice.shell.doc();
+  expect(bob.shell.doc()).toEqual(doc);
+  expect(validateDocument(doc)).toEqual({ ok: true, value: undefined });
+  return doc;
+}
+
+/** Each client's toast. */
+export const toasts = (alice: Client, bob: Client): (string | null)[] => [alice.shell.view().toast, bob.shell.view().toast];
+
+/** The plain sage finish. */
+export const sage = { ...motifDefaults("plain"), colour: "#a8b59a" };
+
+/** The room's wall along y 0. */
+export const bottomWall = (doc: Document): string => {
+  const id = Object.values(doc.walls).find((w) => doc.joints[w.a]?.y === 0 && doc.joints[w.b]?.y === 0)?.id;
+  if (!id) throw new Error("no bottom wall");
+  return id;
+};

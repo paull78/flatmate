@@ -2,21 +2,16 @@ import { afterEach, describe, expect, it } from "vitest";
 import { FakeShell } from "@fm/editor/testing";
 import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
-import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer } from "./harness";
+import { createTools, type DrawingTools } from "../src/tools";
+import { TestServer, ok, listing } from "./harness";
 
-// move_walls (straight.14, step 09): the walls named move by one delta, as one moveWalls; the same command a wall drag
+// move_walls (straight.14): the walls named move by one delta, as one moveWalls; the same command a wall drag
 // sends, so the same drawing for the same walls and delta.
 
 const sessions: EditorSession[] = [];
 afterEach(() => {
   for (const s of sessions.splice(0)) s.close();
 });
-
-function ok(r: Reply): string {
-  expect(r.isError, r.text).toBe(false);
-  return r.text;
-}
 
 async function room(): Promise<{ tools: DrawingTools; claude: EditorSession }> {
   const server = new TestServer();
@@ -28,7 +23,6 @@ async function room(): Promise<{ tools: DrawingTools; claude: EditorSession }> {
   return { tools, claude };
 }
 
-const listing = async (tools: DrawingTools): Promise<DrawingSummary> => JSON.parse(ok(await tools.getDrawing({})));
 const rightWall = (s: DrawingSummary) => s.walls.find((w) => w.from[0] === 6 && w.to[0] === 6);
 
 describe("move_walls", () => {
@@ -74,7 +68,7 @@ describe("move_walls", () => {
     const right = rightWall(s0);
     if (!right) throw new Error("no right wall");
     expect((await tools.moveWalls({ walls: [right.id], by: { x: -1, y: 0 } })).isError).toBe(true); // the chair is in the wall's way
-    expect((await tools.moveWalls({ walls: [right.id], by: { x: -1, y: 0 }, objects: [chair] })).text).toMatch(/need layout/);
+    expect((await tools.moveWalls({ walls: [right.id], by: { x: -1, y: 0 }, objects: [chair] })).text).toMatch(/Pass layout with objects/);
     ok(await tools.moveWalls({ walls: [right.id], by: { x: -1, y: 0 }, objects: [chair], layout }));
     const after = await listing(tools);
     expect(after.walls.find((w) => w.id === right.id)?.from[0]).toBe(5);

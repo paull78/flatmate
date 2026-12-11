@@ -6,7 +6,7 @@ import { STYLE_3D } from "../../src/view3d/style";
 import type { Face3d, WallItem } from "../../src/view3d/types";
 import { roomDoc, wallBetween } from "../builders";
 
-// A window's dressing in 3D (hangings step 05, AC-08): the shutter box a joinery block above the head on the room side,
+// A window's dressing in 3D (AC-08): the shutter box a joinery block above the head on the room side,
 // the sheer pale strips with gaps (no transparency, hangings.05), all owned by the wall so they hide with it. The window
 // sits at x 2.5–3.5 on the bottom wall (y 0, inner face 0.1), sill 0.9, head 2.1.
 
@@ -18,7 +18,7 @@ const withWindow = (extra: Partial<Extract<Command, { type: "addOpening" }>> = {
   return { doc: unwrap(execute(doc, cmd)).doc, wall };
 };
 const facesOf = ({ doc, wall }: { doc: Document; wall: string }): Face3d[] => {
-  const item = view3dItems(doc, "s0", null, new Set(), false).find((i): i is WallItem => i.item === "wall" && i.wall === wall);
+  const item = view3dItems(doc, "s0").find((i): i is WallItem => i.item === "wall" && i.wall === wall);
   return item ? openingFaces(`wall/${wall}`, item, STYLE_3D) : [];
 };
 const sheer = (f: Face3d) => Object.values(STYLE_3D.sheer).includes(f.color);
@@ -28,7 +28,7 @@ const added = (x: { doc: Document; wall: string }) => {
 };
 const pts = (fs: readonly Face3d[]) => fs.flatMap((f) => f.points);
 
-describe("a window's dressing in 3D (step 05, AC-08)", () => {
+describe("a window's dressing in 3D (AC-08)", () => {
   it("the box is a joinery block above the head on the room side, the window's width", () => {
     const box = added(withWindow({ shutterBox: true }));
     expect(box.length).toBeGreaterThan(0);

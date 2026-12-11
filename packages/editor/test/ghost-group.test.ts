@@ -2,19 +2,19 @@ import { describe, expect, it } from "vitest";
 import { boxOf, footprints, placementCentre, type Command, type Document, type Placement } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { COLORS } from "../src/view/colors";
-import type { Primitive } from "../src/view/scene-types";
 import { bed160x200, roomDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { selectKind, overlays } from "./scene-readers";
 
 // Groups, R and refused places on the duplicate's ghost (ghost.02, ghost.03; AC-04, AC-05's turn, AC-06, AC-09).
 // roomDoc: free floor x 0.1–5.9, y 0.1–3.9, layout s0 "Layout", zoom 80, step Auto (0.2 m). `at` is the middle of a
 // piece's back edge. A desk is 1.2 × 0.6, a chair 0.45 × 0.45, a bed 1.6 × 2, a block 0.6 × 0.6. Every plain cursor
 // sits a multiple of 0.2 m from the sources' centre, and except where a test says so no moved line comes within 0.125 m
-// of another furniture line, so the snap step's offset is exact now and the guides of step 04 pick the same one.
+// of another furniture line, so the snap step's offset is exact now and the alignment guides pick the same one.
 // Off-grid offsets use Ctrl.
-const place = (opId: string, kind: string, at: Point, rotation?: number): Command => ({
-  type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at, ...(rotation === undefined ? {} : { rotation }),
+const place = (opId: string, selectKind: string, at: Point, rotation?: number): Command => ({
+  type: "placeObject", deck: null, opId, state: "s0", object: { kind: selectKind }, at, ...(rotation === undefined ? {} : { rotation }),
 });
 
 /** A desk "dk" at (2, y): x 1.4–2.6, y y−0.6–y, centred on (2, y − 0.3). */
@@ -34,7 +34,6 @@ function pickUpThree(shell: FakeShell): void {
   shell.key("d", { meta: true });
 }
 
-const overlays = (shell: FakeShell): readonly Primitive[] => shell.scene().layers.find((l) => l.name === "overlays")?.primitives ?? [];
 const round = (v: number): number => +v.toFixed(6);
 /** The overlay polygons in `color`, as rounded [minX, maxX, minY, maxY], sorted. */
 const boxes = (shell: FakeShell, color: string): number[][] =>
@@ -46,7 +45,6 @@ const placements = (shell: FakeShell): Placement[] => Object.values(shell.doc().
 /** The s0 placements not in `before`, sorted by at.x, then at.y. */
 const fresh = (shell: FakeShell, before: Document): Placement[] =>
   placements(shell).filter((p) => before.placements[p.id] === undefined).sort((a, b) => a.at.x - b.at.x || a.at.y - b.at.y);
-const kind = (shell: FakeShell): string | null => (shell.state.tool.name === "select" ? shell.state.tool.state.kind : null);
 const selectedIds = (shell: FakeShell): string[] => shell.state.selection.map((r) => r.id).sort();
 /** The one placement added since `before`. */
 function onlyCopy(shell: FakeShell, before: Document): Placement {
@@ -90,7 +88,7 @@ describe("ghost R (AC-04)", () => {
     expect(shell.doc()).toBe(before);
     expect(shell.state.undo.past).toHaveLength(0);
     expect(shell.doc().placements["dk/p0"]?.rotation).toBe(0);
-    expect(kind(shell)).toBe("copying");
+    expect(selectKind(shell)).toBe("copying");
     shell.key("R", { shift: true });
     expect(boxes(shell, COLORS.ghostFill)).toEqual([[3.4, 4.6, 2.4, 3.0]]);
     expect(shell.doc()).toBe(before);
@@ -180,7 +178,7 @@ describe("ghost R (AC-04)", () => {
     // A desk "ad" at (2, 1): x 1.4–2.6, y 0.4–1.0, and a chair "ch" at (2.825, 1): x 2.6–3.05, y 0.55–1.0. The desk
     // sorts first and its box is nearly the group's (x 1.4–3.05, y 0.4–1.0, centred on (2.225, 0.7)). Offset (2, −0.2):
     // the desk's copy ends 0.1 m from the bottom wall's face, where a lone desk turns to 180. With the guides on
-    // (step 04), the copies' top edge, which steps to 0.8, aligns to the chair's own centre line at 0.775 (ghost.15);
+    //, the copies' top edge, which steps to 0.8, aligns to the chair's own centre line at 0.775 (ghost.15);
     // still no turn.
     const doc = (): Document => withCommands(roomDoc(), place("ad", "desk", { x: 2, y: 1 }), place("ch", "chair", { x: 2.825, y: 1 }));
     const shell = FakeShell.withDocument(doc());
@@ -268,7 +266,7 @@ describe("group ghost (AC-09)", () => {
     expect(shell.state.selection.map((r) => r.table)).toEqual(["placements", "walls"]);
     const before = shell.doc();
     shell.key("d", { meta: true });
-    expect(kind(shell)).toBe("idle");
+    expect(selectKind(shell)).toBe("idle");
     expect(shell.view().toast).toBeNull();
     expect(shell.doc()).toBe(before);
     expect(shell.state.undo.past).toHaveLength(0);
@@ -305,7 +303,7 @@ describe("refused ghost (AC-06)", () => {
     expect(shell.view().toast).toBe("Bed (0.00–1.00) and Desk (0.00–0.75) overlap in Layout");
     expect(shell.doc()).toBe(before);
     expect(shell.state.undo.past).toHaveLength(0);
-    expect(kind(shell)).toBe("copying");
+    expect(selectKind(shell)).toBe("copying");
     expect(shell.state.selection).toEqual([{ table: "placements", id: "dk/p0" }]);
     expect(boxes(shell, COLORS.invalidFill)).toEqual(red);
 
@@ -343,7 +341,7 @@ describe("refused ghost (AC-06)", () => {
     shell.click({ x: 2.0, y: 1.025 }, { ctrl: true });
     expect(shell.view().toast).toBe("Chair (0.00–0.90) and Chair (0.00–0.90) overlap in Layout");
     expect(shell.state.undo.past).toHaveLength(0);
-    expect(kind(shell)).toBe("copying");
+    expect(selectKind(shell)).toBe("copying");
   });
 
   it("shared: a remote piece under the ghost turns it red; a click there submits nothing", () => {
@@ -354,7 +352,7 @@ describe("refused ghost (AC-06)", () => {
     // A bed at x 3.7–5.3, y 1.5–3.5: it touches none of the ghost's dependencies, so the ghost reruns.
     r.remote({ type: "placeObject", deck: null, opId: "bob", state: "s0", object: { kind: "bed" }, at: { x: 4.5, y: 3.5 } });
     r.remote(bed160x200("bob/o0"));
-    expect(kind(r.shell)).toBe("copying");
+    expect(selectKind(r.shell)).toBe("copying");
     const red = [[2.775, 3.225, 2.55, 3.0], [3.275, 3.725, 2.55, 3.0], [3.7, 5.3, 1.5, 3.5], [3.775, 4.225, 3.05, 3.5]];
     expect(boxes(r.shell, COLORS.invalidFill)).toEqual(red);
     r.shell.moveTo(GROUP_AT);
@@ -362,6 +360,6 @@ describe("refused ghost (AC-06)", () => {
     r.shell.click(GROUP_AT);
     expect(r.shell.view().toast).toBe("Bed (0.00–1.00) and Chair (0.00–0.90) overlap in Layout");
     expect(r.submits()).toHaveLength(0);
-    expect(kind(r.shell)).toBe("copying");
+    expect(selectKind(r.shell)).toBe("copying");
   });
 });

@@ -2,14 +2,11 @@ import { describe, expect, it } from "vitest";
 import { ceilingHeight, placementRange, wallRange, type Command } from "@fm/domain";
 import { wallBetween } from "@fm/editor/testing";
 import type { ClientMessage, Point } from "@fm/protocol";
-import { Net, projectIdOf, sharedRoom, submitIds, type Client } from "./net";
+import { Net, projectIdOf, sharedRoom, submitIds, type Client, run, firstState } from "./net";
 
 // Heights with two editors and the real server (heights.27, AC-04): the ceiling, wall tops and heights reach the other
 // client, and the server's validator refuses the loser of a race in height. The shared room is 6 × 4 m, inner faces
 // at y 0.1 / 3.9.
-
-const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
-const firstState = (c: Client): string => Object.values(c.shell.doc().states)[0]?.id ?? "";
 
 describe("heights with two editors (AC-04)", () => {
   it("a half wall and a ceiling set by one client reach the other", async () => {
@@ -22,6 +19,30 @@ describe("heights with two editors (AC-04)", () => {
     await net.settle();
     expect(ceilingHeight(bob.shell.doc())).toBe(2.2);
     expect(wallRange(bob.shell.doc(), bottom)).toEqual({ bottom: 0, top: 1.1 });
+    expect(bob.shell.doc()).toEqual(alice.shell.doc());
+  });
+
+  it("an opening resized by its near end reaches the other client (opendrag.06)", async () => {
+    const net = new Net();
+    const { alice, bob } = await sharedRoom(net);
+    const bottom = wallBetween(alice.shell.doc(), { x: 0, y: 0 }, { x: 6, y: 0 });
+    run(alice, { type: "addOpening", opId: "w", wall: bottom, kind: "window", offset: 1, width: 1 });
+    await net.settle();
+    run(alice, { type: "setOpening", openingId: "w/d0", offset: 0.6, width: 1.4 });
+    await net.settle();
+    expect(bob.shell.doc().openings["w/d0"]).toMatchObject({ offset: 0.6, width: 1.4 });
+    expect(bob.shell.doc()).toEqual(alice.shell.doc());
+  });
+
+  it("a window switched To ceiling crosses the server and both copies converge (gablewin.09)", async () => {
+    const net = new Net();
+    const { alice, bob } = await sharedRoom(net);
+    const bottom = wallBetween(alice.shell.doc(), { x: 0, y: 0 }, { x: 6, y: 0 });
+    run(alice, { type: "addOpening", opId: "w", wall: bottom, kind: "window", offset: 1, width: 1 });
+    await net.settle();
+    run(bob, { type: "setOpening", openingId: "w/d0", head: "ceiling" });
+    await net.settle();
+    expect(alice.shell.doc().openings["w/d0"]?.head).toBe("ceiling");
     expect(bob.shell.doc()).toEqual(alice.shell.doc());
   });
 

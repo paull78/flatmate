@@ -448,7 +448,7 @@ describe("room tags keep off furniture (C4)", () => {
   });
 });
 
-// The step 06 reviews (tidy.25): two skeptics found a moved tag clipping a turned room's inner corner, a zoom step the
+// The tag spot reviews (tidy.25): two skeptics found a moved tag clipping a turned room's inner corner, a zoom step the
 // cache had to rebuild obstacles for, and three of the four floor corners untested.
 describe("tag spots: the review cases (tidy.25)", () => {
   const roomWalls = (pts: Point[]): Command[] => pts.map((p, i) => ({ type: "addWall", opId: `r${i}`, from: { at: p }, to: { at: pts[(i + 1) % pts.length] ?? p } }));

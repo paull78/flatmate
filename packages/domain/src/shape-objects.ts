@@ -4,6 +4,8 @@ import { parseArms } from "./arms";
 import { inEveryLayout, isElevation, isObjectHeight, isObjectSize, kindConfigs, kindOf, railShape, type OrCeiling } from "./kinds";
 import { isGuard, isGuardHeight, isHandrailKind, type FlightRails, type GuardValue, type LayoutObject } from "./model";
 import { parseOptions } from "./options";
+import { colourRefusal, isPieceColour } from "./colours";
+import { isBelowGuard } from "./stair-below";
 import { hasExactKeys, isFiniteNumber, isValidId, isValidName } from "./shape";
 
 // The object row's shape check (I8), split from shape.ts, which re-exports it.
@@ -50,10 +52,13 @@ export function parseLayoutObject(v: unknown): LayoutObject | null {
   // A stair with rails always has them, filled on load for an older file (guards.28): a flight by side (edges.06), a
   // spiral one; a rung ladder never has either.
   const shape = k === null ? null : railShape(k.id);
+  const coloured = isRecord(v) && Object.hasOwn(v, "colour"); // optional: absent is the kind's default (colours.05)
+  const below = k !== null && k.fromBelow !== null; // a stair from below always has its guard (atticstair.03)
   const linked = isRecord(v) && Object.hasOwn(v, "linked"); // only `true`, and never on a kind in every layout (review.05)
-  const keys = [...OBJECT_KEYS, ...(linked ? ["linked"] : []), ...(stair ? ["reaches", "startsAt"] : []), ...(targeted ? ["riser"] : []), ...(shape === "spiral" ? ["handrail"] : []), ...(shape === "flight" ? ["handrails"] : []), ...(ell ? ["arms"] : []), ...(options === undefined ? [] : ["options"])];
+  const keys = [...OBJECT_KEYS, ...(linked ? ["linked"] : []), ...(stair ? ["reaches", "startsAt"] : []), ...(targeted ? ["riser"] : []), ...(shape === "spiral" ? ["handrail"] : []), ...(shape === "flight" ? ["handrails"] : []), ...(ell ? ["arms"] : []), ...(options === undefined ? [] : ["options"]), ...(coloured ? ["colour"] : []), ...(below ? ["belowGuard"] : [])];
   if (!isRecord(v) || !k || !hasExactKeys(v, keys) || options === null) return null;
   if (linked && (v.linked !== true || inEveryLayout(k.id))) return null;
+  if (coloured && colourRefusal(k.id, v.colour) !== null) return null;
   const { id, kind, name, reaches, startsAt } = v;
   if (!isValidId(id) || typeof kind !== "string" || !isValidName(name)) return null;
   const configs = kindConfigs(k.id).map((c) => c.id);
@@ -63,7 +68,10 @@ export function parseLayoutObject(v: unknown): LayoutObject | null {
   if (arms === null) return null;
   const sized: LayoutObject = arms ? { id, kind, name, w, d, h, z, arms } : { id, kind, name, w, d, h, z };
   const opted: LayoutObject = options ? { ...sized, options } : sized;
-  const object: LayoutObject = linked ? { ...opted, linked: true } : opted;
+  const painted: LayoutObject = coloured && isPieceColour(v.colour) ? { ...opted, colour: v.colour } : opted;
+  if (below && !isBelowGuard(v.belowGuard)) return null;
+  const guarded: LayoutObject = below && isBelowGuard(v.belowGuard) ? { ...painted, belowGuard: { ...v.belowGuard } } : painted;
+  const object: LayoutObject = linked ? { ...guarded, linked: true } : guarded;
   if (!stair) return object;
   if (targeted && !isTargetRiser(v.riser)) return null;
   const riser = targeted && isTargetRiser(v.riser) ? { riser: v.riser } : {};

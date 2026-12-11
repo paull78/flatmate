@@ -1,28 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, flightHandrails, guardRuns, MIN_PASSAGE, rectangleRoom, validateDocument, type Command, type Document, type Handrail } from "../src";
+import { flightHandrails, guardRuns, MIN_PASSAGE, rectangleRoom, validateDocument, type Command, type Document, type Handrail } from "../src";
 import { pitchLineOf } from "../src/queries/underside";
+import { build, LOFT } from "./helpers";
+import { room, place } from "./handrail-kit";
 
 // A flight's handrails (AC-11, guards.07): automatic, on each open long side, following the pitch line. The 8 × 6 room has a
 // loft at x 0.1–2.1, y 1.5–4.5; the stair's back edge is on its edge at (2.1, 3), so it runs +x: 12 risers of 0.179, its
 // foot at x 5.088, y 2.55–3.45. At rotation 90 its right side is y 3.45 and its left y 2.55.
 
-const LOFT = "l/k0";
 const RUN = 2.988;
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) {
-    const r = execute(doc, c);
-    if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-    doc = r.value.doc;
-  }
-  return doc;
-};
-const room = (...more: Command[]): Document => build(
-  ...rectangleRoom({ x: 0, y: 0 }, 8, 6, "c"), { type: "setCeiling", height: 3.05 },
-  { type: "addDeck", opId: "l", preset: "loft", at: { x: 1.1, y: 3 }, w: 2, d: 3 },
-  ...more,
-);
-const place = (kind = "stair", shape: "straight" | "l-right" = "straight"): Command => ({ type: "placeStair", opId: "ps", state: "s0", kind, surface: null, deck: LOFT, at: { x: 2.1, y: 3 }, shape });
 /** A wall against the right side (y 3.45) from `x0` to `x1`, its face on the side. */
 const rightWall = (x0 = 2.1, x1 = 5.6, top?: number): Command[] => [
   { type: "addWall", opId: "wr", from: { at: { x: x0, y: 3.55 } }, to: { at: { x: x1, y: 3.55 } } },
@@ -183,6 +169,7 @@ describe("how high it runs", () => {
     const doc = room(...rightWall(3.5, 5.6), place());
     const line = pitch(doc, "ps/s0/p0");
     const right = railsOf(doc).find((r) => r.x > 0);
+    expect(right?.knots.length).toBeGreaterThanOrEqual(2);
     for (const k of right?.knots ?? []) expect(k.top).toBeCloseTo(line.at(k.a) + 0.9, 6);
   });
 

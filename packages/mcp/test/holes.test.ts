@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 
 // Holes in Claude's tools (stairwell.10, .14, .20, .34; AC-13): add_hole and set_hole take plan coordinates, delete takes a
 // hole's id, get_drawing lists each deck's holes and its slab's area, refusals are the domain's words.
@@ -13,10 +13,7 @@ afterEach(() => {
 });
 
 type Edited = DrawingSummary & { result: { hole?: string; deck?: string } };
-function summary(r: Reply): Edited {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Edited => replyJson(r);
 
 /** Claude on the cabin: a 4 × 3 room, a 3.05 ceiling and a Loft at x 0.1–2.1 over the whole depth (stairwell.12). */
 async function cabin(): Promise<{ tools: DrawingTools; loft: string }> {

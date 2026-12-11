@@ -3,21 +3,12 @@ import { cutName, sheetDrawings, sheetsOf, type Command, type Document } from "@
 import { clearRoomDoc, roomDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { exportOpened, sheetsView } from "./scene-readers";
 
 // The sheet list's actions (sheetset.13, .14; AC-02, AC-03): each is a command through the ordinary history, and the
 // selection is this viewer's, never stored.
 
-const opened = (doc: Document): FakeShell => {
-  const shell = FakeShell.withDocument(doc);
-  shell.ui({ type: "openExport" });
-  return shell;
-};
-function sheets(shell: FakeShell) {
-  const v = shell.view().sheetsView;
-  if (!v) throw new Error("the view isn't open");
-  return v;
-}
-const ids = (shell: FakeShell): string[] => sheets(shell).sheets.map((s) => s.id);
+const ids = (shell: FakeShell): string[] => sheetsView(shell).sheets.map((s) => s.id);
 const stored = (shell: FakeShell, id: string) => {
   const sheet = sheetsOf(shell.doc()).find((s) => s.id === id);
   if (!sheet) throw new Error(`no sheet ${id}`);
@@ -40,21 +31,21 @@ const bedOnLoft = (state: string): Command => ({ type: "placeObject", deck: LOFT
 
 describe("selection is this viewer's", () => {
   it("starts on the first sheet, and selecting isn't an edit", () => {
-    const shell = opened(dayNight());
-    expect(sheets(shell).selected).toBe("auto/0");
+    const shell = exportOpened(dayNight());
+    expect(sheetsView(shell).selected).toBe("auto/0");
     shell.ui({ type: "selectSheet", id: "auto/1" });
-    expect(sheets(shell).selected).toBe("auto/1");
+    expect(sheetsView(shell).selected).toBe("auto/1");
     expect(shell.view().canUndo).toBe(false);
     expect(ids(shell)).toEqual(["auto/0", "auto/1"]); // still the automatic list: a selection writes nothing
   });
 
   it("falls to the first sheet when its own has gone, as when an undo takes it", () => {
-    const shell = opened(dayNight());
+    const shell = exportOpened(dayNight());
     shell.ui({ type: "addSheet", kind: "plan" });
-    const added = sheets(shell).selected;
+    const added = sheetsView(shell).selected;
     expect(added).not.toBe("auto/0");
     shell.ui({ type: "undo" });
-    expect(sheets(shell).selected).toBe("auto/0");
+    expect(sheetsView(shell).selected).toBe("auto/0");
   });
 
   it("stays when the view closes, and goes with the drawing, as the next one's IDs can be the same", () => {
@@ -63,22 +54,22 @@ describe("selection is this viewer's", () => {
     r.shell.ui({ type: "selectSheet", id: "auto/1" });
     r.shell.ui({ type: "closeExport" });
     r.shell.ui({ type: "openExport" });
-    expect(sheets(r.shell).selected).toBe("auto/1");
+    expect(sheetsView(r.shell).selected).toBe("auto/1");
     r.shell.ui({ type: "showProjectList" });
     r.shell.ui({ type: "openProject", id: "p1" });
     r.snapshot();
     r.shell.ui({ type: "openExport" });
-    expect(sheets(r.shell).selected).toBe("auto/0");
+    expect(sheetsView(r.shell).selected).toBe("auto/0");
   });
 });
 
 describe("add makes a sheet after the selected one and selects it", () => {
   it("a plan is the viewed layout at the floor, named after it", () => {
-    const shell = opened(threeLayouts());
+    const shell = exportOpened(threeLayouts());
     shell.ui({ type: "setActiveState", id: NIGHT });
     shell.ui({ type: "selectSheet", id: "auto/0" });
     shell.ui({ type: "addSheet", kind: "plan" });
-    const v = sheets(shell);
+    const v = sheetsView(shell);
     expect(ids(shell)[1]).toBe(v.selected); // after the selected one, not at the end
     expect(v.sheets).toHaveLength(4);
     const sheet = stored(shell, v.selected ?? "");
@@ -88,25 +79,25 @@ describe("add makes a sheet after the selected one and selects it", () => {
   });
 
   it("a plan stays at the floor when a loft is in view", () => {
-    const shell = opened(withCommands(withFurnishedLoft(roomDoc())));
+    const shell = exportOpened(withCommands(withFurnishedLoft(roomDoc())));
     shell.ui({ type: "setViewedLevel", deck: LOFT });
     shell.ui({ type: "addSheet", kind: "plan" });
-    expect(sheetDrawings(stored(shell, sheets(shell).selected ?? ""))).toEqual([{ layout: "s0", deck: null }]);
+    expect(sheetDrawings(stored(shell, sheetsView(shell).selected ?? ""))).toEqual([{ layout: "s0", deck: null }]);
   });
 
   it("a compare sheet shows the first two layouts", () => {
-    const shell = opened(threeLayouts());
-    expect(sheets(shell).canCompare).toBe(true);
+    const shell = exportOpened(threeLayouts());
+    expect(sheetsView(shell).canCompare).toBe(true);
     shell.ui({ type: "addSheet", kind: "compare" });
-    const sheet = stored(shell, sheets(shell).selected ?? "");
+    const sheet = stored(shell, sheetsView(shell).selected ?? "");
     expect(sheet.kind).toBe("compare");
     expect(sheetDrawings(sheet)).toEqual([{ layout: "s0", deck: null }, { layout: NIGHT, deck: null }]);
     expect(sheet.title).toBe("Layout and Night");
   });
 
   it("with one layout, compare is offered off and can't be added", () => {
-    const shell = opened(roomDoc());
-    expect(sheets(shell).canCompare).toBe(false);
+    const shell = exportOpened(roomDoc());
+    expect(sheetsView(shell).canCompare).toBe(false);
     shell.ui({ type: "addSheet", kind: "compare" });
     expect(ids(shell)).toEqual(["auto/0"]);
     expect(shell.view().canUndo).toBe(false);
@@ -115,14 +106,14 @@ describe("add makes a sheet after the selected one and selects it", () => {
   describe("a new cover or compare opens whole (sheetset.65)", () => {
     const wide = (): Document => withCommands(clearRoomDoc(7, 2.5, "r"), addLayout("n", "Night"));
     const at = (doc: Document, paper: string, scale: string): FakeShell => {
-      const shell = opened(doc);
+      const shell = exportOpened(doc);
       shell.ui({ type: "setSheetSetting", key: "paper", value: paper });
       shell.ui({ type: "setSheetSetting", key: "generalScale", value: scale });
       return shell;
     };
     const added = (shell: FakeShell) => {
-      const id = sheets(shell).selected ?? "";
-      const row = sheets(shell).sheets.find((s) => s.id === id);
+      const id = sheetsView(shell).selected ?? "";
+      const row = sheetsView(shell).sheets.find((s) => s.id === id);
       if (!row) throw new Error("no selected row");
       return { row, sheet: stored(shell, id) };
     };
@@ -185,48 +176,48 @@ describe("add makes a sheet after the selected one and selects it", () => {
   });
 
   it("a new cover goes first whichever sheet is selected, and undoes as one step (sheetset.70)", () => {
-    const shell = opened(dayNight());
+    const shell = exportOpened(dayNight());
     shell.ui({ type: "selectSheet", id: "auto/1" });
     shell.ui({ type: "addSheet", kind: "cover" });
-    const [first, ...rest] = sheets(shell).sheets;
+    const [first, ...rest] = sheetsView(shell).sheets;
     expect(first?.kind).toBe("cover");
     expect(first?.number).toBe(1);
-    expect(sheets(shell).selected).toBe(first?.id);
+    expect(sheetsView(shell).selected).toBe(first?.id);
     expect(rest.map((r) => r.kind)).toEqual(["plan", "plan"]);
     shell.ui({ type: "undo" });
-    expect(sheets(shell).sheets.map((r) => r.kind)).toEqual(["plan", "plan"]);
+    expect(sheetsView(shell).sheets.map((r) => r.kind)).toEqual(["plan", "plan"]);
   });
 
   it("other kinds still go below the selected one", () => {
-    const shell = opened(dayNight());
+    const shell = exportOpened(dayNight());
     shell.ui({ type: "selectSheet", id: "auto/0" });
     shell.ui({ type: "addSheet", kind: "report" });
-    expect(sheets(shell).sheets.map((r) => r.kind)).toEqual(["plan", "report", "plan"]);
+    expect(sheetsView(shell).sheets.map((r) => r.kind)).toEqual(["plan", "report", "plan"]);
   });
 
   it("a cover shows the first layout", () => {
-    const shell = opened(dayNight());
+    const shell = exportOpened(dayNight());
     shell.ui({ type: "setActiveState", id: NIGHT });
     shell.ui({ type: "addSheet", kind: "cover" });
-    const sheet = stored(shell, sheets(shell).selected ?? "");
+    const sheet = stored(shell, sheetsView(shell).selected ?? "");
     expect(sheet.kind).toBe("cover");
     expect(sheetDrawings(sheet)).toEqual([{ layout: "s0", deck: null }]);
     expect(sheet.title).toBe("Layout cover");
   });
 
   it("a new cover's name differs from its plan's, so the index doesn't read twice", () => {
-    const shell = opened(dayNight());
+    const shell = exportOpened(dayNight());
     shell.ui({ type: "addSheet", kind: "cover" });
-    const titles = sheets(shell).sheets.map((s) => s.title);
+    const titles = sheetsView(shell).sheets.map((s) => s.title);
     expect(titles).toHaveLength(new Set(titles).size);
     expect(titles).toContain("Layout cover");
     expect(titles).toContain("Layout");
   });
 
   it("a cover's name follows its layout; a typed one stays", () => {
-    const shell = opened(dayNight());
+    const shell = exportOpened(dayNight());
     shell.ui({ type: "addSheet", kind: "cover" });
-    const id = sheets(shell).selected ?? "";
+    const id = sheetsView(shell).selected ?? "";
     shell.ui({ type: "setSheetDrawing", id, layout: NIGHT, deck: null });
     expect(stored(shell, id).title).toBe("Night cover");
     shell.ui({ type: "renameSheet", id, title: "Front page" });
@@ -236,15 +227,15 @@ describe("add makes a sheet after the selected one and selects it", () => {
 
   it("a long layout name still gives a name within the limit", () => {
     const long = "L".repeat(MAX_NAME_CHARS);
-    const shell = opened(withCommands(roomDoc(), { type: "renameState", stateId: "s0", name: long }));
+    const shell = exportOpened(withCommands(roomDoc(), { type: "renameState", stateId: "s0", name: long }));
     shell.ui({ type: "addSheet", kind: "cover" });
-    expect(stored(shell, sheets(shell).selected ?? "").title.length).toBeLessThanOrEqual(MAX_NAME_CHARS);
+    expect(stored(shell, sheetsView(shell).selected ?? "").title.length).toBeLessThanOrEqual(MAX_NAME_CHARS);
   });
 
   it("a report has a title and starter text, and no drawing", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     shell.ui({ type: "addSheet", kind: "report" });
-    const sheet = stored(shell, sheets(shell).selected ?? "");
+    const sheet = stored(shell, sheetsView(shell).selected ?? "");
     expect(sheet.kind).toBe("report");
     expect(sheet.title).toBe("Project report");
     expect(sheet.text).toBe("# Title\n\n## Heading\n\nWrite here.");
@@ -256,26 +247,26 @@ describe("duplicate and delete", () => {
   const full: Command = { type: "addSheet", opId: "a", after: null, kind: "plan", drawings: [{ layout: NIGHT, deck: null }], inPdf: false, title: "Bedroom detail", scale: 20, split: "stacked", cx: 1.5, cy: -2, finishes: false, text: "", size: "large" };
 
   it('copies every field right after its source, titled "… copy", and selects it', () => {
-    const shell = opened(withCommands(dayNight(), full));
+    const shell = exportOpened(withCommands(dayNight(), full));
     shell.ui({ type: "duplicateSheet", id: "a/t0" });
     const list = ids(shell);
     const copyId = list[list.indexOf("a/t0") + 1] ?? "";
-    expect(sheets(shell).selected).toBe(copyId);
+    expect(sheetsView(shell).selected).toBe(copyId);
     const copy = stored(shell, copyId);
     expect(copy).toEqual({ ...stored(shell, "a/t0"), id: copyId, order: copy.order, title: "Bedroom detail copy" });
   });
 
   it("a report's copy keeps its text", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     shell.ui({ type: "addSheet", kind: "report" });
-    const first = sheets(shell).selected ?? "";
+    const first = sheetsView(shell).selected ?? "";
     shell.ui({ type: "duplicateSheet", id: first });
-    expect(stored(shell, sheets(shell).selected ?? "").text).toBe(stored(shell, first).text);
+    expect(stored(shell, sheetsView(shell).selected ?? "").text).toBe(stored(shell, first).text);
   });
 
   it("a title at the limit still copies", () => {
     const long = "x".repeat(200);
-    const shell = opened(withCommands(dayNight(), { ...full, title: long }));
+    const shell = exportOpened(withCommands(dayNight(), { ...full, title: long }));
     const count = ids(shell).length;
     shell.ui({ type: "duplicateSheet", id: "a/t0" });
     expect(ids(shell)).toHaveLength(count + 1);
@@ -283,23 +274,23 @@ describe("duplicate and delete", () => {
   });
 
   it("delete selects the next, or the one before at the end", () => {
-    const shell = opened(threeLayouts());
+    const shell = exportOpened(threeLayouts());
     shell.ui({ type: "selectSheet", id: "auto/1" });
     shell.ui({ type: "deleteSheet", id: "auto/1" });
-    expect(sheets(shell).selected).toBe("auto/2");
+    expect(sheetsView(shell).selected).toBe("auto/2");
     shell.ui({ type: "deleteSheet", id: "auto/2" });
-    expect(sheets(shell).selected).toBe("auto/0");
+    expect(sheetsView(shell).selected).toBe("auto/0");
   });
 
   it("deleting another sheet leaves the selection", () => {
-    const shell = opened(threeLayouts());
+    const shell = exportOpened(threeLayouts());
     shell.ui({ type: "selectSheet", id: "auto/1" });
     shell.ui({ type: "deleteSheet", id: "auto/2" });
-    expect(sheets(shell).selected).toBe("auto/1");
+    expect(sheetsView(shell).selected).toBe("auto/1");
   });
 
   it("the last sheet stays, with the refusal in words", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     shell.ui({ type: "deleteSheet", id: "auto/0" });
     expect(ids(shell)).toEqual(["auto/0"]);
     expect(shell.view().toast).toBe("A project keeps at least one sheet");
@@ -308,42 +299,42 @@ describe("duplicate and delete", () => {
 
 describe("In PDF ticks, and numbers follow", () => {
   it("the first edit materialises the automatic list, so a new layout then adds no sheet", () => {
-    const shell = opened(dayNight());
+    const shell = exportOpened(dayNight());
     shell.command(addLayout("g", "Guests"));
     expect(ids(shell)).toEqual(["auto/0", "auto/1", "auto/2"]); // automatic: it follows the layouts
     shell.ui({ type: "tickSheet", id: "auto/0", on: false });
-    expect(sheets(shell).sheets.map((s) => [s.inPdf, s.number])).toEqual([[false, null], [true, 1], [true, 2]]);
+    expect(sheetsView(shell).sheets.map((s) => [s.inPdf, s.number])).toEqual([[false, null], [true, 1], [true, 2]]);
     shell.command(addLayout("h", "Holidays"));
     expect(ids(shell)).toEqual(["auto/0", "auto/1", "auto/2"]);
   });
 
   it("the tick doesn't select", () => {
-    const shell = opened(dayNight());
+    const shell = exportOpened(dayNight());
     shell.ui({ type: "selectSheet", id: "auto/1" });
     shell.ui({ type: "tickSheet", id: "auto/0", on: false });
-    expect(sheets(shell).selected).toBe("auto/1");
+    expect(sheetsView(shell).selected).toBe("auto/1");
   });
 });
 
 describe("move by index", () => {
   it("puts a sheet at its place in the list, and numbers follow", () => {
-    const shell = opened(threeLayouts());
+    const shell = exportOpened(threeLayouts());
     shell.ui({ type: "moveSheet", id: "auto/2", index: 0 });
     expect(ids(shell)).toEqual(["auto/2", "auto/0", "auto/1"]);
-    expect(sheets(shell).sheets.map((s) => s.number)).toEqual([1, 2, 3]);
+    expect(sheetsView(shell).sheets.map((s) => s.number)).toEqual([1, 2, 3]);
     shell.ui({ type: "moveSheet", id: "auto/2", index: 1 }); // Alt + Down: one place on
     expect(ids(shell)).toEqual(["auto/0", "auto/2", "auto/1"]);
   });
 
   it("the selection stays on the same sheet", () => {
-    const shell = opened(threeLayouts());
+    const shell = exportOpened(threeLayouts());
     shell.ui({ type: "selectSheet", id: "auto/2" });
     shell.ui({ type: "moveSheet", id: "auto/2", index: 0 });
-    expect(sheets(shell).selected).toBe("auto/2");
+    expect(sheetsView(shell).selected).toBe("auto/2");
   });
 
   it("a place outside the list is refused, and the same place changes nothing", () => {
-    const shell = opened(dayNight());
+    const shell = exportOpened(dayNight());
     shell.ui({ type: "moveSheet", id: "auto/0", index: 0 });
     expect(shell.view().canUndo).toBe(false);
     shell.ui({ type: "moveSheet", id: "auto/0", index: 5 });
@@ -361,10 +352,10 @@ describe("each is one undo step", () => {
     ["tick", (s) => s.ui({ type: "tickSheet", id: "auto/0", on: false })],
     ["None", (s) => s.ui({ type: "tickAllSheets", on: false })],
   ];
-  const summary = (shell: FakeShell) => sheets(shell).sheets.map((s) => [s.id, s.inPdf]);
+  const summary = (shell: FakeShell) => sheetsView(shell).sheets.map((s) => [s.id, s.inPdf]);
 
   it.each(steps)("%s", (_name, act) => {
-    const shell = opened(dayNight());
+    const shell = exportOpened(dayNight());
     const before = summary(shell);
     act(shell);
     const after = summary(shell);
@@ -379,70 +370,70 @@ describe("each is one undo step", () => {
 
 describe("the offers of what has no sheet", () => {
   it("no rows: nothing is offered, whatever the layouts", () => {
-    expect(sheets(opened(threeLayouts())).missing).toEqual([]);
+    expect(sheetsView(exportOpened(threeLayouts())).missing).toEqual([]);
     const loft = withCommands(withFurnishedLoft(roomDoc()), bedOnLoft("s0"));
-    expect(sheets(opened(loft)).missing).toEqual([]);
+    expect(sheetsView(exportOpened(loft)).missing).toEqual([]);
   });
 
   it('rows and a new layout: "Night" is offered, and Add adds it after the selected one', () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     shell.ui({ type: "tickSheet", id: "auto/0", on: false });
-    expect(sheets(shell).missing).toEqual([]);
+    expect(sheetsView(shell).missing).toEqual([]);
     shell.command(addLayout("n", "Night"));
-    expect(sheets(shell).missing).toEqual([{ layout: NIGHT, deck: null, title: "Night" }]);
+    expect(sheetsView(shell).missing).toEqual([{ layout: NIGHT, deck: null, title: "Night" }]);
     shell.ui({ type: "addMissingSheet", layout: NIGHT, deck: null });
-    const v = sheets(shell);
+    const v = sheetsView(shell);
     expect(v.missing).toEqual([]);
     expect(ids(shell)).toHaveLength(2);
     const sheet = stored(shell, v.selected ?? "");
     expect(sheet.title).toBe("Night");
     expect(sheetDrawings(sheet)).toEqual([{ layout: NIGHT, deck: null }]);
     shell.ui({ type: "undo" });
-    expect(sheets(shell).missing).toEqual([{ layout: NIGHT, deck: null, title: "Night" }]);
+    expect(sheetsView(shell).missing).toEqual([{ layout: NIGHT, deck: null, title: "Night" }]);
   });
 
   it("a loft with its own pieces is offered at its level, one without isn't", () => {
-    const shell = opened(withFurnishedLoft(roomDoc()));
+    const shell = exportOpened(withFurnishedLoft(roomDoc()));
     shell.ui({ type: "tickSheet", id: "auto/0", on: false });
-    expect(sheets(shell).missing).toEqual([]); // a bare loft
+    expect(sheetsView(shell).missing).toEqual([]); // a bare loft
     shell.command(bedOnLoft("s0"));
-    const [offer] = sheets(shell).missing;
+    const [offer] = sheetsView(shell).missing;
     expect(offer?.deck).toBe(LOFT);
     expect(offer?.title).toContain("Layout · ");
     shell.ui({ type: "addMissingSheet", layout: "s0", deck: LOFT });
-    expect(sheets(shell).missing).toEqual([]);
+    expect(sheetsView(shell).missing).toEqual([]);
   });
 
   it("a compare sheet showing a layout counts as its sheet", () => {
-    const shell = opened(dayNight());
+    const shell = exportOpened(dayNight());
     shell.ui({ type: "deleteSheet", id: "auto/1" });
-    expect(sheets(shell).missing.map((m) => m.title)).toEqual(["Night"]);
+    expect(sheetsView(shell).missing.map((m) => m.title)).toEqual(["Night"]);
     shell.ui({ type: "addSheet", kind: "compare" });
-    expect(sheets(shell).missing).toEqual([]);
+    expect(sheetsView(shell).missing).toEqual([]);
   });
 
   it("deleting the last sheet of a layout offers it again", () => {
-    const shell = opened(threeLayouts());
+    const shell = exportOpened(threeLayouts());
     shell.ui({ type: "deleteSheet", id: "auto/1" });
-    expect(sheets(shell).missing.map((m) => m.layout)).toEqual([NIGHT]);
-    expect(sheets(shell).missing.map((m) => m.layout)).not.toContain(GUESTS);
+    expect(sheetsView(shell).missing.map((m) => m.layout)).toEqual([NIGHT]);
+    expect(sheetsView(shell).missing.map((m) => m.layout)).not.toContain(GUESTS);
   });
 });
 
 describe("All and None", () => {
   it("are one command each, and None leaves Save PDF disabled", () => {
-    const shell = opened(threeLayouts());
+    const shell = exportOpened(threeLayouts());
     shell.ui({ type: "tickSheet", id: "auto/1", on: false });
     shell.ui({ type: "tickAllSheets", on: false });
-    expect(sheets(shell).sheets.map((s) => s.inPdf)).toEqual([false, false, false]);
-    expect(sheets(shell).canSave).toBe(false);
-    expect(sheets(shell).saveReason).toBe("Tick a sheet to save a PDF");
+    expect(sheetsView(shell).sheets.map((s) => s.inPdf)).toEqual([false, false, false]);
+    expect(sheetsView(shell).canSave).toBe(false);
+    expect(sheetsView(shell).saveReason).toBe("Tick a sheet to save a PDF");
     shell.ui({ type: "tickAllSheets", on: true });
-    expect(sheets(shell).sheets.map((s) => s.inPdf)).toEqual([true, true, true]);
-    expect(sheets(shell).canSave).toBe(true);
+    expect(sheetsView(shell).sheets.map((s) => s.inPdf)).toEqual([true, true, true]);
+    expect(sheetsView(shell).canSave).toBe(true);
     shell.ui({ type: "undo" });
-    expect(sheets(shell).canSave).toBe(false);
+    expect(sheetsView(shell).canSave).toBe(false);
     shell.ui({ type: "undo" });
-    expect(sheets(shell).sheets.map((s) => s.inPdf)).toEqual([true, false, true]); // None took one step
+    expect(sheetsView(shell).sheets.map((s) => s.inPdf)).toEqual([true, false, true]); // None took one step
   });
 });

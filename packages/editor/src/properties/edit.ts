@@ -1,4 +1,5 @@
 import { jointFieldCommand } from "./joint";
+import { dormerFieldCommand } from "./dormer";
 import { areaFieldCommand } from "./area";
 import { MESSAGES, isWallThickness } from "@fm/domain";
 import { assertNever } from "@fm/protocol";
@@ -36,6 +37,7 @@ export function setField(state: EditorState, fieldId: string, value: string, hos
   if (cmd === null) return { state, effects: [] };
   if (cmd === "notANumber") return showToast(state, cantRead(value), host);
   if (cmd === "notWhole") return showToast(state, "Type a whole number of degrees", host);
+  if ("toast" in cmd) return showToast(state, cmd.toast, host);
   const out = runCommand(state, cmd, host); // the domain refuses a thickness out of range (I13) with the same toast
   // Customize opens the side's new Finish row, ready to change (inherit step 05, M2 hands-on).
   const side = cmd.type === "setWallSide" && fieldId.endsWith(".customize") ? cmd.side : null;
@@ -97,6 +99,8 @@ function fieldCommand(state: EditorState, fieldId: string, value: string): Field
     case "ceilings":
     case "sheets":
       return null;
+    case "dormers":
+      return dormerFieldCommand(ref.id, fieldId, value);
     case "roofWindows":
       return roofWindowFieldCommand(ref.id, fieldId, value);
     default:

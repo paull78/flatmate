@@ -2,35 +2,18 @@ import { describe, expect, it } from "vitest";
 import { columnOf, columnTakes } from "../src/column-checks";
 import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
-import type { DomainError } from "../src/errors";
 import type { Document, Opening } from "../src/model";
-import { faceAt, zones } from "../src/queries/zones";
+import { zones } from "../src/queries/zones";
 import { validateDocument } from "../src/validate";
-import { docOf, rectDoc, withOpening } from "./helpers";
+import { docOf, rectDoc, withOpening, run, refused, areaAt, wallRow } from "./helpers";
 
 // placeColumn into a wall's line (pillars.03, .19, .21, .25; AC-01, AC-03, AC-04, AC-19): a centre in a wall's body
 // splits the wall into wall, column, wall sharing joints, on the wall's centreline and in its direction.
 
-const run = (doc: Document, cmd: Command): Document => {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-};
-const refused = (doc: Document, cmd: Command): DomainError => {
-  const r = execute(doc, cmd);
-  if (r.ok) throw new Error("expected a refusal");
-  return r.error;
-};
 type Place = Extract<Command, { type: "placeColumn" }>;
 const place = (opId: string, x: number, y: number, extra: Partial<Place> = {}): Place => ({ type: "placeColumn", opId, at: { x, y }, width: 0.4, depth: 0.4, ...extra });
 
 /** The area of the room holding p. */
-function areaAt(doc: Document, x: number, y: number): number {
-  const key = faceAt(doc, { x, y })?.key;
-  const z = zones(doc).find((r) => r.face.key === key);
-  if (!z || z.area === null) throw new Error(`no room with an area at (${x}, ${y})`);
-  return z.area;
-}
 
 /** An opening's centre in the world, from its wall's joints and its offset from joint a. */
 function openingCentre(doc: Document, id: string): { x: number; y: number } {
@@ -67,7 +50,7 @@ describe("placeColumn into a wall's line", () => {
     const doc = withColumn();
     expect(validateDocument(doc).ok).toBe(true);
     expect(doc.walls.W1).toEqual({ ...ROOM.walls.W1, b: "c/j0" });
-    expect(doc.walls["c/w0"]).toEqual({ id: "c/w0", a: "c/j0", b: "c/j1", thickness: 0.4, top: "ceiling", base: "floor", column: true });
+    expect(doc.walls["c/w0"]).toEqual(wallRow("c/w0", "c/j0", "c/j1", 0.4, true));
     expect(doc.walls["c/w1"]).toEqual({ ...ROOM.walls.W1, id: "c/w1", a: "c/j1", b: "J2" });
     expect(doc.joints["c/j0"]).toEqual({ id: "c/j0", x: 2.8, y: 0 });
     expect(doc.joints["c/j1"]).toEqual({ id: "c/j1", x: 3.2, y: 0 });

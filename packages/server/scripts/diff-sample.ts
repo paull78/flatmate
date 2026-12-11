@@ -18,7 +18,7 @@ import { seedProject } from "./seed-kit";
 const SAME = 0.0005;
 const TABLES = [
   "joints", "walls", "zoneLabels", "decks", "deckHoles", "states", "objects", "placements", "openings", "dimensions",
-  "projectFields", "ceilings", "sections", "areas", "sheets", "underlays", "logos", "roofWindows",
+  "projectFields", "ceilings", "sections", "areas", "sheets", "underlays", "logos", "roofWindows", "dormers",
 ] as const satisfies readonly (keyof Document)[];
 
 /** A row's fields as dotted paths to plain values: `at.x`, `walls.colour`, `z.standard`. */

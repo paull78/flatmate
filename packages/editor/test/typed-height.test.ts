@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { OBJECT_KINDS, footprintQuad, lowerable, type Command, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { REST_TIMER } from "../src/plate";
-import type { ObjectGhost } from "../src/tools/types";
 import { COLORS } from "../src/view/colors";
 import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { ghost } from "./scene-readers";
 
-// A typed height while a kind is armed (sizing step 06; spec "Height while placing", sizing.15, .16, .20). roomDoc is
+// A typed height while a kind is armed (spec "Height while placing", sizing.15, .16, .20). roomDoc is
 // 6 × 4 (inner faces x 0.1–5.9, y 0.1–3.9) under a 2.50 ceiling; a hollow deck over x 0.1–3.1, the whole depth.
 
 const UNDER: Point = { x: 1.5, y: 2 };
@@ -16,7 +16,6 @@ const CLEAR: Point = { x: 4.5, y: 2 };
 const hollow = (top: number): Command => ({ type: "addDeck", opId: "loft", preset: "loft", at: { x: 1.6, y: 2 }, w: 3, d: 3.8, top, solid: false });
 const lofted = (underside: number): Document => withCommands(roomDoc(), hollow(underside + 0.12));
 
-const ghost = (shell: FakeShell): ObjectGhost | null => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
 const fields = (shell: FakeShell) => shell.view().sizeFields;
 const heights = (shell: FakeShell, kind: string) => Object.values(shell.doc().objects).filter((o) => o.kind === kind).map((o) => o.h["standard"]);
 const typeHeight = (shell: FakeShell, kind: string, height: string) => shell.ui({ type: "setArmedSize", kind, height });
@@ -27,7 +26,7 @@ function armed(doc: Document, kind: string): FakeShell {
   return shell;
 }
 
-describe("the Height field (sizing step 06)", () => {
+describe("the Height field", () => {
   it("AC-03 / AC-16: the field exists exactly for the kinds that may be lowered; none for a stair kind or a set", () => {
     for (const k of OBJECT_KINDS.filter((x) => !x.retired && x.stair === null)) {
       const shell = armed(roomDoc(), k.id);
@@ -128,7 +127,7 @@ describe("the Height field (sizing step 06)", () => {
   });
 });
 
-describe("the note plate names the armed height (sizing step 07, sizing.17)", () => {
+describe("the note plate names the armed height (sizing.17)", () => {
   const presence = (shell: FakeShell) => shell.scene().layers.find((l) => l.name === "presence")?.primitives ?? [];
   const plateText = (shell: FakeShell): string | null => {
     for (const p of presence(shell)) if (p.kind === "text") return p.text;

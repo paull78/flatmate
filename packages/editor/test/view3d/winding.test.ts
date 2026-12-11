@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { execute, OBJECT_KINDS, unwrap, type Command, type Document } from "@fm/domain";
+import { OBJECT_KINDS, type Command, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { shellBounds } from "../../src/view3d/camera3d";
 import { capFaces, faces3d, itemKey } from "../../src/view3d/faces";
@@ -12,7 +12,7 @@ import { slab, type Local } from "../../src/view3d/slab";
 import { STYLE_3D } from "../../src/view3d/style";
 import type { Face3d, Item3d, Point3, WallItem } from "../../src/view3d/types";
 import { wallFaces } from "../../src/view3d/wall-faces";
-import { roomDoc, wallBetween } from "../builders";
+import { roomDoc, wallBetween, withCommands } from "../builders";
 import { namedSizes, pieceOf } from "./parts-fixtures";
 import { normal } from "./visible";
 
@@ -20,7 +20,6 @@ import { normal } from "./visible";
 // solid, so its Newell normal points out and both renderers cull back faces by winding. Checked builder by builder
 // against what each knows of its solid; the MCP's raster3d test checks the whole picture (culled equals two-sided).
 
-const ok = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const unit = (v: Point3): Point3 => {
   const l = Math.hypot(v.x, v.y, v.z) || 1;
   return { x: v.x / l, y: v.y / l, z: v.z / l };
@@ -62,8 +61,20 @@ function wallAt(w: WallItem, p: Point3): boolean {
   return !w.openings.some((o) => {
     const len = Math.hypot(o.end.x - o.start.x, o.end.y - o.start.y);
     const s = ((p.x - o.start.x) * (o.end.x - o.start.x) + (p.y - o.start.y) * (o.end.y - o.start.y)) / len;
-    return s > 0 && s < len && p.z > o.bottom && p.z < o.top;
+    return s > 0 && s < len && p.z > o.bottom && p.z < topAt(o.head, o.start, s / len, o.top);
   });
+}
+
+/** An opening's top at `k` (0 at its start, 1 at its end): its top line's, for a To ceiling window, else `top`. */
+function topAt(head: readonly Point3[] | undefined, start: Point, k: number, top: number): number {
+  if (!head || head.length < 2) return top;
+  const first = head[0] ?? { ...start, z: top };
+  const last = head[head.length - 1] ?? first;
+  const len = Math.hypot(last.x - first.x, last.y - first.y) || 1;
+  const at = head.map((q) => ({ k: Math.hypot(q.x - first.x, q.y - first.y) / len, z: q.z }));
+  const i = at.findIndex((q) => q.k >= k);
+  const [a, b] = [at[Math.max(0, i - 1)], at[Math.max(0, i)]];
+  return !a || !b || b.k - a.k < 1e-9 ? (b?.z ?? top) : a.z + ((b.z - a.z) * (k - a.k)) / (b.k - a.k);
 }
 
 /** Drawings with every wall arrangement the openings tests use, a divider with a window, decks turned, a room with a hole. */
@@ -71,7 +82,7 @@ function drawings(): [string, Document][] {
   const room = roomDoc();
   const north = wallBetween(room, { x: 0, y: 4 }, { x: 6, y: 4 });
   const south = wallBetween(room, { x: 0, y: 0 }, { x: 6, y: 0 });
-  const openings = ok(room,
+  const openings = withCommands(room,
     { type: "addOpening", opId: "d", wall: north, kind: "swing", offset: 1 },
     { type: "addOpening", opId: "w", wall: north, kind: "window", offset: 3 },
     { type: "addOpening", opId: "w2", wall: south, kind: "window", offset: 1.2 },
@@ -80,31 +91,40 @@ function drawings(): [string, Document][] {
     { type: "addOpening", opId: "gs", wall: south, kind: "swing", offset: 3.2, width: 0.8, glazed: true },
     { type: "addOpening", opId: "gp", wall: south, kind: "sliding", offset: 4.5, width: 0.8, side: "right", glazed: true },
   );
-  const half = ok(roomDoc(), { type: "addWall", opId: "pen", from: { at: { x: 2, y: 1.8 } }, to: { at: { x: 3.5, y: 1.8 } } }, { type: "setWallTop", wallId: "pen/w0", top: 1.1 });
-  const free = ok(roomDoc(), { type: "addWall", opId: "f", from: { at: { x: 1, y: 1 } }, to: { at: { x: 4, y: 3 } } });
-  const freeOpen = ok(free, { type: "addOpening", opId: "fd", wall: "f/w0", kind: "swing", offset: 0 }); // a door at a free end
-  const divider = ok(roomDoc(), { type: "addWall", opId: "v", from: { at: { x: 3, y: 0 } }, to: { at: { x: 3, y: 4 } } }, { type: "addOpening", opId: "vw", wall: "v/w0", kind: "window", offset: 1.5 });
-  const decks = ok(roomDoc(), { type: "setCeiling", height: 3.05 },
+  const half = withCommands(roomDoc(), { type: "addWall", opId: "pen", from: { at: { x: 2, y: 1.8 } }, to: { at: { x: 3.5, y: 1.8 } } }, { type: "setWallTop", wallId: "pen/w0", top: 1.1 });
+  const free = withCommands(roomDoc(), { type: "addWall", opId: "f", from: { at: { x: 1, y: 1 } }, to: { at: { x: 4, y: 3 } } });
+  const freeOpen = withCommands(free, { type: "addOpening", opId: "fd", wall: "f/w0", kind: "swing", offset: 0 }); // a door at a free end
+  const divider = withCommands(roomDoc(), { type: "addWall", opId: "v", from: { at: { x: 3, y: 0 } }, to: { at: { x: 3, y: 4 } } }, { type: "addOpening", opId: "vw", wall: "v/w0", kind: "window", offset: 1.5 });
+  const decks = withCommands(roomDoc(), { type: "setCeiling", height: 3.05 },
     { type: "addDeck", opId: "l", preset: "loft", at: { x: 1.5, y: 2 }, w: 2, d: 1.6, rotation: 30 },
     { type: "addDeck", opId: "p", preset: "platform", at: { x: 4.5, y: 2 }, w: 1.6, d: 1.4, solid: true },
     { type: "addDeck", opId: "h", preset: "platform", at: { x: 4.5, y: 0.8 }, w: 1.2, d: 0.8, solid: false });
-  const hole = ok(roomDoc(), ...[[2, 1.5], [3, 1.5], [3, 2.5], [2, 2.5]].map(([x, y], i, all): Command => {
+  const hole = withCommands(roomDoc(), ...[[2, 1.5], [3, 1.5], [3, 2.5], [2, 2.5]].map(([x, y], i, all): Command => {
     const [nx, ny] = all[(i + 1) % all.length] ?? [x, y];
     return { type: "addWall", opId: `c${i}`, from: { at: { x: x ?? 0, y: y ?? 0 } }, to: { at: { x: nx ?? 0, y: ny ?? 0 } } };
   }));
-  const tall = ok(roomDoc(), { type: "setCeiling", height: 3.05 }); // a window over a door, one over a window (sills.04)
+  const tall = withCommands(roomDoc(), { type: "setCeiling", height: 3.05 }); // a window over a door, one over a window (sills.04)
   const tallNorth = wallBetween(tall, { x: 0, y: 4 }, { x: 6, y: 4 });
-  const stacked = ok(tall,
+  const stacked = withCommands(tall,
     { type: "addOpening", opId: "sd", wall: tallNorth, kind: "swing", offset: 1 },
     { type: "addOpening", opId: "sw", wall: tallNorth, kind: "window", offset: 1, width: 0.8, sill: 2.4, head: 2.9 },
     { type: "addOpening", opId: "lw", wall: tallNorth, kind: "window", offset: 3, sill: 0.9, head: 1.8 },
     { type: "addOpening", opId: "hw", wall: tallNorth, kind: "casement", offset: 3.2, width: 0.6, sill: 2.2, head: 2.9 });
-  return [["openings", openings], ["stacked openings", stacked], ["half wall", half], ["free wall", free], ["free end door", freeOpen], ["divider with a window", divider], ["decks", decks], ["room with a hole", hole]];
+  const gableRoom = withCommands(roomDoc(), { type: "setCeiling", shape: "gable", falls: "-y", height: 1.2, pitch: 45 });
+  const east = wallBetween(gableRoom, { x: 6, y: 0 }, { x: 6, y: 4 });
+  const ay = gableRoom.joints[gableRoom.walls[east]?.a ?? ""]?.y ?? 0;
+  const along = (y0: number, y1: number): number => (ay === 0 ? y0 : ay - y1);
+  const toCeiling = withCommands(gableRoom, // a gable end glazed whole over a door (gablewin.04)
+    { type: "addOpening", opId: "ta", wall: east, kind: "window", offset: along(0.1, 1.4), width: 1.3, sill: 0.9, head: "ceiling" },
+    { type: "addOpening", opId: "tb", wall: east, kind: "window", offset: along(1.4, 2.6), width: 1.2, sill: 2.1, head: "ceiling" },
+    { type: "addOpening", opId: "tc", wall: east, kind: "window", offset: along(2.6, 3.9), width: 1.3, sill: 0.9, head: "ceiling" },
+    { type: "addOpening", opId: "td", wall: east, kind: "swing", offset: along(1.55, 2.45), width: 0.9, head: 2 });
+  return [["openings", openings], ["To ceiling windows", toCeiling], ["stacked openings", stacked], ["half wall", half], ["free wall", free], ["free end door", freeOpen], ["divider with a window", divider], ["decks", decks], ["room with a hole", hole]];
 }
 
 function itemsOf(doc: Document): Item3d[] {
   if (!shellBounds(doc)) throw new Error("no walls");
-  return [...view3dItems(doc, "s0", null, new Set(), false)];
+  return [...view3dItems(doc, "s0")];
 }
 
 describe("faces wound from outside (AC-14)", () => {
@@ -152,7 +172,8 @@ describe("faces wound from outside (AC-14)", () => {
     for (const [label, doc] of drawings()) {
       for (const item of itemsOf(doc)) {
         if (item.item !== "wall") continue;
-        const faces = openingFaces(itemKey(item), item, STYLE_3D);
+        // A To ceiling window's frame is one holed polygon, not blocks: to-ceiling-3d.test.ts checks it faces out.
+        const faces = openingFaces(itemKey(item), { ...item, openings: item.openings.filter((o) => !o.head) }, STYLE_3D);
         const glass = faces.filter((f) => f.color === STYLE_3D.glass);
         expect(glass.length % 2).toBe(0);
         for (let k = 0; k + 1 < glass.length; k += 2) {

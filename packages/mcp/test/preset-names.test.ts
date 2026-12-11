@@ -7,7 +7,7 @@ import { createMcpServer } from "../src/server";
 import { createTools } from "../src/tools";
 import { TestServer } from "./harness";
 
-// Preset names (mcp step 06, AC-08): a word name where the preset has one, else its whole first size in cm; a bare
+// Preset names (AC-08): a word name where the preset has one, else its whole first size in cm; a bare
 // width is refused by the schema, a name of another kind by the handler with the kind's names.
 
 const cleanups: (() => Promise<void>)[] = [];

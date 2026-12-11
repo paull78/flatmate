@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { tucks, type Command } from "@fm/domain";
-import { Net, sharedRoom, submitIds, type Client } from "./net";
+import { tucks } from "@fm/domain";
+import { Net, sharedRoom, submitIds, type Client, run, firstState } from "./net";
 
 // The tuck rule with two editors and the real server (spec "Seating: the tuck rule", AC-05): a tuck reaches the other
 // client, and a concurrent desk move that would put the desk over the chair's backrest is refused by the server's
@@ -14,8 +14,6 @@ import { Net, sharedRoom, submitIds, type Client } from "./net";
 //  3.3 │  └▣▣▣▣▣┘   │  the chair's seat under the desk's front, its backrest flush with it
 //  3.2 │            │
 
-const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
-const firstState = (c: Client): string => Object.values(c.shell.doc().states)[0]?.id ?? "";
 const placementOf = (c: Client, kind: string) => {
   const doc = c.shell.doc();
   const p = Object.values(doc.placements).find((x) => doc.objects[x.object]?.kind === kind);

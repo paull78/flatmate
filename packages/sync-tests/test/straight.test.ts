@@ -1,28 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { validateDocument, type Command, type Document } from "@fm/domain";
 import { jointAt, wallBetween } from "@fm/editor/testing";
-import { Net, drawDivider, sharedRoom, type Client } from "./net";
+import { Net, drawDivider, sharedRoom, type Client, run, expectConverged, toasts } from "./net";
 
 // The straight cycle's races (AC-14): stitch, split, connect and a run move against a concurrent edit, in both arrival
 // orders, each converging to one valid document. The shared room is 6 × 4 m, its bottom wall (0, 0) → (6, 0); the
 // divider at x 3 T's into the bottom and top walls, so deleting it stitches each side back into one wall (straight.05).
 
 const CONFLICT = "Someone else changed this first";
-const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
 
 async function race(net: Net, first: Client, second: Client): Promise<void> {
   first.pump();
   second.pump();
   await net.settle();
 }
-
-function expectConverged(alice: Client, bob: Client): Document {
-  const doc = alice.shell.doc();
-  expect(bob.shell.doc()).toEqual(doc);
-  expect(validateDocument(doc)).toEqual({ ok: true, value: undefined });
-  return doc;
-}
-const toasts = (alice: Client, bob: Client): (string | null)[] => [alice.shell.view().toast, bob.shell.view().toast];
 
 /** The room with the divider, known to both; the divider's id and the bottom right piece's. */
 async function divided(net: Net): Promise<{ alice: Client; bob: Client; divider: string; bottomRight: string }> {

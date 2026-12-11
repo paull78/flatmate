@@ -1,6 +1,6 @@
 import { columnOf, type Command } from "@fm/domain";
 import { NO_DRAWING } from "./session";
-import { allCreatedIn, fail, type ToolKit } from "./tool-kit";
+import { allCreatedIn, fail, missingId, type ToolKit } from "./tool-kit";
 import type { DrawingTools } from "./tool-types";
 
 // Columns (pillars.15, .19, .48): add_column is one placeColumn, `on` its base and `top` its top, its ID the column row
@@ -14,6 +14,10 @@ const noColumn = (id: string): string => `No column has the id ${id}`;
 export function columnTools({ session, edit }: ToolKit): ColumnTools {
   return {
     async addColumn({ centre, width, depth, rotation, on, top }) {
+      const doc = session.drawing();
+      if (doc === null) return fail(NO_DRAWING);
+      const missing = missingId(doc, { decks: [on, top] });
+      if (missing) return fail(missing);
       const command: Command = {
         type: "placeColumn",
         opId: session.newId(),
@@ -33,7 +37,9 @@ export function columnTools({ session, edit }: ToolKit): ColumnTools {
     async setColumn({ column, centre, width, depth, rotation, top }) {
       const doc = session.drawing();
       if (doc === null) return fail(NO_DRAWING);
-      if (!Object.hasOwn(doc.walls, column)) return fail(noColumn(column));
+      if (doc.walls[column]?.column !== true) return fail(noColumn(column)); // a wall's id is no column's (toolsreview AC-04)
+      const missing = missingId(doc, { decks: [top] });
+      if (missing) return fail(missing);
       const command: Command = {
         type: "setColumn",
         wallId: column,

@@ -1,18 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, rectangleRoom, sortedIds, unwrap, zones, type Command, type Document } from "@fm/domain";
+import { emptyDocument, rectangleRoom, sortedIds, zones, type Command, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { compareTrace, compareTraceByUnderlay, outerWallIds, truthTopLeft, type TraceReport } from "../scripts/compare-trace";
 import { mulberry32 } from "./pictures";
+import { runAll } from "./harness";
 
 // AC-15's comparison (import.18): same rooms, every outer wall of the truth within 0.10 m of the trace, after a given
 // translation. Nothing is fitted, so an error never hides in an alignment step.
 
-function run(doc: Document, cmds: Command[]): Document {
-  return cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
-}
-
 /** 4.37 × 7.13 m, off the grid and away from the origin, split by a partition off centre at y = 0.94. */
-const TRUTH = run(emptyDocument(), [
+const TRUTH = runAll(emptyDocument(), [
   ...rectangleRoom({ x: 12.31, y: -3.07 }, 4.37, 7.13, "r"),
   { type: "addWall", opId: "p", from: { at: { x: 12.31, y: 0.94 } }, to: { at: { x: 16.68, y: 0.94 } } },
   { type: "labelZone", id: "kitchen", at: { x: 14.0, y: 2.5 }, name: "Kitchen", finish: null },
@@ -51,7 +48,7 @@ function retrace(truth: Document, map: Mapping, extra: (mapped: (jointId: string
   const labels = Object.values(truth.zoneLabels).flatMap((l): Command[] => (
     skip.includes(l.id) ? [] : [{ type: "labelZone", id: l.id, at: place(l.at), name: l.name, finish: null }]
   ));
-  return run(emptyDocument(), [...walls, ...labels, ...extra(mapped)]);
+  return runAll(emptyDocument(), [...walls, ...labels, ...extra(mapped)]);
 }
 
 const NO_JITTER = (): Point => ({ x: 0, y: 0 });
@@ -81,7 +78,7 @@ describe("compareTrace (AC-15)", () => {
   });
 
   it("a column's walls are not outer walls", () => {
-    const withColumn = run(TRUTH, rectangleRoom({ x: 15.5, y: 2.0 }, 0.6, 0.6, "c"));
+    const withColumn = runAll(TRUTH, rectangleRoom({ x: 15.5, y: 2.0 }, 0.6, 0.6, "c"));
     expect(zones(withColumn).some((z) => z.face.holes.length === 1)).toBe(true);
     expect(outerWallIds(withColumn)).toEqual(outerWallIds(TRUTH));
   });
@@ -146,7 +143,7 @@ describe("compareTrace (AC-15)", () => {
     const map = { t, jitter: NO_JITTER };
     const truthNames = ["bed 1", "kitchen"];
 
-    const renamed = run(retrace(TRUTH, map), [{ type: "renameZone", id: "bed", name: "Bed 2" }]);
+    const renamed = runAll(retrace(TRUTH, map), [{ type: "renameZone", id: "bed", name: "Bed 2" }]);
     expect(compareTrace(TRUTH, renamed, negate(t)).rooms).toEqual({ truth: truthNames, traced: ["bed 2", "kitchen"], pass: false });
 
     // One room holds one label, so the merged room keeps the kitchen's.
@@ -172,7 +169,7 @@ describe("compareTrace (AC-15)", () => {
     const three = compareTrace(TRUTH, retrace(TRUTH, map, second), negate(t));
     expect(three.rooms).toEqual({ truth: truthNames, traced: ["(unnamed)", "bed 1", "kitchen"], pass: false });
 
-    const spaced = run(retrace(TRUTH, map), [{ type: "renameZone", id: "kitchen", name: "kitchen " }]);
+    const spaced = runAll(retrace(TRUTH, map), [{ type: "renameZone", id: "kitchen", name: "kitchen " }]);
     expect(compareTrace(TRUTH, spaced, negate(t)).rooms.pass).toBe(true);
   });
 

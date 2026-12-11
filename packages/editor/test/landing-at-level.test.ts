@@ -9,6 +9,7 @@ import { handles } from "../src/view/handles";
 import type { Primitive } from "../src/view/scene-types";
 import { jointAt, wallBetween, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
+import { placeOnDeck } from "./kit";
 
 // Placing at a level (spec "Placing at a level", levels.08, .16, .19; AC-07): the Object tool's ghost and drawn
 // footprint, single-piece drags and the rotation grip land by the viewed level. At an upper level with none of its
@@ -47,8 +48,6 @@ function studioWith(before: readonly Command[], ...more: Command[]): Document {
   );
   return withCommands(doc, ...more);
 }
-
-const place = (opId: string, kind: string, at: Point, deck: string | null): Command => ({ type: "placeObject", opId, state: "s0", object: { kind }, at, rotation: 0, deck });
 
 /** A 1.30 × 1.20 mattress, 0.35 high, on the loft at x 0.35–1.65, y 1.2–2.4 (its back to the top wall). */
 const MATTRESS_ON_LOFT: Command[] = [
@@ -209,7 +208,7 @@ describe("the Object tool at a level (AC-07)", () => {
 
     // A desk takes the sleeping end's floor (x 0.4–1.6, y 1.8–2.4). The bed there lies wholly over the loft, which
     // would take it (2.15–3.15), but the loft is not a candidate at the floor (levels.08): validation's refusal.
-    const blocked = open(studio(place("desk", "desk", { x: 1, y: 2.4 }, null)), "floor");
+    const blocked = open(studio(placeOnDeck("desk", "desk", { x: 1, y: 2.4 }, null)), "floor");
     blocked.shell.ui({ type: "pickKind", kind: "bed" });
     blocked.shell.moveTo({ x: 1, y: 1.25 });
     expect(ghost(blocked)).toMatchObject({ fits: false, surface: null });
@@ -278,7 +277,7 @@ describe("dragging one piece at a level", () => {
   it("› at the loft, guides align only to the loft's pieces (a sofa on the floor in line gives no guide)", () => {
     // The sofa on the floor at x 4.35–6.45, y 1.5–2.4. The mattress dragged 0.80 m down, to y 0.4–1.6: its top edge
     // 0.10 from the sofa's bottom edge, away from every wall face.
-    const doc = studio(...MATTRESS_ON_LOFT, place("sofa", "sofa", { x: 5.4, y: 2.4 }, null));
+    const doc = studio(...MATTRESS_ON_LOFT, placeOnDeck("sofa", "sofa", { x: 5.4, y: 2.4 }, null));
     const loft = open(doc, "loft");
     holdDrag(loft, ON_MATTRESS, { x: 1, y: 1 });
     expect(moving(loft)?.attempt.guides).toEqual([]);
@@ -306,7 +305,7 @@ describe("dragging one piece at a level", () => {
   it("› at the loft, live distances ignore the pieces the level doesn't show", () => {
     // The mattress dragged right to x 2.25–3.55 (y 1.2–2.4): a desk on the floor under the loft at x 3.9–5.1 faces
     // its right side, which at the loft measures to the end wall instead.
-    const doc = studio(...MATTRESS_ON_LOFT, place("desk", "desk", { x: 4.5, y: 2.4 }, null));
+    const doc = studio(...MATTRESS_ON_LOFT, placeOnDeck("desk", "desk", { x: 4.5, y: 2.4 }, null));
     const ends = (r: FakeRemote): number[] => liveDistances(r.shell.state, moving(r)?.attempt.doc ?? null).map((l) => Math.round(l.to.x * 100) / 100);
     const loft = open(doc, "loft");
     holdDrag(loft, ON_MATTRESS, { x: 2.9, y: 1.8 });
@@ -320,7 +319,7 @@ describe("dragging one piece at a level", () => {
 describe("group edits keep each piece's surface at any level", () => {
   it("› a group drag of two loft pieces at the loft keeps both on the loft", () => {
     // Two nightstands on the loft: a at x 0.775–1.225 (sleeping end), b at x 2.775–3.225 over the main room's floor.
-    const r = open(studio(place("a", "nightstand", { x: 1, y: 2.4 }, LOFT), place("b", "nightstand", { x: 3, y: 2.4 }, LOFT)), "loft");
+    const r = open(studio(placeOnDeck("a", "nightstand", { x: 1, y: 2.4 }, LOFT), placeOnDeck("b", "nightstand", { x: 3, y: 2.4 }, LOFT)), "loft");
     r.shell.click({ x: 1, y: 2.2 });
     r.shell.click({ x: 3, y: 2.2 }, { shift: true });
     r.shell.drag({ x: 3, y: 2.2 }, { x: 3, y: 1.7 });
@@ -422,7 +421,7 @@ describe("what an upper level hides from the snaps (levels.19)", () => {
     // The wardrobe at x 3.7–4.9, y 1.8–2.4, 2.20 high: its top is above the loft, so the loft draws it. The mattress
     // dragged to x 2.25–3.55 measures 0.15 to it at both levels.
     const wardrobe: Command[] = [
-      place("ward", "wardrobe", { x: 4.3, y: 2.4 }, null),
+      placeOnDeck("ward", "wardrobe", { x: 4.3, y: 2.4 }, null),
       { type: "setObjectSize", objectId: "ward/o0", w: 1.2, d: { standard: 0.6 }, h: { standard: 2.2 } },
     ];
     const doc = studio(...MATTRESS_ON_LOFT, ...wardrobe);
@@ -442,7 +441,7 @@ describe("what an upper level hides from the snaps (levels.19)", () => {
 
   it("› at the loft, the Object tool's ghost in line with a floor desk under the loft shows no guide; at the floor it does", () => {
     // A desk on the floor at x 2.275–3.475, y 1.8–2.4; a nightstand ghost at (2.5, 1) has its left edge on the desk's.
-    const doc = studio(place("desk", "desk", { x: 2.875, y: 2.4 }, null));
+    const doc = studio(placeOnDeck("desk", "desk", { x: 2.875, y: 2.4 }, null));
     const atGhost = (at: "loft" | "floor"): Primitive[] => {
       const r = open(doc, at);
       r.shell.ui({ type: "pickKind", kind: "nightstand" });
@@ -458,7 +457,7 @@ describe("what an upper level hides from the snaps (levels.19)", () => {
     // A loft nightstand at x 1.88–2.33 over the partition. The mattress dragged 0.20 m right (right edge 1.85, 0.05
     // from the partition's face at 1.9) aligns its right edge to the nightstand's left edge: the hidden partition
     // doesn't hold x.
-    const doc = studio(...MATTRESS_ON_LOFT, place("ns", "nightstand", { x: 2.105, y: 0.6 }, LOFT));
+    const doc = studio(...MATTRESS_ON_LOFT, placeOnDeck("ns", "nightstand", { x: 2.105, y: 0.6 }, LOFT));
     const loft = open(doc, "loft");
     loft.shell.drag(ON_MATTRESS, { x: 1.2, y: 1.8 });
     expect(pin(loft.shell.doc().placements[MATTRESS])).toEqual({ at: { x: 1.23, y: 2.4 }, rotation: 0, deck: LOFT, state: "s0" });
@@ -477,7 +476,7 @@ describe("what an upper level hides from the snaps (levels.19)", () => {
 describe("edits that keep each piece's surface at an upper level", () => {
   it("› at the loft, a nudge run shows no guide to a floor desk under the loft; at the floor it does", () => {
     // A desk on the floor at x 0.36–1.56, y 0.1–0.7, under the loft. One ArrowRight puts the mattress's left edge at 0.36.
-    const doc = studio(...MATTRESS_ON_LOFT, place("desk", "desk", { x: 0.96, y: 0.7 }, null));
+    const doc = studio(...MATTRESS_ON_LOFT, placeOnDeck("desk", "desk", { x: 0.96, y: 0.7 }, null));
     const nudged = (at: "loft" | "floor"): Primitive[] => {
       const r = open(at === "floor" ? floorTwin(doc) : doc, at);
       r.shell.click(ON_MATTRESS);
@@ -490,7 +489,7 @@ describe("edits that keep each piece's surface at an upper level", () => {
 
   it("› at the loft, the duplicate's ghost shows no guide to a floor desk under the loft; at the floor it does", () => {
     // A desk on the floor at x 2.25–3.45, y 0.1–0.7; the copy moved 1.90 m right lies at x 2.25–3.55 on the loft.
-    const doc = studio(...MATTRESS_ON_LOFT, place("desk", "desk", { x: 2.85, y: 0.7 }, null));
+    const doc = studio(...MATTRESS_ON_LOFT, placeOnDeck("desk", "desk", { x: 2.85, y: 0.7 }, null));
     const copied = (at: "loft" | "floor"): readonly unknown[] => {
       const r = open(at === "floor" ? floorTwin(doc) : doc, at);
       r.shell.click(ON_MATTRESS);
@@ -509,7 +508,7 @@ describe("edits that keep each piece's surface at an upper level", () => {
   it("› at the loft, a group drag of two loft pieces ignores a floor sofa's line", () => {
     // Nightstands a and b on the loft (backs at y 2.4); the sofa on the floor at x 4.35–6.45, y 1.45–2.35. Dragged
     // 0.53 m down, the group's bottom edge comes 0.02 from the sofa's: at the floor it aligns to it, at the loft not.
-    const doc = studio(place("a", "nightstand", { x: 1, y: 2.4 }, LOFT), place("b", "nightstand", { x: 3, y: 2.4 }, LOFT), place("sofa", "sofa", { x: 5.4, y: 2.35 }, null));
+    const doc = studio(placeOnDeck("a", "nightstand", { x: 1, y: 2.4 }, LOFT), placeOnDeck("b", "nightstand", { x: 3, y: 2.4 }, LOFT), placeOnDeck("sofa", "sofa", { x: 5.4, y: 2.35 }, null));
     const groupDrag = (at: "loft" | "floor"): FakeRemote => {
       const r = open(at === "floor" ? floorTwin(doc) : doc, at);
       r.shell.click({ x: 1, y: 2.2 });

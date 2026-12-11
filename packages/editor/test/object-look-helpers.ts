@@ -1,5 +1,6 @@
 import { defaultSides, distanceToSegment, emptyDocument, nullZones, pointInPolygon, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
+import { objectLook } from "../src/view/furniture";
 import type { Primitive } from "../src/view/scene-types";
 
 const NO_SIDES = { front: false, back: false, left: false, right: false };
@@ -76,3 +77,9 @@ export function insideRing(p: Point, ring: readonly Point[], tol: number): boole
     return distanceToSegment(p, a, b) <= tol;
   });
 }
+
+/** The look the symbol tests draw with: each role a letter, so a primitive's colour names its role. */
+export const LOOK = { fill: "F", line: "L", frontPx: 3, linePx: 1, detail: "D" };
+
+/** A kind's detail lines at a size (the primitives in the detail colour). */
+export const detailOf = (kind: string, w: number, d: number) => objectLook(kind, "standard", w, d, { line: "L", frontPx: 1, detail: "D" }).filter((p) => p.color === "D");

@@ -1,41 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { execute } from "../src/commands/execute";
-import type { Command } from "../src/commands/types";
 import { motifDefaults } from "../src/finishes";
 import { CEILING_ID, type Document } from "../src/model";
 import { deserialize, serialize } from "../src/serialize";
 import { validateDocument } from "../src/validate";
 import { outsideOf, roomWallsOf } from "../src/wall-defaults";
 import { sidesOf } from "../src/wall-sides";
-import { docOf } from "./helpers";
+import { refusal, run } from "./helpers";
+import { navy, sage, twoRooms } from "./finishes-kit";
 
-// Room and house defaults (inherit step 01, AC-02, AC-04): a room's Walls on its label, the house's Outside walls on the
+// Room and house defaults (AC-02, AC-04): a room's Walls on its label, the house's Outside walls on the
 // ceiling row (inherit.01, .07); a wall's six fields mean a custom side, which always has a finish (inherit.02).
 
-const run = (doc: Document, cmd: Command): Document => {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-};
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 const messages = (d: Document): string[] => { const r = validateDocument(d); return r.ok ? [] : r.error.map((v) => v.message); };
 
-const sage = { ...motifDefaults("plain"), colour: "#a8b59a" };
-const navy = { ...motifDefaults("plain"), colour: "#2f3e57" };
 const subway = motifDefaults("subwayTiles");
 const planks = motifDefaults("widePlanks");
 
 /** Two rooms side by side, "Bath" (x 0–2) and "Main" (x 2–6), 3 m deep. */
-function twoRooms(): Document {
-  return docOf({
-    joints: [["A", 0, 0], ["B", 2, 0], ["C", 6, 0], ["D", 6, 3], ["E", 2, 3], ["F", 0, 3]],
-    walls: [["AB", "A", "B"], ["BC", "B", "C"], ["CD", "C", "D"], ["DE", "D", "E"], ["EF", "E", "F"], ["FA", "F", "A"], ["BE", "B", "E"]],
-    labels: [["Bath", 1, 1.5, "Bath"], ["Main", 4, 1.5, "Main"]],
-  });
-}
 
 describe("a room's Walls default lives on its label (inherit.01)", () => {
   it("setRoomWallFinishes writes the label and no wall", () => {

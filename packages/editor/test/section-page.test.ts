@@ -7,6 +7,7 @@ import { PRESENTATION_STYLE } from "../src/view/plan-style";
 import type { Primitive } from "../src/view/scene-types";
 import { clearRoomDoc, labelledDoc, nightBedDoc, roomDoc, withCommands } from "./builders";
 import { FakeHost, FakeShell } from "./fake-shell";
+import { exportOpened } from "./scene-readers";
 
 // A Section sheet's page (spec "On paper", AC-10): its section to scale in 1 to 4 panes, at one framing, in metres along
 // the cut and up, centred on the section's own bounds. Paper millimetres, y up.
@@ -64,11 +65,6 @@ function rowOf(shell: FakeShell, id = SHEET) {
   const row = shell.view().sheetsView?.sheets.find((s) => s.id === id);
   if (!row) throw new Error(`no row ${id}`);
   return row;
-}
-function opened(doc: Document): FakeShell {
-  const shell = FakeShell.withDocument(doc);
-  shell.ui({ type: "openExport" });
-  return shell;
 }
 
 describe("to scale", () => {
@@ -139,7 +135,7 @@ describe("where it sits", () => {
 
   it("a 3.05 m studio at 1:50 fits a stacked pane on A4, its title tag clear of the floor", () => {
     // Bounds 3.45 m high: 69 mm of the 76 a pane holds. The title that the page leaves out takes no room in them.
-    const shell = opened(withCommands(roomDoc(), addNight, { type: "setCeiling", height: 3.05 }, line(8), sectionSheet(["s0", NIGHT], { scale: 50, split: "stacked" })));
+    const shell = exportOpened(withCommands(roomDoc(), addNight, { type: "setCeiling", height: 3.05 }, line(8), sectionSheet(["s0", NIGHT], { scale: 50, split: "stacked" })));
     expect(rowOf(shell).partOfPlan).toBe(false);
     const { page } = drawn(shell.doc());
     const tag = textsIn(page.primitives).find((t) => t.text.includes("scale 1:"));
@@ -188,7 +184,7 @@ describe("one framing", () => {
   });
 
   it("a framing drag moves it as far on paper, and Centre clears it", () => {
-    const shell = opened(withCommands(roomDoc(), line(), sectionSheet(["s0"], { scale: 50 })));
+    const shell = exportOpened(withCommands(roomDoc(), line(), sectionSheet(["s0"], { scale: 50 })));
     const before = cutBox(drawn(shell.doc()).page, 0);
     shell.ui({ type: "frameSheet", id: SHEET, dxMm: 7, dyMm: -3 });
     const after = cutBox(drawn(shell.doc()).page, 0);
@@ -249,7 +245,7 @@ describe("what prints beside it", () => {
 describe("its fit", () => {
   it("a scale that doesn't fit is refused like a plan's: a dot on the grid, a note and a way out; the page still prints", () => {
     // 8 m along: 9.4 m of bounds, 470 mm at 1:20 in a frame holding 207: not whole. 188 mm at 1:50: whole.
-    const shell = opened(withCommands(roomDoc(), line(8), sectionSheet(["s0"], { scale: 20 })));
+    const shell = exportOpened(withCommands(roomDoc(), line(8), sectionSheet(["s0"], { scale: 20 })));
     const row = rowOf(shell);
     expect(row.partOfPlan).toBe(true);
     expect(row.shortcuts).toMatchObject({ centre: false, fit: 50 });
@@ -263,9 +259,9 @@ describe("its fit", () => {
 
   it("the frame is the pane under its band, not the page", () => {
     // A 3 m line under 2.50 m: bounds 4.4 × 2.9 m, 176 × 116 mm at 1:25. Alone, the box holds 207 × 171 inside its inset; a stacked pane 207 × 76.
-    const alone = opened(withCommands(roomDoc(), line(3), sectionSheet(["s0"], { scale: 25 })));
+    const alone = exportOpened(withCommands(roomDoc(), line(3), sectionSheet(["s0"], { scale: 25 })));
     expect(rowOf(alone).partOfPlan).toBe(false);
-    const stacked = opened(withCommands(roomDoc(), addNight, line(3), sectionSheet(["s0", NIGHT], { scale: 25, split: "stacked" })));
+    const stacked = exportOpened(withCommands(roomDoc(), addNight, line(3), sectionSheet(["s0", NIGHT], { scale: 25, split: "stacked" })));
     expect(rowOf(stacked).partOfPlan).toBe(true);
     expect(rowOf(stacked).scales.find((s) => s.scale === 25)?.nofit).toBe(true);
   });
@@ -273,7 +269,7 @@ describe("its fit", () => {
   it("the band counts: exactly what the box under it holds", () => {
     // Bounds 0.40 m higher than the ceiling, at 40 mm per metre. The page alone would hold 180 mm inside its inset, the box under the band 171.
     const fits = (height: number) => {
-      const shell = opened(withCommands(roomDoc(), { type: "setCeiling", height }, line(3), sectionSheet(["s0"], { scale: 25 })));
+      const shell = exportOpened(withCommands(roomDoc(), { type: "setCeiling", height }, line(3), sectionSheet(["s0"], { scale: 25 })));
       return !rowOf(shell).partOfPlan;
     };
     expect(fits(3.8)).toBe(true); // 168 mm
@@ -281,17 +277,17 @@ describe("its fit", () => {
   });
 
   it("a section's own size decides, not the plan's: a short cut of a long plan fits, and a long cut of a small one doesn't", () => {
-    const short = opened(withCommands(clearRoomDoc(30, 3, "r"), line(), sectionSheet(["s0"], { scale: 50 })));
+    const short = exportOpened(withCommands(clearRoomDoc(30, 3, "r"), line(), sectionSheet(["s0"], { scale: 50 })));
     expect(rowOf(short).partOfPlan).toBe(false);
     expect(rowOf(short).scales.find((s) => s.scale === 50)?.nofit).toBe(false);
     expect(rowOf(short, "auto/0").scales.find((s) => s.scale === 50)?.nofit).toBe(true); // that plan, on its own sheet at the same scale
-    const long = opened(withCommands(roomDoc(), line(30), sectionSheet(["s0"], { scale: 50 })));
+    const long = exportOpened(withCommands(roomDoc(), line(30), sectionSheet(["s0"], { scale: 50 })));
     expect(rowOf(long).partOfPlan).toBe(true);
     expect(rowOf(long, "auto/0").partOfPlan).toBe(false);
   });
 
   it("dragging past the frame shows the note, and Centre clears it", () => {
-    const shell = opened(withCommands(roomDoc(), line(), sectionSheet(["s0"], { scale: 50 })));
+    const shell = exportOpened(withCommands(roomDoc(), line(), sectionSheet(["s0"], { scale: 50 })));
     expect(rowOf(shell).partOfPlan).toBe(false);
     shell.ui({ type: "frameSheet", id: SHEET, dxMm: 200, dyMm: 0 });
     expect(rowOf(shell).partOfPlan).toBe(true);
@@ -311,7 +307,7 @@ describe("its fit", () => {
   });
 
   it("Fit, the set's general scale, reads plans alone", () => {
-    const shell = opened(withCommands(roomDoc(), line(40), sectionSheet(["s0"], { scale: 20 })));
+    const shell = exportOpened(withCommands(roomDoc(), line(40), sectionSheet(["s0"], { scale: 20 })));
     expect(shell.view().sheetsView?.scales[0]?.label).toBe("Fit (1:50)"); // a 40 m section doesn't drag the set's Fit down
   });
 });
@@ -319,7 +315,7 @@ describe("its fit", () => {
 describe("the heights' labels at the smallest scale (section.27)", () => {
   /** Each label's right end, against the box it's clipped to, when its sheet fits at its tightest. */
   function labelClearance(ceiling: number, length: number): number {
-    const shell = opened(withCommands(roomDoc(), { type: "setCeiling", height: ceiling }, line(length, 1, 0), sectionSheet(["s0"], { scale: 200 })));
+    const shell = exportOpened(withCommands(roomDoc(), { type: "setCeiling", height: ceiling }, line(length, 1, 0), sectionSheet(["s0"], { scale: 200 })));
     expect(rowOf(shell).partOfPlan).toBe(false); // the fit test calls it whole
     const { page } = drawn(shell.doc());
     const box = clipsOf(page)[0]?.rect;
@@ -339,7 +335,7 @@ describe("the heights' labels at the smallest scale (section.27)", () => {
   });
 
   it("past that line, the note speaks", () => {
-    const shell = opened(withCommands(roomDoc(), line(40.5, 1, 0), sectionSheet(["s0"], { scale: 200 })));
+    const shell = exportOpened(withCommands(roomDoc(), line(40.5, 1, 0), sectionSheet(["s0"], { scale: 200 })));
     expect(rowOf(shell).partOfPlan).toBe(true);
   });
 });
@@ -347,7 +343,7 @@ describe("the heights' labels at the smallest scale (section.27)", () => {
 describe("the rest of the set", () => {
   /** A plan sheet's page, what fits it and what the set does with it, with no marks: only what a section could move. */
   function planFacts(doc: Document, id = "auto/0") {
-    const shell = opened(doc);
+    const shell = exportOpened(doc);
     const { page } = drawn(doc, id);
     const row = rowOf(shell, id);
     const walls = page.primitives.filter((p) => p.kind === "polygon" && p.color === PRESENTATION_STYLE.wall);
@@ -381,24 +377,24 @@ describe("offered like a missing layout", () => {
 
   it("each section with no sheet, on an automatic list too; a layout's own offer stays apart", () => {
     const doc = withCommands(roomDoc(), line(), line(4, 2));
-    const shell = opened(doc);
+    const shell = exportOpened(doc);
     expect(sheetsOf(doc).every((s) => s.id.startsWith("auto/"))).toBe(true);
     expect(offered(shell)).toEqual([{ section: "A", label: "A–A" }, { section: "B", label: "B–B" }]);
     expect(shell.view().sheetsView?.missing).toEqual([]);
   });
 
   it("a section's sheet takes it off the list; another section's doesn't; a plan never does", () => {
-    const shell = opened(withCommands(roomDoc(), line(), line(4, 2), sectionSheet(["s0"])));
+    const shell = exportOpened(withCommands(roomDoc(), line(), line(4, 2), sectionSheet(["s0"])));
     expect(offered(shell)).toEqual([{ section: "B", label: "B–B" }]);
   });
 
   it("a project with no sections offers none", () => {
-    expect(offered(opened(roomDoc()))).toEqual([]);
+    expect(offered(exportOpened(roomDoc()))).toEqual([]);
   });
 
   it("Add makes that section's sheet for the viewed layout, selected, one undo step", () => {
     const doc = withCommands(roomDoc(), addNight, line(), line(4, 2));
-    const shell = opened(doc);
+    const shell = exportOpened(doc);
     shell.ui({ type: "setActiveState", id: NIGHT });
     shell.ui({ type: "addMissingSection", section: "B" });
     const id = shell.view().sheetsView?.selected ?? "";
@@ -412,7 +408,7 @@ describe("offered like a missing layout", () => {
 
   it("a new section sheet that General would cut opens at the largest scale showing it whole", () => {
     // The room's Fit on A4 is 1:50. A 12 m line has 13.4 m of bounds: 268 mm at 1:50, 179 mm at 1:75, in a frame holding 207.
-    const shell = opened(withCommands(roomDoc(), line(12)));
+    const shell = exportOpened(withCommands(roomDoc(), line(12)));
     shell.ui({ type: "addMissingSection", section: "A" });
     const id = shell.view().sheetsView?.selected ?? "";
     expect(rowOf(shell, id).partOfPlan).toBe(false);
@@ -421,7 +417,7 @@ describe("offered like a missing layout", () => {
   });
 
   it("one General shows whole follows General", () => {
-    const shell = opened(withCommands(roomDoc(), line()));
+    const shell = exportOpened(withCommands(roomDoc(), line()));
     shell.ui({ type: "addSheet", kind: "section" });
     const id = shell.view().sheetsView?.selected ?? "";
     expect(rowOf(shell, id).ownScale).toBe(false);

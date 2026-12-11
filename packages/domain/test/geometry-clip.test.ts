@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "@fm/protocol";
-import { clipFloor, clipSegment } from "../../../src/view/finish/clip";
-import { rect } from "./helpers";
+import { clipFloor, clipSegment } from "../src/geometry-clip";
+
+/** A counter-clockwise rectangle. */
+function rect(x0: number, y0: number, x1: number, y1: number): Point[] {
+  return [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+}
 
 // A segment against a floor with holes (finishes.13, .18): cut at crossings, keep pieces whose midpoint is inside and
 // off the edges, drop pieces under 1 µm.

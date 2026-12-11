@@ -72,3 +72,15 @@ export async function helperLabelPage(page: Page, a: WorldPoint, b: WorldPoint, 
   const offset = HALF_WALL + HELPER_OFFSET_PX / ZOOM;
   return worldToPage(page, { x: (a.x + b.x) / 2 + normal.x * offset, y: (a.y + b.y) / 2 + normal.y * offset });
 }
+
+/** A field of the inspector by its id. */
+export const field = (page: Page, id: string) => page.locator(`[data-field-id="${id}"]`);
+
+/** Both coordinates within `within` of `want`. */
+export function expectNear(p: WorldPoint, want: WorldPoint, within = 0.001): void {
+  expect(Math.abs(p.x - want.x), `x ${p.x} vs ${want.x}`).toBeLessThanOrEqual(within);
+  expect(Math.abs(p.y - want.y), `y ${p.y} vs ${want.y}`).toBeLessThanOrEqual(within);
+}
+
+/** Two animation frames: whatever the last input changed has been drawn by then. */
+export const frames = (page: Page): Promise<void> => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));

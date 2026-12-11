@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { convexOverlap, pointInPolygon, signedArea } from "@fm/domain";
+import { clipFloor, convexOverlap, pointInPolygon, signedArea } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { clipShape, clipToConvex } from "../../../src/view/finish/clip-shape";
-import { clipFloor } from "../../../src/view/finish/clip";
 import { onFloor, rect, ringDistance, rng } from "./helpers";
 
 // A filled convex shape against a floor with holes (finishes.13): the floor ring clipped to the shape by
-// Sutherland–Hodgman, drawn even-odd; a shape meeting a hole is dropped (step 10's fallback: earcut and clipped holes).
+// Sutherland–Hodgman, drawn even-odd; a shape meeting a hole is dropped (the fallback to earcut with clipped holes).
 
 const P = (x: number, y: number): Point => ({ x, y });
 /** A diamond (counter-clockwise) centred on c with half-diagonal r. */

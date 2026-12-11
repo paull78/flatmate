@@ -1,17 +1,11 @@
-import { unwrap } from "@fm/protocol";
 import { describe, expect, it } from "vitest";
-import { execute } from "../src/commands/execute";
-import type { Command } from "../src/commands/types";
-import type { Document } from "../src/model";
 import { clearanceWarnings } from "../src/queries/clearance";
 import { freeFloor } from "../src/queries/free-floor";
 import { zones } from "../src/queries/zones";
 import { validateDocument } from "../src/validate";
-import { rectDoc } from "./helpers";
+import { rectDoc, run } from "./helpers";
 
 // AC-01 in the domain (areas.01): an area is a label only. Drawn over a sofa, it changes no fit, warning, free floor or room.
-
-const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 
 describe("an area changes nothing else", () => {
   it("leaves validation, warnings, free floor and the room's area as they were", () => {

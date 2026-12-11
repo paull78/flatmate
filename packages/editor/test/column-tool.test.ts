@@ -154,7 +154,7 @@ describe("a column on the plan and in 3D (spec \"Elsewhere\")", () => {
     const body = wallBodies(shell.doc()).get("id1/w0") ?? [];
     const inside = (p: Point): boolean => body.length === 4 && p.x >= 1.85 - 1e-9 && p.x <= 2.15 + 1e-9 && p.y >= 1.85 - 1e-9 && p.y <= 2.15 + 1e-9;
     expect(walls.some((p) => p.kind === "polygon" && p.color === COLORS.wall && p.points.length > 0 && p.points.every(inside))).toBe(true);
-    const item = view3dItems(shell.doc(), "s0", null, new Set(), false).find((i) => i.item === "wall" && i.wall === "id1/w0");
+    const item = view3dItems(shell.doc(), "s0").find((i) => i.item === "wall" && i.wall === "id1/w0");
     expect(item).toEqual(expect.objectContaining({ item: "wall", bottom: 0, top: 2.5, full: true }));
   });
 });

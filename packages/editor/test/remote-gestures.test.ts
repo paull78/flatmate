@@ -81,7 +81,7 @@ describe("gestures and remote changes (spec: tools)", () => {
     const r = FakeRemote.open(roomDoc());
     const right = wallBetween(r.doc, { x: 6, y: 0 }, { x: 6, y: 4 });
     const fixed = jointAt(r.doc, { x: 6, y: 0 });
-    // Phase 5 enters this state from the helper dimension; set it directly to test the spec: tools rule on its own.
+    // A person enters this state from the helper dimension; set it directly to test the spec: tools rule on its own.
     r.shell.state = { ...r.shell.state, tool: { name: "select", state: { kind: "editingHelper", wallId: right, value: "3.5" } } };
     r.remote({ type: "moveJoints", moves: [{ jointId: fixed, to: { x: 6.4, y: 0 } }] });
     expect(selectKind(r.shell)).toBe("idle");

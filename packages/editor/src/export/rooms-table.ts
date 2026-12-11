@@ -1,5 +1,5 @@
 import { MOTIFS, areaM2, areaName, areaRoom, firstLabelId, freeFloor, furnishedRooms, isMotifId, roomFinish, sortedIds, zones, type Document, type Zone, shown } from "@fm/domain";
-import { AREA_UNAVAILABLE_SHORT, formatArea, roomSizeText } from "../view/tags";
+import { AREA_UNAVAILABLE_SHORT, areaAboveText, formatArea, roomSizeText } from "../view/tags";
 
 // The rooms table (spec Behaviour "Area table", export.10): one row per labelled room in name order, with its second
 // line (the clear size of a rectangle and the floor's motif), clear area and free floor in a layout (furnished rooms);
@@ -54,11 +54,13 @@ function areaRows(doc: Document): Map<string, RoomRow[]> {
   return out;
 }
 
-/** "2.30 × 1.40 m · Mosaic", "Mosaic" (no size text: not a rectangle, or with holes), the size alone, or null (finishes.11). */
+/**
+ * "2.30 × 1.40 m · Mosaic", "Mosaic" (no size text: not a rectangle, or with holes), the size alone, or null
+ * (finishes.11); then, under a ceiling lower than 1.50 m somewhere, "22.80 m² above 1.50 m" (attic.12).
+ */
 function detailOf(doc: Document, z: Zone): string | null {
-  const size = roomSizeText(z);
   const motif = roomFinish(doc, z)?.motif;
-  const name = isMotifId(motif) ? MOTIFS[motif].name : null;
-  if (name === null) return size;
-  return size === null ? name : `${size} · ${name}`;
+  const above = areaAboveText(doc, z);
+  const parts = [roomSizeText(z), isMotifId(motif) ? MOTIFS[motif].name : null, above === null ? null : `${above} above 1.50 m`].filter((p) => p !== null);
+  return parts.length === 0 ? null : parts.join(" · ");
 }

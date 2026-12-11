@@ -1,19 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, levels, openBelow, rectangleRoom, type Command, type Document, type Level } from "../src";
+import { levels, openBelow, rectangleRoom, type Command, type Document, type Level } from "../src";
+import { build, LOFT } from "./helpers";
 
 // What a loft's level leaves open to below (edges.07, AC-10): each room its decks cover in part, at the most open point
 // of the uncovered part, and each hole with no stair in it; nothing at the floor.
 
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) {
-    const r = execute(doc, c);
-    if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-    doc = r.value.doc;
-  }
-  return doc;
-};
-const LOFT = "l/k0";
 /** A 7 × 4 room (clear x 0.1–6.9, y 0.1–3.9), 3.05 ceiling, a loft over its left part, x 0.1–2.5, top 2.15. */
 const studio = (...more: Command[]): Document => build(
   ...rectangleRoom({ x: 0, y: 0 }, 7, 4, "c"), { type: "setCeiling", height: 3.05 },

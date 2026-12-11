@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { EntityRef } from "@fm/domain";
 import { dividedRoomDoc, labelledDoc, wallBetween, withOrphan } from "./builders";
 import { FakeShell } from "./fake-shell";
-
-const zone = (id: string): EntityRef => ({ table: "zoneLabels", id });
+import { zone } from "./kit";
 
 describe("zone selection in the Select tool (spec: walls-rooms, tools)", () => {
   it("selects a labelled room by clicking its floor", () => {

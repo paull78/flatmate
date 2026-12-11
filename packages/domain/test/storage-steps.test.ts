@@ -1,7 +1,4 @@
-import { unwrap } from "@fm/protocol";
 import { describe, expect, it } from "vitest";
-import { execute } from "../src/commands/execute";
-import type { Command } from "../src/commands/types";
 import { stairRuleOf } from "../src/kinds";
 import { emptyDocument, type Document } from "../src/model";
 import { stairChecks } from "../src/queries/stair-checks";
@@ -9,19 +6,18 @@ import { stairEdges } from "../src/queries/stair-edge";
 import { risersFor } from "../src/queries/stairs";
 import { rectangleRoom } from "../src/scripts";
 import { STAIR_RULES } from "../src/stairs";
+import { runAll } from "./helpers";
 
 // Storage steps (steps.03, .09, AC-01): two or three deep steps up to a low platform, a drawer in each riser.
 
-const run = (doc: Document, cmds: readonly Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
-
 /** An 8 m square room with a 2.00 × 1.40 deck at `top` (x 0.60–2.60, y 4.80–6.20), a platform or a loft: room for 12 deep steps. */
 function withDeck(top: number): { doc: Document; deck: string } {
-  const doc = run(emptyDocument(), [
+  const doc = runAll(emptyDocument(), [
     ...rectangleRoom({ x: 0.37, y: 0.21 }, 8, 8, "r"),
     { type: "setCeiling", height: 3.2 },
     { type: "addDeck", opId: "d", preset: top >= 1.2 ? "loft" : "platform", at: { x: 1.6, y: 5.5 }, w: 2, d: 1.4, name: "Deck" },
   ]);
-  return { doc: run(doc, [{ type: "setDeck", deckId: "d/k0", top }]), deck: "d/k0" };
+  return { doc: runAll(doc, [{ type: "setDeck", deckId: "d/k0", top }]), deck: "d/k0" };
 }
 
 /** Storage steps drawn up to the deck's front edge (y 4.80) at x 1.6, standing on the floor. */
@@ -29,7 +25,7 @@ function stepsTo(top: number): { doc: Document; object: string } {
   const { doc, deck } = withDeck(top);
   const edge = stairEdges(doc, null, 0.6).find((e) => e.deck === deck && e.normal.y === -1);
   if (!edge) throw new Error("no front edge");
-  const placed = run(doc, [{ type: "placeStair", opId: "st", state: "s0", kind: "storageSteps", deck, at: { x: 1.6, y: edge.a.y }, shape: "straight", surface: null }]);
+  const placed = runAll(doc, [{ type: "placeStair", opId: "st", state: "s0", kind: "storageSteps", deck, at: { x: 1.6, y: edge.a.y }, shape: "straight", surface: null }]);
   const object = Object.values(placed.objects).find((o) => o.kind === "storageSteps");
   if (!object) throw new Error("not placed");
   return { doc: placed, object: object.id };
@@ -60,10 +56,10 @@ describe("Storage steps (AC-01)", () => {
     [0.45, 3, 0.7],
     [0.3, 2, 0.35],
     [0.55, 3, 0.7],
-  ])("risers and run at a %s m platform's edge: %i risers over %s m, no warning", (top, n, run) => {
+  ])("risers and run at a %s m platform's edge: %i risers over %s m, no warning", (top, n, runAll) => {
     const { doc, object } = stepsTo(top);
     expect(risers(doc, object)).toBe(n);
-    expect(size(doc, object).d).toBeCloseTo(run, 6);
+    expect(size(doc, object).d).toBeCloseTo(runAll, 6);
     expect(size(doc, object).h).toBeCloseTo(top, 6);
     expect(stairChecks(doc, object).filter((c) => !c.ok)).toEqual([]);
   });

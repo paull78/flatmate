@@ -1,19 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, guardRuns, missingGuards, rectangleRoom, type Command, type Document, type GuardRun } from "../src";
+import { guardRuns, missingGuards, rectangleRoom, type Command, type Document, type GuardRun } from "../src";
+import { build, runLength, LOFT } from "./helpers";
 
 // Each open stretch takes the guard of the side it lies on, at that guard's height, and a wall closes a stretch only if
 // it is as tall as that stretch's guard (edges.01, .02; AC-01, AC-03).
 
-const LOFT = "l/k0";
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) {
-    const r = execute(doc, c);
-    if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-    doc = r.value.doc;
-  }
-  return doc;
-};
 /** An 8 × 6 room, 3.05 ceiling, a free 2 × 2 loft at (4, 3), top 2.15: every side open (x 3–5, y 2–4). */
 const room = (...more: Command[]): Document => build(
   ...rectangleRoom({ x: 0, y: 0 }, 8, 6, "c"), { type: "setCeiling", height: 3.05 },
@@ -27,7 +18,6 @@ const kneeWall = (top: number): Command[] => [
 ];
 const runs = (doc: Document): readonly GuardRun[] => guardRuns(doc).filter((r) => r.deck === LOFT);
 const sideRuns = (doc: Document, side: string): GuardRun[] => runs(doc).filter((r) => r.side === side);
-const len = (r: GuardRun): number => Math.hypot(r.b.x - r.a.x, r.b.y - r.a.y);
 
 describe("a guard per side (AC-01)", () => {
   it("every run says its side, and a free loft has one on each", () => {
@@ -39,7 +29,7 @@ describe("a guard per side (AC-01)", () => {
   it("front Railing and right None: a rail along the front, none along the right", () => {
     const doc = room({ type: "setDeck", deckId: LOFT, guardFront: { kind: "railing" }, guardRight: { kind: "none" } });
     expect(sideRuns(doc, "right")).toEqual([]);
-    expect(sideRuns(doc, "front").map(len)).toEqual([2]);
+    expect(sideRuns(doc, "front").map(runLength)).toEqual([2]);
     expect(sideRuns(doc, "front")[0]?.kind).toBe("railing");
   });
 
@@ -71,7 +61,7 @@ describe("a guard's height (AC-03)", () => {
     const low = room(...kneeWall(2.55), { type: "setDeck", deckId: LOFT, guardRight: { height: 0.3 } });
     expect(sideRuns(low, "right")).toEqual([]);
     const tall = room(...kneeWall(2.55));
-    expect(sideRuns(tall, "right").map(len)).toEqual([2]);
+    expect(sideRuns(tall, "right").map(runLength)).toEqual([2]);
   });
 
   it("a side's run stops at a low ceiling", () => {

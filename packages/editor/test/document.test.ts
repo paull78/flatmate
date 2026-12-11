@@ -24,7 +24,7 @@ describe("LocalDocument (spec: collaboration)", () => {
     const step = commit(d, { id: "c1", patch: addWall.patch, dependencies: addWall.patch.dependencies });
     expect(step.notices).toEqual([{ type: "accepted", id: "c1" }]);
     expect(step.effects).toEqual([]);
-    expect(step.doc.kind === "local" && step.doc.revision).toBe(1); // stays valid when phase 7 widens OpenDocument
+    expect(step.doc.kind === "local" && step.doc.revision).toBe(1); // stays valid if OpenDocument widens
     expect(visibleDoc(step.doc)).toEqual(addWall.doc);
     expect(isDirty(step.doc)).toBe(true);
   });

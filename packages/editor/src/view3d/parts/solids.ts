@@ -1,4 +1,6 @@
+import { materialOf } from "@fm/domain";
 import { assertNever, type Point } from "@fm/protocol";
+import { materialSlots, pieceShades } from "../../colours";
 import { placer, turner } from "../local-frame";
 import { prism, sideShade } from "../prism";
 import type { Shades, Style3d } from "../style";
@@ -79,13 +81,18 @@ function panelFace(owner: string, panel: Panel, steps: number, bottom: number, a
 export function partSolids(owner: string, item: PieceItem, style: Style3d, parts: readonly Part[] = defaultParts(item)): PartSolid[] {
   const at = placer(item);
   const turn = turner(item);
-  const shadesOf = (slot: Part["slot"]): Shades => (item.selected ? style.selected : style.slots[slot]);
+  // A coloured piece's own parts in its material's slots take its colour (colours.02, .13); a set's chairs keep theirs (colours.08).
+  const material = item.colour === undefined ? null : materialOf(item.objectKind);
+  const painted = material === null ? [] : materialSlots(material);
+  const colourShades = item.colour === undefined ? null : pieceShades(item.colour);
+  const shadesOf = (slot: Part["slot"], fixed: boolean): Shades => (item.selected ? style.selected : colourShades !== null && !fixed && painted.includes(slot) ? colourShades : style.slots[slot]);
   return parts.map((part, i) => {
     const [z0, z1] = range(part);
     const ring = ringOf(part, item, at);
-    const shades = shadesOf(part.slot);
+    const fixed = part.fixed === true;
+    const shades = shadesOf(part.slot, fixed);
     const given = part.panels ?? [];
-    const panels = given.map((panel, k) => panelFace(owner, panel, stepsProud(given, k), item.bottom, at, turn, shadesOf(panel.slot)));
+    const panels = given.map((panel, k) => panelFace(owner, panel, stepsProud(given, k), item.bottom, at, turn, shadesOf(panel.slot, fixed)));
     return { key: `${owner}#${i}`, ring, bottom: item.bottom + z0, top: item.bottom + z1, faces: [...prism(owner, ring, item.bottom + z0, item.bottom + z1, shades), ...panels], panels };
   });
 }

@@ -3,11 +3,10 @@ import { clickAt, drawRectRoom, moveTo, toScreen } from "./support/canvas";
 import { pickOpeningKind } from "./support/opening-kind";
 import { screenPixel } from "./support/pixels";
 import { toast } from "./support/toasts";
+import { canvasOf } from "./support/app-driver";
 
 // The new opening kinds in the browser (openkinds, AC-07, AC-08): the kind picker in the floating bar and in
 // Properties, and a pocket door's pocket refused in place. drawRectRoom's 6 × 4 m room: its bottom wall runs x 0 → 6.
-
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 
 async function room(page: Page): Promise<void> {
   await page.goto("/?name=Alice&server=off");

@@ -24,11 +24,11 @@ function finishedShades(items: View3d["items"]): string[] {
 
 /**
  * The house's faces in item order, unsorted (real3d.02): floors, the walls not hidden, decks and pieces, then the
- * roof when it is shown, and the trailer under it when it has one. A depth buffer hides what is behind, so nothing orders them. Never the ground:
+ * roof's structure whatever the Roof switch (rafters.04), the roof when it is shown, and the trailer under it when it has one. A depth buffer hides what is behind, so nothing orders them. Never the ground:
  * `look` puts it first and the panel draws it from buffers of its own. The walls shown lose their seams (snags.10).
  */
-export function sceneFaces(view: Pick<View3d, "items" | "hidden" | "trailer" | "roof">, style: Style3d = STYLE_3D): Face3d[] {
+export function sceneFaces(view: Pick<View3d, "items" | "hidden" | "trailer" | "roof" | "structure">, style: Style3d = STYLE_3D): Face3d[] {
   const shown = view.items.filter((item) => !(item.item === "wall" && view.hidden.has(item.wall)));
   const house = wallSeams(shown.flatMap((item) => faces3d(item, style)), style, finishedShades(shown));
-  return [...house, ...(view.roof ?? []), ...(view.trailer ?? [])]; // the roof when this viewer's switch is on (roofs.13)
+  return [...house, ...(view.structure ?? []), ...(view.roof ?? []), ...(view.trailer ?? [])]; // the roof when this viewer's switch is on (roofs.13)
 }

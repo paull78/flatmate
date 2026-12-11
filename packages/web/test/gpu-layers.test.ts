@@ -91,7 +91,7 @@ describe("syncLayers (AC-01, AC-07)", () => {
   });
 });
 
-describe("createLayerCache (webgpu gate M1)", () => {
+describe("createLayerCache", () => {
   it("an upload that throws frees every upload and starts over: the next frame uploads everything", () => {
     const { ops, uploads, freed } = fakeGpu();
     let fail = false;

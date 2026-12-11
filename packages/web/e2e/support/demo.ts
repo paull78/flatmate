@@ -5,7 +5,7 @@ export const DEMO_PORT = process.env.E2E_DEMO_PORT ?? "5197";
 export const DEMO_URL = `http://localhost:${DEMO_PORT}/try/`;
 
 /** The seeded sample houses' slugs (packages/server/scripts/samples). */
-export const SEEDED_SLUGS = ["studio-20ft", "two-lofts-28ft", "gooseneck-30ft", "notched-cottage", "tokyo-loft"];
+export const SEEDED_SLUGS = ["studio-20ft", "two-lofts-28ft", "gooseneck-30ft", "notched-cottage", "tokyo-loft", "attic-home", "tree-house"];
 
 /**
  * The box of the plan canvas's drawn pixels (walls, text, symbols), in canvas pixels, read from the Canvas2D canvas

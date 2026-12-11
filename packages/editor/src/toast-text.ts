@@ -73,7 +73,8 @@ export function noFloorAt(level: Level): string {
 function splitText(violations: Violation[], doc: Document, cmd: Command | null): string | null {
   const named = namedViolation(violations);
   const cuts = cmd?.type === "addWall" || cmd?.type === "placeColumn" || cmd?.type === "setColumn" || cmd?.type === "splitWall" || cmd?.type === "connectJoint";
-  if (!cuts || named?.invariant !== "I12") return null;
+  // A violation with the domain's plain words is an opening's own limit (a To ceiling window's ends, stacking), not a cut.
+  if (!cuts || named?.invariant !== "I12" || named.plain !== undefined) return null;
   const id = named.entities.find((k) => k.table === "openings")?.id;
   const opening = id === undefined ? undefined : doc.openings[id];
   const kind = opening?.kind;

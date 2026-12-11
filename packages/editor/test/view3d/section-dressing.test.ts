@@ -6,7 +6,7 @@ import type { Primitive } from "../../src/view/scene-types";
 import { sectionPicture } from "../../src/view3d/section-picture";
 import { roomDoc, wallBetween, withCommands } from "../builders";
 
-// A window's dressing in a section beyond (hangings step 05, AC-08): the box and the sheer's strips over the window,
+// A window's dressing in a section beyond (AC-08): the box and the sheer's strips over the window,
 // seen from its room; from outside the wall hides them. The window is on the north wall (y 4) at x 2.5–3.5, sill 0.9,
 // head 2.1, with a box (2.10–2.35) and a sheer to the floor (0–2.35).
 
@@ -27,7 +27,7 @@ function dressed(dressing: boolean): Document {
 const fromRoom = cutting({ x: 0, y: 0.5 }, { x: 6, y: 0.5 }); // looking north at the window's room side
 const fromOutside = cutting({ x: 6, y: 4.5 }, { x: 0, y: 4.5 }); // looking south at its outside
 
-describe("a window's dressing in a section (step 05, AC-08)", () => {
+describe("a window's dressing in a section (AC-08)", () => {
   it("from the room the box shows over the head and a strip over the glass, white", () => {
     const ps = shapes(dressed(true), fromRoom);
     const box = topAt(ps, 2.6, 2.3); // in a gap between strips (2.58–2.62): the sheer hangs in front of the box

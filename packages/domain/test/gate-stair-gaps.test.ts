@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { emptyDocument, execute, guardRuns, rectangleRoom, validateDocument, type Command, type Document } from "../src";
+import { LOFT } from "./helpers";
 
 // The final gate's AC-03 gaps: moving a placed stair moves its gap, and only a stair's top end makes one, so a foot touching
 // an edge leaves that edge's rail.
 
-const LOFT = "l/k0";
 const run = (doc: Document, cmds: readonly Command[]): Document => cmds.reduce((d, c) => {
   const r = execute(d, c);
   if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);

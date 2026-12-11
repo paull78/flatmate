@@ -9,7 +9,7 @@ import type { Item3d } from "../../src/view3d/types";
 import { roomDoc, withCommands } from "../builders";
 import { FakeShell } from "../fake-shell";
 
-// The Lofts switch (camera3d.50, step 12, AC-10): off, the 3D view hides every level above the floor: each loft's slab
+// The Lofts switch (camera3d.50, AC-10): off, the 3D view hides every level above the floor: each loft's slab
 // and holes, its guards, the walls standing on it and the pieces standing on it; the floor's pieces, stairs and
 // platforms stay. Per viewer; cards always show lofts.
 
@@ -38,7 +38,7 @@ describe("withoutLofts (AC-10)", () => {
   it("hides each loft's slab, guards, walls on it and pieces on it; keeps the floor's pieces, the ladder and the platform", () => {
     const { doc, loft, platform } = lofted();
     expect(levels(doc).length).toBe(2);
-    const all = view3dItems(doc, "s0", null, new Set(), false);
+    const all = view3dItems(doc, "s0");
     const kept = withoutLofts(doc, all);
     const [before, after] = [keys(all), keys(kept)];
     expect(before.some((k) => k === `deck/${loft}`) && before.some((k) => k.startsWith(`guard/${loft}/`)) && before.includes("piece/mattress")).toBe(true);
@@ -54,7 +54,7 @@ describe("withoutLofts (AC-10)", () => {
 
   it("without a loft it changes nothing", () => {
     const doc = withCommands(roomDoc(), place("k", "desk", 2, 2));
-    const all = view3dItems(doc, "s0", null, new Set(), false);
+    const all = view3dItems(doc, "s0");
     expect(withoutLofts(doc, all)).toEqual(all);
   });
 });

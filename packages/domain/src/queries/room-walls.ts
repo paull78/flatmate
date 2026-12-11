@@ -15,7 +15,7 @@ function faces(facing: SideFacing, key: string): boolean {
 }
 
 /**
- * Every wall side facing the room of label `labelId` (surfaces step 09): its boundary's and its holes' walls on the
+ * Every wall side facing the room of label `labelId`: its boundary's and its holes' walls on the
  * room's side, and both sides of a free wall standing in it; columns take no finish and are left out, and so is a wall
  * standing on a loft, which faces no room (spec: levels). By wall ID, left before right. Empty for an unknown or orphan label.
  */

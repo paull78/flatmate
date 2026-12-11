@@ -5,14 +5,16 @@ import { dragTry } from "../src/tools/drag";
 import { hitTest } from "../src/tools/hit-test";
 import { idleTool } from "../src/tools/types";
 import { zoneFrame } from "../src/snapping/zone-drag";
-import type { EditorState } from "../src/state";
 import { handles } from "../src/view/handles";
 import { zoneChips } from "../src/view/zone-chips";
-import { bed160x200, localState, roomDoc, withCommands } from "./builders";
-import { FakeHost, FakeShell } from "./fake-shell";
+import { bed160x200, roomDoc, withCommands } from "./builders";
+import { FakeShell } from "./fake-shell";
 import { FakeRemote } from "./fake-remote";
 import { PROJECT } from "./shared-builders";
 import { COLORS } from "../src/view/colors";
+import { nearPoint } from "./numbers";
+import { selecting } from "./kit";
+import { zoneHandles } from "./scene-readers";
 
 // Zone handles (furnish.15, .20; AC-18, AC-19): a depth handle on the middle of each active zone's outer edge and an
 // end handle on the middle of each end side, halfway across the depth. At 80 px/m the bed bed/p0 spans x 2.2–3.8,
@@ -31,30 +33,23 @@ const BODY = { x: 3, y: 2.9 };
 const ward = (...more: Command[]): Document => withCommands(roomDoc(), { type: "placeObject", linked: false, deck: null, opId: "w", state: "s0", object: { kind: "wardrobe" }, at: { x: 3, y: 3.9 } }, ...more);
 const WARD: EntityRef = { table: "placements", id: "w/p0" };
 
-const near = (x: number, y: number) => ({ x: expect.closeTo(x, 9), y: expect.closeTo(y, 9) });
-
-function selecting(doc: Document, selection: EntityRef[], zoom = 80): EditorState {
-  const s = localState(new FakeHost(), doc);
-  return { ...s, selection, camera: { ...s.camera, zoom } };
-}
-const zoneHandles = (state: EditorState, doc: Document) => handles(state, doc).filter((h) => h.kind === "zoneDepth" || h.kind === "zoneEnd");
 const sortedPoints = (ps: readonly Point[]): string[] => ps.map((p) => `${p.x.toFixed(9)},${p.y.toFixed(9)}`).sort();
 
 describe("zone handles (furnish.15, .20; AC-18, AC-19)", () => {
   it("a selected bed shows three handles per active zone, after its grips (furnish.20)", () => {
     const doc = bedTwo();
     expect(handles(selecting(doc, [BED]), doc)).toEqual([
-      { kind: "side", placementId: "bed/p0", side: "right", at: near(3.8, 2.9), normal: near(1, 0), hittable: true },
-      { kind: "side", placementId: "bed/p0", side: "left", at: near(2.2, 2.9), normal: near(-1, 0), hittable: true },
-      { kind: "side", placementId: "bed/p0", side: "front", at: near(3, 1.9), normal: near(0, -1), hittable: true },
-      { kind: "side", placementId: "bed/p0", side: "back", at: near(3, 3.9), normal: near(0, 1), hittable: true },
-      { kind: "rotate", placementId: "bed/p0", at: near(3, 1.6), hittable: true },
-      { kind: "zoneDepth", placementId: "bed/p0", side: "left", at: near(1.6, 2.675), normal: near(-1, 0), hittable: true },
-      { kind: "zoneEnd", placementId: "bed/p0", side: "left", end: "start", at: near(1.9, 3.45), along: near(0, -1), hittable: true },
-      { kind: "zoneEnd", placementId: "bed/p0", side: "left", end: "end", at: near(1.9, 1.9), along: near(0, -1), hittable: true },
-      { kind: "zoneDepth", placementId: "bed/p0", side: "right", at: near(4.4, 2.675), normal: near(1, 0), hittable: true },
-      { kind: "zoneEnd", placementId: "bed/p0", side: "right", end: "start", at: near(4.1, 3.45), along: near(0, -1), hittable: true },
-      { kind: "zoneEnd", placementId: "bed/p0", side: "right", end: "end", at: near(4.1, 1.9), along: near(0, -1), hittable: true },
+      { kind: "side", placementId: "bed/p0", side: "right", at: nearPoint(3.8, 2.9), normal: nearPoint(1, 0), hittable: true },
+      { kind: "side", placementId: "bed/p0", side: "left", at: nearPoint(2.2, 2.9), normal: nearPoint(-1, 0), hittable: true },
+      { kind: "side", placementId: "bed/p0", side: "front", at: nearPoint(3, 1.9), normal: nearPoint(0, -1), hittable: true },
+      { kind: "side", placementId: "bed/p0", side: "back", at: nearPoint(3, 3.9), normal: nearPoint(0, 1), hittable: true },
+      { kind: "rotate", placementId: "bed/p0", at: nearPoint(3, 1.6), hittable: true },
+      { kind: "zoneDepth", placementId: "bed/p0", side: "left", at: nearPoint(1.6, 2.675), normal: nearPoint(-1, 0), hittable: true },
+      { kind: "zoneEnd", placementId: "bed/p0", side: "left", end: "start", at: nearPoint(1.9, 3.45), along: nearPoint(0, -1), hittable: true },
+      { kind: "zoneEnd", placementId: "bed/p0", side: "left", end: "end", at: nearPoint(1.9, 1.9), along: nearPoint(0, -1), hittable: true },
+      { kind: "zoneDepth", placementId: "bed/p0", side: "right", at: nearPoint(4.4, 2.675), normal: nearPoint(1, 0), hittable: true },
+      { kind: "zoneEnd", placementId: "bed/p0", side: "right", end: "start", at: nearPoint(4.1, 3.45), along: nearPoint(0, -1), hittable: true },
+      { kind: "zoneEnd", placementId: "bed/p0", side: "right", end: "end", at: nearPoint(4.1, 1.9), along: nearPoint(0, -1), hittable: true },
     ]);
   });
 
@@ -86,24 +81,24 @@ describe("zone handles (furnish.15, .20; AC-18, AC-19)", () => {
   it("front-zone handles sit at least 40 px out, clear of the rotation grip", () => {
     const doc = ward();
     const at60 = selecting(doc, [WARD], 60); // 36 px deep
-    expect(zoneHandles(at60, doc).map((h) => h.at)).toEqual([near(3, 3.3 - 40 / 60), near(2.4, 3.3 - 20 / 60), near(3.6, 3.3 - 20 / 60)]);
-    expect(zoneChips(at60, doc).find((c) => c.side === "front")?.at).toEqual(near(3, 3.3 - 56 / 60));
-    expect(handles(at60, doc).find((h) => h.kind === "rotate")?.at).toEqual(near(3, 2.9));
+    expect(zoneHandles(at60, doc).map((h) => h.at)).toEqual([nearPoint(3, 3.3 - 40 / 60), nearPoint(2.4, 3.3 - 20 / 60), nearPoint(3.6, 3.3 - 20 / 60)]);
+    expect(zoneChips(at60, doc).find((c) => c.side === "front")?.at).toEqual(nearPoint(3, 3.3 - 56 / 60));
+    expect(handles(at60, doc).find((h) => h.kind === "rotate")?.at).toEqual(nearPoint(3, 2.9));
     const at80 = selecting(doc, [WARD], 80); // 48 px deep
-    expect(zoneHandles(at80, doc).map((h) => h.at)).toEqual([near(3, 2.7), near(2.4, 3.0), near(3.6, 3.0)]);
-    expect(zoneChips(at80, doc).find((c) => c.side === "front")?.at).toEqual(near(3, 2.5));
+    expect(zoneHandles(at80, doc).map((h) => h.at)).toEqual([nearPoint(3, 2.7), nearPoint(2.4, 3.0), nearPoint(3.6, 3.0)]);
+    expect(zoneChips(at80, doc).find((c) => c.side === "front")?.at).toEqual(nearPoint(3, 2.5));
     // A band x 3.0–3.6: its start handle, on the side's middle, sits right below the rotation grip, 16 px away, not
     // halfway across (20 px out, 4 px from the grip); its far end, 36 px along, stays halfway across.
     const inset = ward({ type: "setZoneExtent", placementId: "w/p0", side: "front", extent: { depth: 0.6, start: 0.6, end: 0 } });
     const ends = zoneHandles(selecting(inset, [WARD], 60), inset).filter((h) => h.kind === "zoneEnd").map((h) => h.at);
-    expect(ends).toEqual([near(3, 3.3 - 40 / 60), near(3.6, 3.3 - 20 / 60)]);
+    expect(ends).toEqual([nearPoint(3, 3.3 - 40 / 60), nearPoint(3.6, 3.3 - 20 / 60)]);
   });
 
   it("zone end handles sit at the middle of the end sides (AC-02)", () => {
     // The left band x 1.6–2.2, y 1.9–3.45 (0.60 deep, insets 0.45 / 0): its ends 0.30 m out from the side, not 0.60.
     const doc = bedTwo();
     const ends = zoneHandles(selecting(doc, [BED]), doc).filter((h) => h.kind === "zoneEnd" && h.side === "left").map((h) => h.at);
-    expect(ends).toEqual([near(2.2 - 0.3, 3.45), near(2.2 - 0.3, 1.9)]);
+    expect(ends).toEqual([nearPoint(2.2 - 0.3, 3.45), nearPoint(2.2 - 0.3, 1.9)]);
     expect(hitTest(selecting(doc, [BED]), { x: 1.6, y: 3.45 })?.handle).toBeUndefined(); // the old outer corner
   });
 
@@ -119,13 +114,13 @@ describe("zone handles (furnish.15, .20; AC-18, AC-19)", () => {
     if (!f) throw new Error("no front zone");
     const half = Math.max(f.extent.depth * 46, 40) / 2 / 46;
     expect(zoneHandles(selecting(centred, [D], 46), centred).filter((h) => h.kind === "zoneEnd").map((h) => h.at))
-      .toEqual([near(2.65, 3.3 - half), near(3.35, 3.3 - half)]);
+      .toEqual([nearPoint(2.65, 3.3 - half), nearPoint(3.35, 3.3 - half)]);
     // Insets 0 / 0.50: the band x 2.4–3.1, 0.70 deep (56 px). Its far end, 8 px from the middle, sits 40 px out, not
     // 28; its near end, 48 px away, stays halfway across.
     const inset = desk({ type: "setZoneExtent", placementId: "d/p0", side: "front", extent: { depth: 0.7, start: 0, end: 0.5 } });
     const state = selecting(inset, [D], 80);
     const hs = handles(state, inset);
-    expect(hs.flatMap((h) => (h.kind === "zoneEnd" && h.side === "front" ? [h.at] : []))).toEqual([near(2.4, 3.3 - 28 / 80), near(3.1, 3.3 - 40 / 80)]);
+    expect(hs.flatMap((h) => (h.kind === "zoneEnd" && h.side === "front" ? [h.at] : []))).toEqual([nearPoint(2.4, 3.3 - 28 / 80), nearPoint(3.1, 3.3 - 40 / 80)]);
     const circles = [...hs.map((h) => ({ name: h.kind === "zoneEnd" ? `${h.kind} ${h.end}` : h.kind, grip: h.kind === "side" || h.kind === "rotate", at: h.at })),
       ...zoneChips(state, inset).map((c) => ({ name: `chip ${c.side}`, grip: false, at: c.at }))];
     circles.forEach((a, i) => circles.slice(i + 1).forEach((b) => {
@@ -146,7 +141,7 @@ describe("zone handles (furnish.15, .20; AC-18, AC-19)", () => {
     const grip = hs.find((h) => h.kind === "side" && h.side === "left")?.at;
     const start = hs.find((h) => h.kind === "zoneEnd" && h.side === "left" && h.end === "start")?.at;
     const end = hs.find((h) => h.kind === "zoneEnd" && h.side === "left" && h.end === "end")?.at;
-    expect([grip, start, end]).toEqual([near(2.85 - 8 / 80, 2.9), near(2.85 - 24 / 80, 3.9 - 0.95), near(2.85 - 16 / 80, 1.9 + 0.2)]);
+    expect([grip, start, end]).toEqual([nearPoint(2.85 - 8 / 80, 2.9), nearPoint(2.85 - 24 / 80, 3.9 - 0.95), nearPoint(2.85 - 16 / 80, 1.9 + 0.2)]);
     expect(distance(grip ?? { x: 0, y: 0 }, start ?? { x: 0, y: 0 }) * 80).toBeGreaterThanOrEqual(16 - 1e-6);
   });
 
@@ -328,7 +323,7 @@ describe("zone handle drags (furnish.15, .20; AC-18, AC-19)", () => {
     shell.moveTo({ x: 1.4, y: 2.675 });
     const ends = (shell.scene().layers.find((l) => l.name === "overlays")?.primitives ?? [])
       .flatMap((p) => (p.kind === "segment" && p.color === COLORS.zoneOutline ? [p.a, p.b] : []));
-    expect(ends).toContainEqual(near(1.4, 1.9));
-    expect(ends).toContainEqual(near(1.4, 3.45));
+    expect(ends).toContainEqual(nearPoint(1.4, 1.9));
+    expect(ends).toContainEqual(nearPoint(1.4, 3.45));
   });
 });

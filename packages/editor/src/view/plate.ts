@@ -71,6 +71,16 @@ function loweredWords(doc: Document, { h, from, under }: NonNullable<ObjectGhost
   return `H ${metres(h)} m · ${typed ? "typed" : "default"} ${metres(from)} · under ${deck ? deckLabel(deck) : "the ceiling"}`;
 }
 
+const MEMBER_WORDS: Readonly<Record<NonNullable<NonNullable<ObjectGhost["dropped"]>["member"]>, string>> = { rafter: "a rafter", purlin: "a purlin", ridge: "the ridge beam", hip: "a hip rafter" };
+
+/** A dropped ghost's note (fitlower.02): "Elevation 1.53 m · default 1.70 · under the ceiling", or under a roof member
+ * when one limits it (dropclear.02): "… · under a rafter". */
+function droppedWords(doc: Document, { z, from, under, member }: NonNullable<ObjectGhost["dropped"]>): string {
+  const deck = under === null ? null : deckView(doc, under);
+  const what = member ? MEMBER_WORDS[member] : deck ? deckLabel(deck) : "the ceiling";
+  return `Elevation ${metres(z)} m · default ${metres(from)} · under ${what}`;
+}
+
 /**
  * The Object tool's note at the pointer, with no rest, never red (clarity.06, sizing.17): a shortened ghost's height
  * on a plate, else a typed height that differs from the armed preset's as a small amber label with no box, so a custom
@@ -83,6 +93,7 @@ export function notePlate(state: EditorState, doc: Document): Primitive[] {
   if (!ghost || !state.pointer || state.objectSet !== null) return [];
   const typed = typedHeight(state);
   if (ghost.lowered) return platePrimitives(loweredWords(doc, ghost.lowered, typed !== null), state.pointer.screen, "note", state.camera);
+  if (ghost.dropped) return platePrimitives(droppedWords(doc, ghost.dropped), state.pointer.screen, "note", state.camera);
   if (typed === null || ghost.drawn) return []; // a drawn ghost's label carries the typed height (sizing.31)
   return typedLabel(`H ${metres(typed)} m`, ghost, state.camera);
 }

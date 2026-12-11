@@ -1,3 +1,4 @@
+import type { StructureArg } from "./roof-structure-arg";
 import type { DeckPreset, Guard, HandrailKind, PlanSide, MotifId, OpeningKind, SheetKind, SheetSize, SheetSplit, StairEdgeShape, WallTop } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import type { Region } from "./drawing";
@@ -6,7 +7,8 @@ import type { Region } from "./drawing";
 // and the kit import these types from here, never from tools.ts, so the tool files form no cycle.
 
 /** A roof window preset's id (roofwin.03). */
-export type RoofWindowPresetArg = "small" | "medium" | "large" | "wide";
+export type RoofWindowPresetArg = "small" | "medium" | "large" | "wide" | "balconyMedium" | "balconyLarge" | "balconyWide";
+export type RoofWindowTypeArg = "plain" | "balcony";
 export type Reply = { text: string; isError: boolean };
 /** look's answer: the picture and its caption, or a refusal as text. */
 export type LookReply = { png: Uint8Array; text: string; isError: false } | Reply;
@@ -36,7 +38,7 @@ export type OpeningChange = Dressing & {
   hinge?: "a" | "b" | undefined;
   glazed?: boolean | undefined;
   sill?: number | undefined;
-  height?: number | undefined;
+  height?: number | "ceiling" | undefined; // "ceiling": a fixed window's top following the wall's (gablewin.16)
 };
 /** One side for set_zones: on or off, the kind's default, or a depth and insets (numbers left out keep theirs). */
 export type ZoneArg = boolean | "default" | { depth?: number | undefined; start?: number | undefined; end?: number | undefined };
@@ -83,8 +85,10 @@ export type DrawingTools = {
   setDeck(args: DeckArgs & { deck: string }): Promise<Reply>;
   addHole(args: { deck: string; centre: Point; width: number; depth: number; guard?: GuardArg | undefined }): Promise<Reply>;
   setHole(args: { hole: string; centre?: Point | undefined; width?: number | undefined; depth?: number | undefined; guard?: GuardArg | undefined }): Promise<Reply>;
-  addRoofWindow(args: { centre: Point; preset?: RoofWindowPresetArg | undefined; width?: number | undefined; length?: number | undefined }): Promise<Reply>;
-  setRoofWindow(args: { window: string; centre?: Point | undefined; preset?: RoofWindowPresetArg | undefined; width?: number | undefined; length?: number | undefined }): Promise<Reply>;
+  addRoofWindow(args: { centre: Point; kind?: RoofWindowTypeArg | undefined; preset?: RoofWindowPresetArg | undefined; width?: number | undefined; length?: number | undefined }): Promise<Reply>;
+  setRoofWindow(args: { roofWindow: string; centre?: Point | undefined; kind?: RoofWindowTypeArg | undefined; preset?: RoofWindowPresetArg | undefined; width?: number | undefined; length?: number | undefined }): Promise<Reply>;
+  addDormer(args: { centre: Point; width?: number | undefined; height?: number | undefined; pitch?: number | undefined }): Promise<Reply>;
+  setDormer(args: { dormer: string; centre?: Point | undefined; width?: number | undefined; height?: number | undefined; pitch?: number | undefined }): Promise<Reply>;
   addArea(args: { name?: string | undefined; centre: Point; width: number; depth: number }): Promise<Reply>;
   setArea(args: { area: string; name?: string | undefined; centre?: Point | undefined; width?: number | undefined; depth?: number | undefined }): Promise<Reply>;
   addColumn(args: { centre: Point; width: number; depth: number; rotation?: number | undefined; on?: string | undefined; top?: WallTop | undefined }): Promise<Reply>;
@@ -92,11 +96,12 @@ export type DrawingTools = {
   placeObject(args: {
     layout: string; kind: string; centre: Point; rotation?: number | undefined; name?: string | undefined; preset?: string | undefined; on?: string | undefined;
     reaches?: string | undefined; height?: number | undefined; width?: number | undefined; depth?: number | undefined; everyLayout?: boolean | undefined;
+    colour?: string | undefined; guard?: BelowGuardArg | undefined; sides?: BelowSidesArg | undefined;
   }): Promise<Reply>;
   moveObject(args: {
     layout: string; object?: string | undefined; objects?: string[] | undefined; turn?: number | undefined; centre?: Point | undefined; rotation?: number | undefined; on?: string | undefined; reaches?: string | undefined; everyLayout?: boolean | undefined;
   }): Promise<Reply>;
-  addStair(args: { layout: string; kind: string; deck: string; at: Point; shape?: StairEdgeShape | undefined; handrail?: HandrailKind | undefined }): Promise<Reply>;
+  addStair(args: { layout: string; kind: string; reaches: string; at: Point; shape?: StairEdgeShape | undefined; handrail?: HandrailKind | undefined }): Promise<Reply>;
   setConfiguration(args: { layout: string; object: string; config: string }): Promise<Reply>;
   setStair(args: { object: string; riser?: number | null | undefined; going?: number | undefined; handrail?: HandrailKind | undefined; handrailLeft?: HandrailKind | undefined; handrailRight?: HandrailKind | undefined; hooks?: boolean | undefined; leftEntry?: boolean | undefined }): Promise<Reply>;
   setSize(args: {
@@ -104,16 +109,16 @@ export type DrawingTools = {
     height?: number | undefined; elevation?: number | "ceiling" | undefined; backArm?: number | undefined; leftArm?: number | undefined;
   }): Promise<Reply>;
   setZones(args: { layout: string; object: string; front?: ZoneArg | undefined; back?: ZoneArg | undefined; left?: ZoneArg | undefined; right?: ZoneArg | undefined }): Promise<Reply>;
-  setOpensInto(args: { object: string; into: string }): Promise<Reply>;
-  setDesk(args: { object: string; computer: boolean }): Promise<Reply>;
-  setChairs(args: { object: string; round: boolean }): Promise<Reply>;
+  setOptions(args: { object: string; opensInto?: string | undefined; computer?: boolean | undefined; roundChairs?: boolean | undefined }): Promise<Reply>;
+  setColour(args: { objects: string[]; colour: string | null }): Promise<Reply>;
+  setStairBelow(args: { object: string; guard?: BelowGuardArg | undefined; sides?: BelowSidesArg | undefined }): Promise<Reply>;
   breakApart(args: { object: string }): Promise<Reply>;
   placeSet(args: { set: string; layout: string; centre: Point; rotation?: number }): Promise<Reply>;
   addDoor(args: NewDoor): Promise<Reply>;
-  addWindow(args: { wall: string; offset: number; width?: number | undefined; kind?: OpeningKind | undefined; side?: "left" | "right" | undefined; hinge?: "a" | "b" | undefined; sill?: number | undefined; height?: number | undefined } & Dressing): Promise<Reply>;
+  addWindow(args: { wall: string; offset: number; width?: number | undefined; kind?: OpeningKind | undefined; side?: "left" | "right" | undefined; hinge?: "a" | "b" | undefined; sill?: number | undefined; height?: number | "ceiling" | undefined; toCeiling?: boolean | undefined } & Dressing): Promise<Reply>;
   setOpening(args: OpeningChange): Promise<Reply>;
   addLayout(args: { name: string }): Promise<Reply>;
-  copyLayout(args: { from: string; name: string }): Promise<Reply>;
+  copyLayout(args: { layout: string; name: string }): Promise<Reply>;
   addDimension(args: { from: Point; to: Point; offset: number }): Promise<Reply>;
   addSection(args: { a: Point; b: Point; side: "left" | "right"; depth?: number | undefined }): Promise<Reply>;
   look(args: { region?: Region | undefined; view?: "plan" | "3d" | "section" | undefined; yaw?: number | undefined; tilt?: number | undefined; layout?: string | undefined; section?: string | undefined; roof?: boolean | undefined; centre?: { x: number; y: number } | undefined; zoom?: number | undefined; lofts?: boolean | undefined }): Promise<LookReply>;
@@ -125,13 +130,20 @@ export type DrawingTools = {
   readReport(args: { sheet: string }): Promise<Reply>;
 };
 
+/** A stair from below's guard (atticstair.08): its kind and height, the same on every side that is on. */
+export type BelowGuardArg = { kind?: "railing" | "glass" | undefined; height?: number | undefined };
+/** Which of its sides have it: as you walk up, toward its back edge, which is never guarded. */
+export type BelowSidesArg = { left?: boolean | undefined; right?: boolean | undefined; end?: boolean | undefined };
+
 /** set_ceiling's arguments (roofs.14): a preset, or the shape and stored values, or a high side for the pitch. */
 export type CeilingArgs = {
-  preset?: "tinyShed" | "tinyGable" | "smallShed" | "smallGable" | undefined;
+  preset?: "tinyShed" | "tinyGable" | "smallShed" | "smallGable" | "aFrame" | undefined;
   shape?: "flat" | "shed" | "gable" | undefined;
   height?: number | undefined;
   pitch?: number | undefined;
   highSide?: number | undefined;
   falls?: "lower" | "upper" | "left" | "right" | undefined;
   overhang?: number | undefined;
+  ends?: "none" | "both" | "lower" | "upper" | "left" | "right" | undefined;
+  structure?: StructureArg | undefined;
 };

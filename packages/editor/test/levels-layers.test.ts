@@ -15,6 +15,8 @@ import { dimensionsLayer } from "../src/view/dimensions-layer";
 import { tagsLayer, zoneFillsLayer } from "../src/view/zones-layer";
 import { roomDoc, wallBetween, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { layer, segments, polygons, texts, widthPx } from "./scene-readers";
+import { samePoint } from "./numbers";
 
 // Drawing at an upper level (spec "Drawing at an upper level", levels.04, .18, .19; AC-03). At the loft (+2.15, cut
 // 2.325 under 2.50) a thing whose top is at or below 2.15 is ghosted (walls, decks) or hidden (pieces, room fills,
@@ -52,7 +54,6 @@ const atLoft = (doc: Document): FakeShell => {
   shell.ui({ type: "setViewedLevel", deck: LOFT });
   return shell;
 };
-const layer = (scene: Scene, name: LayerName): readonly Primitive[] => scene.layers.find((l) => l.name === name)?.primitives ?? [];
 /** The ghost walls' lines, then the walls: every wall primitive in drawing order (the ghosts layer comes first, levels.50). */
 const wallsDrawn = (scene: Scene): readonly Primitive[] => [...layer(scene, "ghosts"), ...layer(scene, "walls")];
 /** The primitives wholly inside a box. */
@@ -62,22 +63,17 @@ const near = (ps: readonly Primitive[], x0: number, x1: number, y0: number, y1: 
     return pts.every((q) => q.x >= x0 - 1e-6 && q.x <= x1 + 1e-6 && q.y >= y0 - 1e-6 && q.y <= y1 + 1e-6);
   });
 type Segment = Extract<Primitive, { kind: "segment" }>;
-const segments = (ps: readonly Primitive[]): Segment[] => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
-const polygons = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "polygon" ? [p] : []));
-const texts = (ps: readonly Primitive[]): string[] => ps.flatMap((p) => (p.kind === "text" ? [p.text] : []));
-const px = (s: Segment): number => ("px" in s.width ? s.width.px : NaN);
 const sofa = (ps: readonly Primitive[]) => near(ps, 3.55, 5.65, 0.1, 1.0);
 const wardrobe = (ps: readonly Primitive[]) => near(ps, 4.0, 5.2, 3.3, 3.9);
 /** A ring's edges as the walls and decks layers draw them: from each corner to the next. */
-const same = (p: Point, q: Point): boolean => Math.abs(p.x - q.x) < 1e-9 && Math.abs(p.y - q.y) < 1e-9;
 const ringStarts = (ss: readonly Segment[], ring: readonly Point[]): Segment[] =>
   ring.flatMap((a, i) => {
     const b = ring[(i + 1) % ring.length] ?? a;
-    return ss.filter((s) => same(s.a, a) && same(s.b, b));
+    return ss.filter((s) => samePoint(s.a, a) && samePoint(s.b, b));
   });
 /** Whether a wall is drawn filled: a polygon with its outline. */
 const filled = (ps: readonly Primitive[], outline: readonly Point[] | undefined): boolean => polygons(ps).some((p) => p.points === outline);
-const isGhost = (s: Segment): boolean => s.color === CANVAS_STYLE.ghost.line && px(s) === CANVAS_STYLE.ghost.width && s.dash === undefined;
+const isGhost = (s: Segment): boolean => s.color === CANVAS_STYLE.ghost.line && widthPx(s) === CANVAS_STYLE.ghost.width && s.dash === undefined;
 
 describe("drawing at the loft (AC-03)", () => {
   it("at the loft: shell walls solid, the partition a ghost outline with no fill, the loft filled with \"Loft +2.15\", no sofa, the wardrobe drawn, no tag, area, dimension, zone fill or sofa warning", () => {
@@ -108,7 +104,7 @@ describe("drawing at the loft (AC-03)", () => {
     const ring = deckView(doc, LOFT)?.ring;
     expect(polygons(layer(scene, "decks"))).toEqual([{ kind: "polygon", points: ring, holes: [], color: CANVAS_STYLE.deck.tint }]);
     expect(segments(layer(scene, "decks")).length).toBeGreaterThan(0);
-    expect(segments(layer(scene, "decks")).every((s) => s.color === CANVAS_STYLE.deck.line.color && px(s) === CANVAS_STYLE.deck.line.width)).toBe(true);
+    expect(segments(layer(scene, "decks")).every((s) => s.color === CANVAS_STYLE.deck.line.color && widthPx(s) === CANVAS_STYLE.deck.line.width)).toBe(true);
     expect(texts(layer(scene, "deckLabels"))).toEqual(["Loft +2.15", "5.76 m²"]); // the area line (areas.10)
     expect(segments(layer(scene, "overheads")).filter((p) => p.dash !== undefined)).toEqual([]); // no dashed outline; the loft's rail is drawn
 
@@ -134,7 +130,7 @@ describe("drawing at the loft (AC-03)", () => {
     const partition = wallOutlines(doc).get(PARTITION) ?? [];
     expect(filled([...paper.ghosts, ...paper.walls], partition)).toBe(false);
     expect(ringStarts(segments(paper.ghosts), partition).length).toBeGreaterThan(0);
-    expect(ringStarts(segments(paper.ghosts), partition).every((s) => s.color === PRESENTATION_STYLE.ghost.line && px(s) === PRESENTATION_STYLE.ghost.width)).toBe(true);
+    expect(ringStarts(segments(paper.ghosts), partition).every((s) => s.color === PRESENTATION_STYLE.ghost.line && widthPx(s) === PRESENTATION_STYLE.ghost.width)).toBe(true);
   });
 
   it("the \"under\" boundary: a half wall with its top at exactly 2.15 is a ghost at the loft, one at 2.151 is today's thin outline", () => {
@@ -153,7 +149,7 @@ describe("drawing at the loft (AC-03)", () => {
     expect(filled(walls, up)).toBe(false);
     const projected = ringStarts(segments(walls), up);
     expect(projected).toHaveLength(up.length);
-    expect(projected.every((s) => s.color === CANVAS_STYLE.wall && px(s) === CANVAS_STYLE.projectionWidth)).toBe(true);
+    expect(projected.every((s) => s.color === CANVAS_STYLE.wall && widthPx(s) === CANVAS_STYLE.projectionWidth)).toBe(true);
   });
 
   it("a platform at 0.45 draws as a ghost without its label at the loft", () => {
@@ -285,10 +281,10 @@ describe("the partition's T-joints with the shell at the loft (levels.31, .33)",
       }
     }
     // The shell's inner face runs on across the partition's end, at y 0.10 and 3.90, as a wall edge.
-    const faces = segments(layer(atLoft(doc).scene(), "walls")).filter((s) => s.color === CANVAS_STYLE.wall && px(s) === CANVAS_STYLE.wallEdge);
+    const faces = segments(layer(atLoft(doc).scene(), "walls")).filter((s) => s.color === CANVAS_STYLE.wall && widthPx(s) === CANVAS_STYLE.wallEdge);
     for (const y of [0.1, 3.9]) {
       const ends = [{ x: 2.4, y }, { x: 2.6, y }];
-      expect(faces.some((s) => ends.every((e) => same(e, s.a) || same(e, s.b))), `face at ${y}`).toBe(true);
+      expect(faces.some((s) => ends.every((e) => samePoint(e, s.a) || samePoint(e, s.b))), `face at ${y}`).toBe(true);
     }
   });
 
@@ -314,7 +310,7 @@ function shellBody(fills: readonly { points: readonly Point[] }[], where: string
   }
 }
 /** Segments drawn at the projection width (a wall below the cut). */
-const projected = (ps: readonly Primitive[]): Segment[] => segments(ps).filter((s) => px(s) === CANVAS_STYLE.projectionWidth);
+const projected = (ps: readonly Primitive[]): Segment[] => segments(ps).filter((s) => widthPx(s) === CANVAS_STYLE.projectionWidth);
 
 describe("a wall below the cut at a T-joint with the shell (cleanup.04, .14; AC-03)", () => {
   it("at the floor a half wall (top 1.00) meeting the shell leaves no notch, with a face line and no outline across it", () => {
@@ -329,10 +325,10 @@ describe("a wall below the cut at a T-joint with the shell (cleanup.04, .14; AC-
     const walls = layer(shell.scene(), "walls");
     shellBody(solidFills(walls), "floor");
     // The shell's inner face runs on across the partition's end, as a wall edge.
-    const faces = solidLines(walls).filter((s) => px(s) === CANVAS_STYLE.wallEdge);
+    const faces = solidLines(walls).filter((s) => widthPx(s) === CANVAS_STYLE.wallEdge);
     for (const y of [0.1, 3.9]) {
       const ends = [{ x: 2.4, y }, { x: 2.6, y }];
-      expect(faces.some((s) => ends.every((e) => same(e, s.a) || same(e, s.b))), `face at ${y}`).toBe(true);
+      expect(faces.some((s) => ends.every((e) => samePoint(e, s.a) || samePoint(e, s.b))), `face at ${y}`).toBe(true);
     }
     // No projection-width line crosses the shell's body: inner points of each lie outside every solid fill.
     const fills = solidFills(walls);
@@ -387,7 +383,7 @@ describe("a wall below the cut at a T-joint with the shell (cleanup.04, .14; AC-
       if (a.y < 0.15 && b.y < 0.15) return; // an end edge on the T's share at the shell
       if (a.y > 1.85 && b.y > 1.85) return; // the L's mitre, inside the fill the full wall takes (mitres.05)
       kept++;
-      expect(edges.some((s) => same(s.a, a) && same(s.b, b)), `edge ${i}`).toBe(true);
+      expect(edges.some((s) => samePoint(s.a, a) && samePoint(s.b, b)), `edge ${i}`).toBe(true);
     });
     expect(kept).toBeGreaterThanOrEqual(2); // the long sides
   });
@@ -430,7 +426,7 @@ describe("ghost joints with solid walls at the loft (levels.40)", () => {
 
   /** Whether a solid face line joins p and q, either way round. */
   const faceLine = (ps: readonly Primitive[], p: Point, q: Point): boolean =>
-    solidLines(ps).some((s) => px(s) === CANVAS_STYLE.wallEdge && ((same(s.a, p) && same(s.b, q)) || (same(s.a, q) && same(s.b, p))));
+    solidLines(ps).some((s) => widthPx(s) === CANVAS_STYLE.wallEdge && ((samePoint(s.a, p) && samePoint(s.b, q)) || (samePoint(s.a, q) && samePoint(s.b, p))));
 
   it("› a full wall ending on a ghost partition (solid stem, ghost bar): it takes the joint, through to the bar's far face and no further (mitres.01)", () => {
     // The stem (0, 2)–(2.5, 2) meets the partition from the left; the partition's body right of its centre line is ghost.
@@ -530,7 +526,7 @@ describe("ghost joints with solid walls at the loft (levels.40)", () => {
     expect(along.some(isGhost)).toBe(true); // the fixture changes the answer: both faces are drawn there
     const last = along[along.length - 1];
     expect(last?.color).toBe(CANVAS_STYLE.wall);
-    expect(last && px(last)).toBe(CANVAS_STYLE.wallEdge);
+    expect(last && widthPx(last)).toBe(CANVAS_STYLE.wallEdge);
   });
 });
 
@@ -705,7 +701,7 @@ describe("the floor level draws as before", () => {
     expect(layer(scene, "walls")).toBe(wallsLayer(doc, view.level, CANVAS_STYLE, "", null, "", null));
     expect(layer(scene, "ghosts")).toBe(ghostsLayer(doc, view.level, CANVAS_STYLE, "", null, "", null));
     expect(layer(scene, "decks")).toBe(decksLayer(doc, view.level, CANVAS_STYLE, "", ""));
-    expect(layer(scene, "overheads")).toBe(overheadsLayer(doc, view.level, CANVAS_STYLE, "", null));
+    expect(layer(scene, "overheads")).toBe(overheadsLayer(doc, view.level, CANVAS_STYLE, "", null, view.layout));
     expect(layer(scene, "deckLabels")).toBe(deckLabelsLayer(doc, view.level, CANVAS_STYLE, zoom));
     expect(layer(scene, "objects")).toBe(objectsLayer(doc, view, CANVAS_STYLE, "", zoom));
     expect(layer(scene, "warnings")).toBe(warningsLayer(doc, view));

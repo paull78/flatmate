@@ -1,4 +1,4 @@
-import { deckView, dimensionPoints, footprints, holeView, openingGeometry, type Document, type EntityRef } from "@fm/domain";
+import { deckView, dormerView, dimensionPoints, footprints, holeView, openingGeometry, type Document, type EntityRef } from "@fm/domain";
 import { assertNever, type Point } from "@fm/protocol";
 import { visibleDoc } from "../document/open-document";
 import { armSpot, ellOutline } from "../snapping/arm-drag";
@@ -9,6 +9,7 @@ import { sectionFarSpot } from "../tools/section-edit";
 import { zoneFrame } from "../snapping/zone-drag";
 import type { EditorState } from "../state";
 import type { DragTarget } from "../tools/types";
+import { alongX } from "../tools/dormer-edit";
 import type { Handle } from "./handles";
 import type { ViewModel } from "./view-model-types";
 
@@ -75,7 +76,9 @@ function handleCursor(h: Handle): Cursor {
     case "deckSide":
     case "holeSide":
     case "roofWindowSide":
+    case "dormerSide":
     case "areaSide":
+    case "openingEnd":
       return resizeCursor(h.normal);
     default:
       return assertNever(h);
@@ -108,7 +111,9 @@ function dragCursor(doc: Document, target: DragTarget): Cursor {
     }
     case "rotate":
       return "grabbing";
-    case "opening":
+    case "opening": // the whole opening moves (opendrag.12)
+      return "move";
+    case "openingEnd": // one end resizes along the wall
       return openingCursor(doc, target.openingId) ?? "move";
     case "dimension":
       return dimensionCursor(doc, target.dimensionId) ?? "move";
@@ -123,9 +128,14 @@ function dragCursor(doc: Document, target: DragTarget): Cursor {
     case "deck":
     case "hole":
     case "roofWindow":
+    case "dormer":
     case "area":
     case "column":
       return "move";
+    case "dormerSide": { // its cheeks lie across its eave
+      const v = dormerView(doc, target.dormerId);
+      return v ? resizeCursor(alongX(v) ? { x: 1, y: 0 } : { x: 0, y: 1 }) : "move";
+    }
     case "roofWindowSide": // left and right are the plan's x sides
       return resizeCursor(target.side === "right" || target.side === "left" ? { x: 1, y: 0 } : { x: 0, y: 1 });
     case "areaSide":
@@ -153,8 +163,8 @@ function hoverCursor(state: EditorState): Cursor {
     case "joints":
     case "walls":
       return "move";
-    case "openings":
-      return (doc && openingCursor(doc, ref.id)) ?? "pointer";
+    case "openings": // its body moves it; its end grips resize it (opendrag.12)
+      return doc && Object.hasOwn(doc.openings, ref.id) ? "move" : "pointer";
     case "dimensions":
       return (doc && dimensionCursor(doc, ref.id)) ?? "pointer";
     case "decks": // a selected deck drags; another one is selected by a click
@@ -172,6 +182,7 @@ function hoverCursor(state: EditorState): Cursor {
     case "sheets":
     case "sections":
     case "areas":
+    case "dormers":
     case "roofWindows":
       return "pointer";
     default:

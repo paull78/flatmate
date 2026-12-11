@@ -1,3 +1,4 @@
+import type { RoofStructure } from "../roof-structure";
 import type { Point, Result } from "@fm/protocol";
 import type { Arms } from "../arms";
 import type { DomainError } from "../errors";
@@ -7,13 +8,14 @@ import type { DeckGuardField, Document, EntityRef, Guard, GuardPatch, HandrailKi
 import type { ObjectOption, ObjectOptions } from "../options";
 import type { DeckPreset } from "../presets";
 import type { StairRequest } from "../queries/stair-edge";
+import type { RoofWindowType } from "../queries/roof-windows";
 
 type OpeningSide = Opening["side"];
 type Sheer = NonNullable<Opening["sheer"]>;
 type OpeningHinge = Opening["hinge"];
 import type { DomainPatch } from "../patch";
 import type { ZoneExtent } from "../use-zone";
-import type { Falls, RoofShape } from "../roof-shapes";
+import type { Ends, Falls, RoofShape } from "../roof-shapes";
 
 export type ResizeSide = "left" | "right" | "front" | "back";
 
@@ -25,6 +27,7 @@ export type NewPiece = {
   name?: string;
   size?: ObjectSizes;
   options?: ObjectOptions;
+  colour?: string; // a broken-apart set's colour, on its table (colours.15)
   placements: readonly { state: string; at: Point; rotation: number; config?: string; deck: string | null }[];
 };
 
@@ -36,7 +39,7 @@ export type Command =
   // Every joint of these walls moves by `by`; in-line columns go rigidly (straight.12, .22).
   // `placements`: pieces of one layout moved by the same `by`, in the same patch (a group drag, straight.09).
   | { type: "moveWalls"; walls: readonly string[]; by: Point; placements?: readonly string[] }
-  // A wall cut in two at `offset` metres along its room-side face from the face's start (straight step 12): the new
+  // A wall cut in two at `offset` metres along its room-side face from the face's start: the new
   // joint is `${opId}/j0`, the fragment `${opId}/w1`.
   | { type: "splitWall"; opId: string; wallId: string; offset: number }
   // The nearly straight, nearly square side `wallId` is part of, put exactly on one axis line (straight.43).
@@ -48,8 +51,8 @@ export type Command =
   | { type: "setWallThickness"; wallId: string; thickness: number }
   // A wall's top: a half wall's height in metres, or "ceiling" for a full wall (heights.10).
   | { type: "setWallTop"; wallId: string; top: OrCeiling }
-  // The flat ceiling's height (heights.11).
-  | { type: "setCeiling"; height?: number; shape?: RoofShape; pitch?: number; highSide?: number; falls?: Falls; overhang?: number }
+  // The ceiling (heights.11): flat, or a shed or gable roof (roofs.03), a gable with its ends (attic.24).
+  | { type: "setCeiling"; height?: number; shape?: RoofShape; pitch?: number; highSide?: number; falls?: Falls; overhang?: number; ends?: Ends }
   // Decks (spec "The deck"): fields given override the preset's; `at` is the deck's centre.
   | { type: "addDeck"; opId: string; preset: DeckPreset; at: Point; w?: number; d?: number; rotation?: number; top?: number; solid?: boolean; name?: string; guard?: Guard } & DeckGuardPatches
   | { type: "setDeck"; deckId: string; name?: string; at?: Point; w?: number; d?: number; rotation?: number; top?: number; solid?: boolean; guard?: Guard } & DeckGuardPatches
@@ -57,8 +60,12 @@ export type Command =
   | { type: "addDeckHole"; opId: string; deck: string; at: Point; w: number; d: number; guard?: GuardPatch }
   | { type: "setDeckHole"; holeId: string; at?: Point; w?: number; d?: number; guard?: GuardPatch }
   // A roof window (roofwin.03): its centre on the plan, its width across its slope and its true length along it.
-  | { type: "addRoofWindow"; opId: string; at: Point; w: number; l: number }
-  | { type: "setRoofWindow"; id: string; at?: Point; w?: number; l?: number }
+  // `windowType` is the row's `type` (balconywin.12): a command's own `type` is taken.
+  | { type: "addRoofWindow"; opId: string; at: Point; w: number; l: number; windowType?: RoofWindowType }
+  | { type: "setRoofWindow"; id: string; at?: Point; w?: number; l?: number; windowType?: RoofWindowType }
+  // A dormer (dormers.05): the slope it sits on, the front's centre along that eave, its width, the front's top and its roof's pitch.
+  | { type: "addDormer"; opId: string; falls: Falls; at: number; w: number; height?: number; pitch?: number }
+  | { type: "setDormer"; id: string; at?: number; w?: number; height?: number; pitch?: number }
   // Columns (pillars.01, .18): a column row from its centre, width (along `rotation`, degrees counter-clockwise), depth;
   // a free one stands on `base` ("floor" or a deck ID) up to `top` ("ceiling", a height from the base or a deck ID).
   | { type: "placeColumn"; opId: string; at: Point; width: number; depth: number; rotation?: number; base?: string; top?: WallTop }
@@ -79,10 +86,11 @@ export type Command =
   // The house's outside walls default, one part at a time, on the ceiling row (inherit.07).
   | { type: "setOutsideFinish"; part: "finish" | "lower"; finish: Finish | null; height?: number }
   | { type: "setRoofCovering"; finish: Finish | null }
+  | { type: "setRoofStructure"; structure: RoofStructure | null }
   | { type: "deleteEntities"; ids: EntityRef[] }
   // Layout states (spec: layouts)
   // `deck` is the surface the piece stands on (a deck's ID, or null for the floor); commands only set it (decks.11).
-  | { type: "placeObject"; opId: string; state: string; object: { kind: string; name?: string; preset?: string; size?: { w: number; d: number; h?: number } } | { existing: string }; at: Point; rotation?: number; config?: string; deck: string | null; reaches?: string | null; linked?: boolean }
+  | { type: "placeObject"; opId: string; state: string; object: { kind: string; name?: string; preset?: string; size?: { w: number; d: number; h?: number; z?: number }; colour?: string; belowGuard?: unknown } | { existing: string }; at: Point; rotation?: number; config?: string; deck: string | null; reaches?: string | null; linked?: boolean }
   // `linked` (review.06, .11): absent links a new piece when it fits in every layout, else places it in its own layout
   // only; true refuses rather than fall back; false never links. A kind in every layout ignores it.
   // An absent `deck` keeps the surface.
@@ -111,6 +119,10 @@ export type Command =
   // shown configuration (front, back).
   | { type: "resizePlacement"; placementId: string; side: ResizeSide; size: number }
   | { type: "renameObject"; objectId: string; name: string }
+  // One colour on each object's main material (colours.02), `#rrggbb` in lower case, or null for the kind's default;
+  // several objects in one edit, all or none (colours.09). Shared by every layout, like the name.
+  | { type: "setObjectColour"; objectIds: readonly string[]; colour: string | null }
+  | { type: "setStairBelow"; objectId: string; guard?: { kind?: unknown; height?: unknown }; sides?: unknown }
   // The sides with a use zone of one placement, in its layout only (smart.08, .16).
   | { type: "setZoneSides"; placementId: string; sides: Sides }
   // One side's use zone of one placement, in its layout only: a depth and two insets, or null for the kind's
@@ -125,9 +137,9 @@ export type Command =
   | { type: "deleteState"; stateId: string }
   // Openings (spec: openings)
   // A window's dressing (hangings.04): `sheer` "none" and `shutterBox` false remove them.
-  | { type: "addOpening"; opId: string; wall: string; kind: OpeningKind; offset: number; width?: number; side?: OpeningSide; hinge?: OpeningHinge; glazed?: boolean; sill?: number; head?: number; sheer?: Sheer | "none"; shutterBox?: boolean }
+  | { type: "addOpening"; opId: string; wall: string; kind: OpeningKind; offset: number; width?: number; side?: OpeningSide; hinge?: OpeningHinge; glazed?: boolean; sill?: number; head?: OrCeiling; sheer?: Sheer | "none"; shutterBox?: boolean }
   | { type: "moveOpening"; openingId: string; offset: number }
-  | { type: "setOpening"; openingId: string; kind?: OpeningKind; width?: number; side?: OpeningSide; hinge?: OpeningHinge; glazed?: boolean; sill?: number; head?: number; sheer?: Sheer | "none"; shutterBox?: boolean }
+  | { type: "setOpening"; openingId: string; kind?: OpeningKind; offset?: number; width?: number; side?: OpeningSide; hinge?: OpeningHinge; glazed?: boolean; sill?: number; head?: OrCeiling; sheer?: Sheer | "none"; shutterBox?: boolean }
   | { type: "removeOpening"; openingId: string }
   // Project fields (sheet.02): a key from PROJECT_FIELDS; "" clears the field.
   | { type: "setProjectField"; key: string; value: string }

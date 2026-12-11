@@ -5,22 +5,13 @@ import { pageBuilds, resetPageBuilds } from "./page-builds";
 import { roomDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { exportOpened, sheetsView } from "./scene-readers";
 
 vi.mock("../src/export/page-plan", async (real) => (await import("./page-builds")).counted(await real()));
 
 // The full-screen sheets view (sheetset.13–.15, .17, .21; AC-04, AC-12): its top bar and real pages, the set's settings
 // as commands, and an editor that keeps its keys off the plan while it's open.
 
-const opened = (doc: Document): FakeShell => {
-  const shell = FakeShell.withDocument(doc);
-  shell.ui({ type: "openExport" });
-  return shell;
-};
-function sheets(shell: FakeShell) {
-  const v = shell.view().sheetsView;
-  if (!v) throw new Error("the view isn't open");
-  return v;
-}
 const NIGHT: Command = { type: "addState", opId: "n", name: "Night" };
 const twoLayouts = (): Document => withCommands(roomDoc(), NIGHT);
 const titles = (doc: Document, ...commands: Command[]): Document => withCommands(doc, ...commands);
@@ -37,13 +28,13 @@ describe("opening the view (AC-12)", () => {
     const shell = FakeShell.withDocument(roomDoc());
     expect(shell.view().sheetsView).toBeNull();
     shell.ui({ type: "openExport" });
-    expect(sheets(shell).sheets).toHaveLength(1);
+    expect(sheetsView(shell).sheets).toHaveLength(1);
     shell.ui({ type: "closeExport" });
     expect(shell.view().sheetsView).toBeNull();
   });
 
   it("Escape closes it", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     shell.key("Escape");
     expect(shell.view().sheetsView).toBeNull();
   });
@@ -51,7 +42,7 @@ describe("opening the view (AC-12)", () => {
   it("no document, no view", () => {
     const r = FakeRemote.open(roomDoc());
     r.shell.ui({ type: "openExport" });
-    expect(sheets(r.shell).canSave).toBe(true);
+    expect(sheetsView(r.shell).canSave).toBe(true);
     r.shell.ui({ type: "showProjectList" });
     expect(r.shell.view().sheetsView).toBeNull();
     r.shell.ui({ type: "openProject", id: "p1" });
@@ -60,21 +51,21 @@ describe("opening the view (AC-12)", () => {
   });
 
   it("no walls, no view, and Export says why", () => {
-    const shell = opened(emptyDocument());
+    const shell = exportOpened(emptyDocument());
     expect(shell.view().sheetsView).toBeNull();
     expect(shell.view().export).toEqual({ available: false, reason: "Draw some walls first" });
   });
 
   it("lists every sheet with its number, kind, title, scale and part-of-plan", () => {
-    const shell = opened(twoLayouts());
-    expect(sheets(shell).sheets).toMatchObject([
+    const shell = exportOpened(twoLayouts());
+    expect(sheetsView(shell).sheets).toMatchObject([
       { id: "auto/0", number: 1, kind: "plan", title: "Layout", scale: 50, ownScale: false, partOfPlan: false, inPdf: true },
       { id: "auto/1", number: 2, kind: "plan", title: "Night", scale: 50, ownScale: false, partOfPlan: false, inPdf: true },
     ]);
   });
 
   it("offers every paper, and Fit beside the six scales", () => {
-    const v = sheets(opened(roomDoc()));
+    const v = sheetsView(exportOpened(roomDoc()));
     expect(v.paper).toBe("A4");
     expect(v.papers.map((p) => p.value)).toEqual(["A4", "A3", "A2", "A1", "Letter"]);
     expect(v.scale).toBe("");
@@ -88,33 +79,33 @@ describe("opening the view (AC-12)", () => {
 
 describe("paper and the general scale are the set's (AC-04)", () => {
   it("paper and scale are commands, and undo restores them", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     shell.ui({ type: "setSheetSetting", key: "paper", value: "A3" });
     expect(shell.doc().projectFields["paper"]?.value).toBe("A3");
-    expect(sheets(shell).paper).toBe("A3");
-    expect(sheets(shell).page).toEqual({ widthMm: 420, heightMm: 297 });
+    expect(sheetsView(shell).paper).toBe("A3");
+    expect(sheetsView(shell).page).toEqual({ widthMm: 420, heightMm: 297 });
     shell.ui({ type: "setSheetSetting", key: "generalScale", value: "100" });
-    expect(sheets(shell).scale).toBe("100");
-    expect(sheets(shell).sheets[0]?.scale).toBe(100);
+    expect(sheetsView(shell).scale).toBe("100");
+    expect(sheetsView(shell).sheets[0]?.scale).toBe(100);
     shell.key("z", meta);
-    expect(sheets(shell).scale).toBe("");
-    expect(sheets(shell).paper).toBe("A3");
+    expect(sheetsView(shell).scale).toBe("");
+    expect(sheetsView(shell).paper).toBe("A3");
     shell.ui({ type: "undo" });
-    expect(sheets(shell).paper).toBe("A4");
+    expect(sheetsView(shell).paper).toBe("A4");
     expect(shell.doc().projectFields).toEqual({});
     shell.key("z", { meta: true, shift: true });
-    expect(sheets(shell).paper).toBe("A3");
+    expect(sheetsView(shell).paper).toBe("A3");
   });
 
   it("Fit is no row at all", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     shell.ui({ type: "setSheetSetting", key: "generalScale", value: "100" });
     shell.ui({ type: "setSheetSetting", key: "generalScale", value: "" });
     expect(shell.doc().projectFields).toEqual({});
   });
 
   it("a value off the list is refused with the domain's reason", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     shell.ui({ type: "setSheetSetting", key: "generalScale", value: "37" });
     expect(shell.view().toast).toMatch(/^Scale must be 1:20/);
     expect(shell.doc().projectFields).toEqual({});
@@ -127,12 +118,12 @@ describe("paper and the general scale are the set's (AC-04)", () => {
     r.shell.ui({ type: "openExport" });
     r.remote({ type: "setProjectField", key: "paper", value: "A2" });
     r.remote({ type: "setProjectField", key: "generalScale", value: "75" });
-    expect(sheets(r.shell).paper).toBe("A2");
-    expect(sheets(r.shell).sheets[0]?.scale).toBe(75);
+    expect(sheetsView(r.shell).paper).toBe("A2");
+    expect(sheetsView(r.shell).sheets[0]?.scale).toBe(75);
   });
 
   it("they print where they belong, and Properties lists none of them: only the title block's and the studio's (sheetset.21)", () => {
-    const shell = opened(withCommands(roomDoc(), { type: "setProjectField", key: "paper", value: "A3" }));
+    const shell = exportOpened(withCommands(roomDoc(), { type: "setProjectField", key: "paper", value: "A3" }));
     shell.ui({ type: "closeExport" });
     expect(shell.view().projectFields).toHaveLength(13);
     expect(shell.view().projectFields?.map((f) => f.id)).not.toContain("project.paper");
@@ -146,78 +137,78 @@ describe("paper and the general scale are the set's (AC-04)", () => {
 
 describe("the status chip (AC-06)", () => {
   it('reads "whole plans" otherwise', () => {
-    expect(sheets(opened(twoLayouts())).status).toBe("Whole plans on every sheet");
+    expect(sheetsView(exportOpened(twoLayouts())).status).toBe("Whole plans on every sheet");
   });
 
   it("with every sheet unticked it has nothing to say: Save PDF's reason does", () => {
-    const shell = opened(twoLayouts());
+    const shell = exportOpened(twoLayouts());
     shell.ui({ type: "tickAllSheets", on: false });
-    expect(sheets(shell).status).toBe("");
-    expect(sheets(shell).saveReason).toBe("Tick a sheet to save a PDF");
+    expect(sheetsView(shell).status).toBe("");
+    expect(sheetsView(shell).saveReason).toBe("Tick a sheet to save a PDF");
     shell.ui({ type: "tickSheet", id: "auto/0", on: true });
-    expect(sheets(shell).status).toBe("Whole plans on every sheet");
+    expect(sheetsView(shell).status).toBe("Whole plans on every sheet");
   });
 
   it("status counts sheets showing part of the plan", () => {
-    const shell = opened(twoLayouts());
+    const shell = exportOpened(twoLayouts());
     shell.ui({ type: "setSheetSetting", key: "generalScale", value: "20" }); // 6.2 m at 1:20 on A4: 310 mm, in a 217 mm frame
-    expect(sheets(shell).sheets.map((s) => s.partOfPlan)).toEqual([true, true]);
-    expect(sheets(shell).status).toBe("2 show part of the plan");
+    expect(sheetsView(shell).sheets.map((s) => s.partOfPlan)).toEqual([true, true]);
+    expect(sheetsView(shell).status).toBe("2 show part of the plan");
     shell.command({ type: "setSheet", sheetId: "auto/1", inPdf: false });
-    expect(sheets(shell).status).toBe("1 shows part of the plan");
+    expect(sheetsView(shell).status).toBe("1 shows part of the plan");
   });
 
   it("and those with their own scale", () => {
-    const shell = opened(twoLayouts());
+    const shell = exportOpened(twoLayouts());
     shell.command({ type: "setSheet", sheetId: "auto/0", scale: 100 });
-    const [first, second] = sheets(shell).sheets;
+    const [first, second] = sheetsView(shell).sheets;
     expect([first?.scale, first?.ownScale]).toEqual([100, true]);
     expect([second?.scale, second?.ownScale]).toEqual([50, false]);
-    expect(sheets(shell).status).toBe("1 with their own scale");
+    expect(sheetsView(shell).status).toBe("1 with their own scale");
     shell.command({ type: "setSheet", sheetId: "auto/1", scale: 20 });
-    expect(sheets(shell).status).toBe("1 shows part of the plan · 2 with their own scale");
+    expect(sheetsView(shell).status).toBe("1 shows part of the plan · 2 with their own scale");
   });
 
   it("a framing past the edge shows part of the plan, and dragging it back doesn't", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     shell.command({ type: "setSheet", sheetId: "auto/0", cx: 3 });
-    expect(sheets(shell).sheets[0]?.partOfPlan).toBe(true);
+    expect(sheetsView(shell).sheets[0]?.partOfPlan).toBe(true);
     shell.command({ type: "setSheet", sheetId: "auto/0", cx: 0 });
-    expect(sheets(shell).sheets[0]?.partOfPlan).toBe(false);
+    expect(sheetsView(shell).sheets[0]?.partOfPlan).toBe(false);
   });
 });
 
 describe("Save PDF (AC-01, AC-03)", () => {
   it("Save PDF sends the sheets In PDF, in order", () => {
     const doc = titles(twoLayouts(), { type: "addState", opId: "g", name: "Guests" }, { type: "setSheet", sheetId: "auto/1", inPdf: false }, { type: "moveSheet", sheetId: "auto/2", index: 0 });
-    const shell = opened(doc);
-    expect(sheets(shell).canSave).toBe(true);
+    const shell = exportOpened(doc);
+    expect(sheetsView(shell).canSave).toBe(true);
     shell.ui({ type: "download", format: "pdf" });
     expect(shell.effectsOf("saveFile")[0]?.name).toBe("Untitled.pdf");
     const tags = savedPdf(shell).map(sheetTag);
     expect(tags).toEqual(["GUESTS  ·  scale 1:50", "LAYOUT  ·  scale 1:50"]);
-    expect(sheets(shell).sheets.map((s) => s.number)).toEqual([1, 2, null]);
+    expect(sheetsView(shell).sheets.map((s) => s.number)).toEqual([1, 2, null]);
   });
 
   it("stays open after saving", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     shell.ui({ type: "download", format: "pdf" });
-    expect(sheets(shell).canSave).toBe(true);
+    expect(sheetsView(shell).canSave).toBe(true);
   });
 
   it("with none, it's disabled, saying so", () => {
-    const shell = opened(withCommands(roomDoc(), { type: "setSheetsInPdf", on: false }));
-    expect(sheets(shell).canSave).toBe(false);
-    expect(sheets(shell).saveReason).toBe("Tick a sheet to save a PDF");
+    const shell = exportOpened(withCommands(roomDoc(), { type: "setSheetsInPdf", on: false }));
+    expect(sheetsView(shell).canSave).toBe(false);
+    expect(sheetsView(shell).saveReason).toBe("Tick a sheet to save a PDF");
     shell.ui({ type: "download", format: "pdf" });
     expect(shell.effectsOf("saveFile")).toEqual([]);
     shell.command({ type: "setSheetsInPdf", on: true });
-    expect(sheets(shell).canSave).toBe(true);
-    expect(sheets(shell).saveReason).toBeNull();
+    expect(sheetsView(shell).canSave).toBe(true);
+    expect(sheetsView(shell).saveReason).toBeNull();
   });
 
   it("uses the stored paper and scale", () => {
-    const shell = opened(withCommands(roomDoc(), { type: "setProjectField", key: "paper", value: "A3" }, { type: "setProjectField", key: "generalScale", value: "100" }));
+    const shell = exportOpened(withCommands(roomDoc(), { type: "setProjectField", key: "paper", value: "A3" }, { type: "setProjectField", key: "generalScale", value: "100" }));
     shell.ui({ type: "download", format: "pdf" });
     const [page] = savedPdf(shell);
     expect(page?.widthMm).toBe(420);
@@ -225,8 +216,8 @@ describe("Save PDF (AC-01, AC-03)", () => {
   });
 
   it("an unticked sheet's page is still there to look at, with no number", () => {
-    const shell = opened(withCommands(twoLayouts(), { type: "setSheet", sheetId: "auto/1", inPdf: false }));
-    const row = sheets(shell).sheets[1];
+    const shell = exportOpened(withCommands(twoLayouts(), { type: "setSheet", sheetId: "auto/1", inPdf: false }));
+    const row = sheetsView(shell).sheets[1];
     expect(row?.number).toBeNull();
     expect(row?.pages()).toHaveLength(1);
   });
@@ -236,31 +227,31 @@ describe("pages are built only when asked for (sheetset.27)", () => {
   beforeEach(resetPageBuilds);
 
   it("the view model builds none, whatever happens", () => {
-    const shell = opened(twoLayouts());
+    const shell = exportOpened(twoLayouts());
     shell.moveTo({ x: 1, y: 1 });
     shell.ui({ type: "setSheetSetting", key: "paper", value: "A3" });
-    expect(sheets(shell).sheets).toHaveLength(2);
+    expect(sheetsView(shell).sheets).toHaveLength(2);
     expect(pageBuilds()).toBe(0);
   });
 
   it("one page is built once per drawing, and an edit asks again", () => {
-    const shell = opened(twoLayouts());
-    const page = sheets(shell).sheets[0]?.pages()[0];
+    const shell = exportOpened(twoLayouts());
+    const page = sheetsView(shell).sheets[0]?.pages()[0];
     expect(pageBuilds()).toBe(1);
     shell.moveTo({ x: 1, y: 1 });
-    expect(sheets(shell).sheets[0]?.pages()[0]).toBe(page);
+    expect(sheetsView(shell).sheets[0]?.pages()[0]).toBe(page);
     expect(pageBuilds()).toBe(1);
     shell.command({ type: "setSheet", sheetId: "auto/1", title: "Evening" });
     expect(pageBuilds()).toBe(1);
-    expect(sheets(shell).sheets[0]?.pages()[0]).not.toBe(page);
+    expect(sheetsView(shell).sheets[0]?.pages()[0]).not.toBe(page);
     expect(pageBuilds()).toBe(2);
   });
 
   it("the rows are the same object from event to event", () => {
-    const shell = opened(twoLayouts());
-    const rows = sheets(shell).sheets;
+    const shell = exportOpened(twoLayouts());
+    const rows = sheetsView(shell).sheets;
     shell.moveTo({ x: 1, y: 1 });
-    expect(sheets(shell).sheets).toBe(rows);
+    expect(sheetsView(shell).sheets).toBe(rows);
   });
 });
 
@@ -274,7 +265,7 @@ describe("PNG and SVG of the plan", () => {
     shell.ui({ type: "openExport" });
     shell.ui({ type: "download", format });
     const save = shell.effectsOf("saveFile")[0];
-    expect(sheets(shell).canSave).toBe(true);
+    expect(sheetsView(shell).canSave).toBe(true);
     return format === "png" ? shell.effectsOf("rasterise")[0]?.page.primitives : save?.content.kind === "svg" ? save.content.primitives : undefined;
   };
 
@@ -291,12 +282,12 @@ describe("PNG and SVG of the plan", () => {
   });
 
   it("finishes stay this viewer's choice, for the images only, and an unknown value is ignored", () => {
-    const shell = opened(roomDoc());
-    expect(sheets(shell).finishes).toBe("with");
+    const shell = exportOpened(roomDoc());
+    expect(sheetsView(shell).finishes).toBe("with");
     shell.ui({ type: "setExport", field: "finishes", value: "without" });
-    expect(sheets(shell).finishes).toBe("without");
+    expect(sheetsView(shell).finishes).toBe("without");
     shell.ui({ type: "setExport", field: "finishes", value: "sometimes" });
-    expect(sheets(shell).finishes).toBe("without");
+    expect(sheetsView(shell).finishes).toBe("without");
     expect(shell.state.exportChoices["local"]).toEqual({ finishes: "without" });
   });
 });
@@ -322,7 +313,7 @@ describe("the view keeps the editor's keys off the plan (sheetset.14)", () => {
     expect(shell.doc()).toBe(doc);
     expect(shell.view().activeTool).toBe(tool);
     expect(shell.state.selection).toBe(selection);
-    expect(sheets(shell).canSave).toBe(true);
+    expect(sheetsView(shell).canSave).toBe(true);
     shell.ui({ type: "closeExport" });
     shell.key("Delete"); // the control: the same key does reach the plan now
     expect(shell.doc()).not.toBe(doc);

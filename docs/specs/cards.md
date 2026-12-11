@@ -23,7 +23,7 @@ at rest          hover (mouse)           drag                  click
 
 ## The plan
 
-At rest the card shows `cardPicture(doc, layout)`: the plan of the chosen layout (the first in `orderedStates` by default) at floor level (`floorView`), with no tags, dimensions, deck labels, marks or roof. Its long side is 1100 drawing units; it is kept per document and layout, as the view model rebuilds on every event. The panel draws it with `toSvg` into an `<img>` with no background.
+At rest the card shows `cardPicture(doc, layout)`: the plan of the chosen layout (the first in `orderedStates` by default) at floor level (`floorView`), with no tags, dimensions, deck labels, marks, roof or headroom lines. Its long side is 1100 drawing units; it is kept per document and layout, as the view model rebuilds on every event. The panel draws it with `toSvg` into an `<img>` with no background.
 
 The plan has its own style, `CARD_STYLE` in `packages/editor/src/view/card-look.ts`: the presentation style with lines wide enough for a card, and opening details never drawn. Each piece is filled by `cardPieceColour(kind)`: the material seen most from above in the kind's own 3D parts at its default size, found on a 16 × 16 grid over the piece where each cell takes its highest part. Wood is deepened to `#b98f63` so a table stands out on a wood floor; laminate is `#ecebe6`, plain `#e0e0de`, the other materials the 3D view's tops. A rug keeps its own fill. The colour is worked out once per kind. The canvas, the exports and `look` keep their own styles.
 

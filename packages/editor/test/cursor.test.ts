@@ -108,12 +108,12 @@ describe("the cursor per handle (AC-12)", () => {
     expect(drag(SOFA0(), null, P(2, 2.55), P(2.5, 2.55))).toBe("move");
     expect(drag(roomDoc(), null, P(6, 2), P(5.5, 2))).toBe("move");
     const door = withCommands(roomDoc(), { type: "addOpening", opId: "d", wall: wallBetween(roomDoc(), P(0, 0), P(6, 0)), kind: "swing", offset: 2.6, side: "left" });
-    expect(drag(door, null, P(3, 0), P(3.5, 0))).toBe("ew-resize");
+    expect(drag(door, null, P(3, 0), P(3.5, 0))).toBe("move"); // an opening's body moves it (opendrag.12)
     const h = withCommands(roomDoc(), { type: "addDimension", opId: "m", a: P(1, 1), b: P(4, 1), offset: 0.5 });
     expect(drag(h, null, P(2.5, 1.5), P(2.5, 1.9))).toBe("ns-resize");
   });
 
-  it("openings resize along their wall, dimensions across their line", () => {
+  it("an opening's body moves it and its end grips resize along its wall; dimensions resize across their line", () => {
     const base = roomDoc();
     const doors = withCommands(
       base,
@@ -121,8 +121,13 @@ describe("the cursor per handle (AC-12)", () => {
       { type: "addOpening", opId: "e", wall: wallBetween(base, P(6, 0), P(6, 4)), kind: "swing", offset: 1.6, side: "left" },
     );
     const shell = FakeShell.withDocument(doors);
-    expect(cursorAt(shell, P(3, 0.05))).toBe("ew-resize");
-    expect(cursorAt(shell, P(6, 2))).toBe("ns-resize");
+    expect(cursorAt(shell, P(3, 0.05))).toBe("move");
+    shell.ui({ type: "selectEntity", ref: { table: "openings", id: "d/d0" } });
+    expect(cursorAt(shell, P(2.6, 0))).toBe("ew-resize"); // its end grips
+    expect(cursorAt(shell, P(3.4, 0))).toBe("ew-resize");
+    expect(cursorAt(shell, P(3, 0.05))).toBe("move");
+    shell.ui({ type: "selectEntity", ref: { table: "openings", id: "e/d0" } });
+    expect(cursorAt(shell, P(6, 1.6))).toBe("ns-resize");
     const h = FakeShell.withDocument(withCommands(roomDoc(), { type: "addDimension", opId: "m", a: P(1, 1), b: P(4, 1), offset: 0.5 }));
     expect(cursorAt(h, P(2.5, 1.5))).toBe("ns-resize");
     const d = FakeShell.withDocument(withCommands(roomDoc(), { type: "addDimension", opId: "m", a: P(1, 0.5), b: P(2.5, 2.5), offset: 0.5 }));

@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { execute, unwrap, type Command, type Document } from "@fm/domain";
+import type { Command, Document } from "@fm/domain";
 import { areaTagLayout } from "../src/view/area-tags";
-import { roomDoc } from "./builders";
+import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
 
 // An area's Properties (areas.07): name, width and depth editable, its m² read only and the tag's own.
 
-const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const KITCHEN: Command = { type: "addArea", opId: "k", at: { x: 2, y: 2 }, w: 3, d: 2.4, name: "Kitchen" };
 
-function selected(doc: Document = run(roomDoc(), KITCHEN)): FakeShell {
+function selected(doc: Document = withCommands(roomDoc(), KITCHEN)): FakeShell {
   const shell = FakeShell.withDocument(doc);
   shell.state = { ...shell.state, selection: [{ table: "areas", id: "k/a0" }] };
   return shell;
@@ -36,7 +35,7 @@ describe("an area's Properties", () => {
   });
 
   it("a blank name shows as Area", () => {
-    const shell = selected(run(roomDoc(), KITCHEN, { type: "setArea", areaId: "k/a0", name: "" }));
+    const shell = selected(withCommands(roomDoc(), KITCHEN, { type: "setArea", areaId: "k/a0", name: "" }));
     expect(fields(shell).name).toBe("");
     expect(areaTagLayout(shell.doc(), "k/a0", shell.state.camera, "s0")?.lines[0]?.text).toBe("Area");
   });

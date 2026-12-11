@@ -69,7 +69,7 @@ describe("stair kinds", () => {
     expect(canSwitchKind("stair", "openStair")).toBe(true);
   });
 
-  it("the ship's ladder, the alternating tread and the rung ladder are stair kinds with their own rules and sizes (stairs step 12)", () => {
+  it("the ship's ladder, the alternating tread and the rung ladder are stair kinds with their own rules and sizes", () => {
     const rows: [kind: string, label: string, body: StairBody, w: number, d: number][] = [
       ["shipsLadder", "Ship's ladder", "ship", 0.6, 1.1],
       ["alternatingTread", "Alternating tread", "alternating", 0.6, 1.12],

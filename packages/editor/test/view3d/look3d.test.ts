@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, motifDefaults, unwrap, type Command, type Document } from "@fm/domain";
+import { emptyDocument, motifDefaults, type Command, type Document } from "@fm/domain";
 import { DEFAULT_ANGLES, shellBounds } from "../../src/view3d/camera3d";
 import { hiddenWalls } from "../../src/view3d/hidden";
 import { view3dItems } from "../../src/view3d/items";
@@ -11,11 +11,9 @@ import { labelledDoc, roomDoc, wallBetween, withCommands } from "../builders";
 // Claude's look in 3D (heights.20, .32, decks.07; real3d.11): the editor gives the faces, the camera and the caption;
 // the MCP draws them with raster3d.
 
-const ok = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
-
 describe("lookScene3d", () => {
   it("lists a deck's faces: the loft's top in the deck colour at its corners; carries the bounds and the angles", () => {
-    const doc = ok(roomDoc(), { type: "addDeck", opId: "l", preset: "loft", at: { x: 3, y: 2 } });
+    const doc = withCommands(roomDoc(), { type: "addDeck", opId: "l", preset: "loft", at: { x: 3, y: 2 } });
     const scene = lookScene3d(doc, "s0", DEFAULT_ANGLES);
     if ("refused" in scene) throw new Error(scene.refused);
     const bounds = shellBounds(doc);
@@ -32,7 +30,7 @@ describe("lookScene3d", () => {
 
   it("picks the state: the lift bed's faces are high by Day and low at Night", () => {
     const place = (opId: string, kind: string, x: number, y: number): Command => ({ type: "placeObject", linked: false, deck: null, opId, state: "s0", object: { kind }, at: { x, y } });
-    const doc = ok(roomDoc(), place("t", "desk", 3, 3.9), place("l", "liftBed", 3, 3.9), { type: "addState", opId: "n", name: "Night" },
+    const doc = withCommands(roomDoc(), place("t", "desk", 3, 3.9), place("l", "liftBed", 3, 3.9), { type: "addState", opId: "n", name: "Night" },
       { type: "placeObject", linked: false, deck: null, opId: "l2", state: "n/s0", object: { existing: "l/o0" }, at: { x: 3, y: 3.9 }, config: "down" });
     const bedTop = (state: string): number => {
       const scene = lookScene3d(doc, state, DEFAULT_ANGLES);
@@ -66,7 +64,7 @@ describe("lookScene3d", () => {
   });
 
   it("draws finishes (look has no switch): a planks room's floor face in its colour with its lines", () => {
-    const doc = ok(labelledDoc(), { type: "setFinish", id: "L1", finish: motifDefaults("planks") });
+    const doc = withCommands(labelledDoc(), { type: "setFinish", id: "L1", finish: motifDefaults("planks") });
     const scene = lookScene3d(doc, "s0", DEFAULT_ANGLES);
     if ("refused" in scene) throw new Error(scene.refused);
     const floor = scene.faces.find((f) => f.owner.startsWith("floor/") && f.color === motifDefaults("planks").colour);
@@ -77,11 +75,11 @@ describe("lookScene3d", () => {
   const surroundings = (doc: Document, value: string): Document => withCommands(doc, { type: "setProjectField", key: "surroundings", value });
 
   it("no row: lookScene3d's faces, bounds and background equal today's (AC-01)", () => {
-    const doc = ok(roomDoc(), { type: "placeObject", linked: false, deck: null, opId: "t", state: "s0", object: { kind: "desk" }, at: { x: 3, y: 3.6 } });
+    const doc = withCommands(roomDoc(), { type: "placeObject", linked: false, deck: null, opId: "t", state: "s0", object: { kind: "desk" }, at: { x: 3, y: 3.6 } });
     for (const d of [doc, surroundings(surroundings(doc, "outside"), "")]) {
       const scene = lookScene3d(d, "s0", DEFAULT_ANGLES);
       if ("refused" in scene) throw new Error(scene.refused);
-      expect(scene.faces).toEqual(sceneFaces({ items: view3dItems(d, "s0", null, new Set(), true), hidden: hiddenWalls(d, 225) }));
+      expect(scene.faces).toEqual(sceneFaces({ items: view3dItems(d, "s0", { finishes: true }), hidden: hiddenWalls(d, 225) }));
       expect(scene.bounds).toEqual(shellBounds(d));
       expect([scene.background, scene.edge, scene.caption]).toEqual([STYLE_3D.background, STYLE_3D.edge, CAPTION]);
     }

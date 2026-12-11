@@ -2,12 +2,13 @@ import { err, ok } from "@fm/protocol";
 import { newOpeningId } from "./created-ids";
 import type { EntityKey } from "@fm/protocol";
 import { domainError, topologyMessage } from "../errors";
-import { OPENING_KINDS, dressingRefusal, isOpeningKind, isSheer, type OpeningKind, type Sheer } from "../kinds";
+import { OPENING_KINDS, TO_CEILING_DRESSING, dressingRefusal, isOpeningKind, isSheer, toCeilingRefusal, type OpeningKind, type Sheer } from "../kinds";
 import { isOpeningWidth, type Document, type Opening } from "../model";
 import { diffPatch } from "../patch";
 import { isFiniteNumber, isValidId } from "../shape";
-import { openingHeightsFor } from "../queries/openings";
-import { defaultOpeningHeights, wallRange } from "../queries/vertical";
+import { ceilingOffHead } from "../queries/opening-outline";
+import { openingDefaults, openingHeightsFor } from "../queries/openings";
+import { wallRange } from "../queries/vertical";
 import { validateDocument } from "../validate";
 import { lockWall } from "./column-lock";
 import { MAX_OP_ID_LENGTH, opIdUsed } from "./op-ids";
@@ -41,9 +42,11 @@ function fieldError(o: Opening): string | null {
   if (o.side !== "left" && o.side !== "right") return "Invalid side";
   if (o.hinge !== "a" && o.hinge !== "b") return "Invalid hinge";
   if (typeof o.glazed !== "boolean") return "Invalid glazing";
-  if (!isFiniteNumber(o.sill) || !isFiniteNumber(o.head)) return "Invalid height";
+  if (!isFiniteNumber(o.sill) || (!isFiniteNumber(o.head) && o.head !== "ceiling")) return "Invalid height";
   if (o.sheer !== undefined && !isSheer(o.sheer)) return "Invalid sheer curtain";
   if ((o.sheer !== undefined || o.shutterBox !== undefined) && !OPENING_KINDS[o.kind].dressings) return dressingRefusal(o.kind);
+  if (o.head === "ceiling" && !OPENING_KINDS[o.kind].toCeiling) return toCeilingRefusal(o.kind);
+  if (o.head === "ceiling" && (o.sheer !== undefined || o.shutterBox !== undefined)) return TO_CEILING_DRESSING;
   return null;
 }
 
@@ -79,7 +82,8 @@ function finish(doc: Document, before: Opening | undefined, after: Opening): Com
 
 /**
  * A new opening `${opId}/d0`; width defaults to the kind's, side to left, hinge to a, glazed to false, and the sill and
- * head not given to the floor's defaults on its wall (sills.01, `defaultOpeningHeights`).
+ * head not given to the floor's defaults under the lowest ceiling over its own span (sills.01, attic.29,
+ * `openingDefaults`): a wall too low for it is refused by I12.
  */
 export function addOpening(doc: Document, cmd: CommandOf<"addOpening">): CommandResult {
   if (!isValidId(cmd.opId) || cmd.opId.length > MAX_OP_ID_LENGTH) return err(domainError("invalidInput", "Invalid operation ID"));
@@ -90,16 +94,21 @@ export function addOpening(doc: Document, cmd: CommandOf<"addOpening">): Command
   if (!isOpeningKind(cmd.kind)) return err(domainError("invalidInput", "Unknown opening kind"));
   const range = wallRange(doc, cmd.wall);
   if (!range) return err(domainError("notFound", "Wall not found"));
+  const width = cmd.width ?? OPENING_KINDS[cmd.kind].width.default;
+  // At the wall's own base this is always the floor's defaults; the type still allows a refusal and a missing wall.
+  const defaults = openingDefaults(doc, cmd.wall, cmd.kind, range.bottom, { from: cmd.offset, to: cmd.offset + width });
+  if (defaults === null) return err(domainError("notFound", "Wall not found"));
+  if ("refused" in defaults) return err(domainError("invalidInput", defaults.refused));
   return finish(doc, undefined, dressed({
     id: newOpeningId(cmd.opId),
     wall: cmd.wall,
     kind: cmd.kind,
     offset: cmd.offset,
-    width: cmd.width ?? OPENING_KINDS[cmd.kind].width.default,
+    width,
     side: cmd.side ?? "left",
     hinge: cmd.hinge ?? "a",
     glazed: cmd.glazed ?? false,
-    ...defaultOpeningHeights(OPENING_KINDS[cmd.kind].fromFloor, range.top - range.bottom),
+    ...defaults,
     ...(cmd.sill === undefined ? {} : { sill: cmd.sill }),
     ...(cmd.head === undefined ? {} : { head: cmd.head }),
   }, cmd.sheer, cmd.shutterBox));
@@ -112,7 +121,7 @@ export function moveOpening(doc: Document, cmd: CommandOf<"moveOpening">): Comma
 }
 
 /**
- * Changes any of kind, width, side, hinge, glazed, sill and head; the fields a kind ignores are kept (spec: openings). A new kind with
+ * Changes any of kind, offset, width, side, hinge, glazed, sill and head; the fields a kind ignores are kept (spec: openings). A new kind with
  * no width clamps the width into the kind's range, keeping the opening's centre (openkinds.06); validation then refuses
  * a clamped opening that leaves its wall or meets another one. A width given outside the kind's range is refused.
  */
@@ -120,9 +129,15 @@ export function setOpening(doc: Document, cmd: CommandOf<"setOpening">): Command
   const o = isValidId(cmd.openingId) ? doc.openings[cmd.openingId] : undefined;
   if (!o) return err(domainError("notFound", "Opening not found"));
   const kind = cmd.kind ?? o.kind;
-  const clamped = cmd.width === undefined && kind !== o.kind && isOpeningKind(kind) ? clampedSpan(o, kind) : { offset: o.offset, width: cmd.width ?? o.width };
-  // Between a door or doorway and a window the head stays and the sill takes the new kind's (sills.07).
-  const switched = isOpeningKind(kind) ? openingHeightsFor(o, kind) : o;
+  // An offset and a width together move one end, the other kept (opendrag.06); a new kind with neither clamps about the centre.
+  const clamped = cmd.width === undefined && cmd.offset === undefined && kind !== o.kind && isOpeningKind(kind) ? clampedSpan(o, kind) : { offset: cmd.offset ?? o.offset, width: cmd.width ?? o.width };
+  // A To ceiling window switched to a kind that can't follow the ceiling takes its off head first (gablewin.12), as a
+  // switch drops a dressing; then, between a door or doorway and a window, the head stays and the sill takes the new
+  // kind's (sills.07).
+  const leaves = o.head === "ceiling" && isOpeningKind(kind) && !OPENING_KINDS[kind].toCeiling;
+  const base = leaves ? { ...o, head: ceilingOffHead(doc, o.id) ?? o.sill } : o;
+  const heights = isOpeningKind(kind) ? openingHeightsFor(base, kind) : base;
+  const switched = "refused" in heights ? base : heights; // no height given: never refused
   // A kind that takes no dressing drops the window's (hangings.04): a window switched to a door loses its curtain.
   const keeps = isOpeningKind(kind) && OPENING_KINDS[kind].dressings;
   if (!keeps && isOpeningKind(kind) && ((cmd.sheer !== undefined && cmd.sheer !== "none") || cmd.shutterBox === true)) return err(domainError("invalidInput", dressingRefusal(kind))); // asked for, not dropped

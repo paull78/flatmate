@@ -81,12 +81,12 @@ function markedHoles(doc: Document, selected: string, hovered: string | null, st
 }
 
 /** Over the pieces: the dashed outlines of decks wholly above the cut, and the guards the level shows (guards-layer.ts). */
-export const overheadsLayer = memoLast((doc: Document, level: Level, style: PlanStyle, selected: string, hoveredHole: string | null): readonly Primitive[] => [
+export const overheadsLayer = memoLast((doc: Document, level: Level, style: PlanStyle, selected: string, hoveredHole: string | null, layout: string | null): readonly Primitive[] => [
   ...classified(doc, level, selected).flatMap(({ deck, relation, picked }) =>
     relation === "above" ? slabEdges(deck, outline(style, picked), style.deck.line.width, "butt", style.deck.dash) : [],
   ),
   ...markedHoles(doc, selected, hoveredHole, style),
-  ...guardPrimitives(doc, level, style),
+  ...guardPrimitives(doc, level, style, layout),
 ]);
 
 /**

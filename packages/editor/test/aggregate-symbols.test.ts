@@ -10,6 +10,7 @@ import { floorView } from "../src/view/plan-view";
 import type { Primitive } from "../src/view/scene-types";
 import { insetOf } from "../src/view/symbols/lines";
 import { reach } from "./object-look-helpers";
+import { layoutOf } from "./kit";
 
 // An aggregate draws exactly the lines of its table plus loose chairs fully tucked at the same poses (AC-04, seating.15):
 // the chair's own symbol clipped by the table, as a loose tucked chair's is, from one owner of the poses.
@@ -17,12 +18,6 @@ import { reach } from "./object-look-helpers";
 const SETS = ["seatedDining", "seatedRound", "deskSet"] as const;
 const AT: Point = { x: 3, y: 3.5 };
 const TURN = 30;
-
-function layoutOf(kind: string, w: number, d: number): AggregateLayout {
-  const layout = aggregateLayout(kind, w, d);
-  if (!layout) throw new Error(`${kind} is not an aggregate`);
-  return layout;
-}
 
 type Piece = { kind: string; config: string; w: number; d: number; at: Point; rotation: number };
 

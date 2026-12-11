@@ -28,3 +28,9 @@ export function layoutIds(listing: unknown): string[] {
   const layouts = isRecord(listing) && Array.isArray(listing.layouts) ? listing.layouts : [];
   return layouts.flatMap((s: unknown) => (isRecord(s) && typeof s.id === "string" ? [s.id] : []));
 }
+
+/** A value's array, or [] for anything else. */
+export const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+/** A plain value's key, or undefined when the value is not an object. */
+export const jsonField = (v: unknown, key: string): unknown => (typeof v === "object" && v !== null ? Reflect.get(v, key) : undefined);

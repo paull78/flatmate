@@ -10,6 +10,7 @@ import { STYLE_3D, type Style3d } from "./style";
 import { surroundingsRow } from "./surroundings";
 import type { Angles3d, Bounds3, Camera3dView, Face3d } from "./types";
 import { roofFaces } from "./roof-faces";
+import { structureFaces } from "./structure-faces";
 
 /**
  * What Claude's 3D look draws (real3d.11): the faces, the box the camera frames and its view, the colours; never pixels.
@@ -50,7 +51,7 @@ export function lookScene3d(
   if (!s) return { refused: `No layout state has the id ${state}` };
   const surroundings = surroundingsRow(doc); // null: None, today's picture
   const around = surroundings ? aroundShell(surroundings.row, shell, { trailer: trailerOf(doc), doors: outsideDoors(doc) }, style) : null; // as the panel's scene has it
-  const all = view3dItems(doc, state, null, new Set(), true, roof); // finishes always: look has no switch; smoke ways through the roof with it (chimney.05)
+  const all = view3dItems(doc, state, { finishes: true, roof }); // finishes always: look has no switch; smoke ways through the roof with it (chimney.05)
   const items = lofts ? all : withoutLofts(doc, all); // the Lofts switch's picture (camera3d.50)
   const roofed = roof && roofOf(doc).shape !== "flat"; // as the panel's Roof switch: the roof over every wall (roofs.13)
   // Under a flat ceiling `roof` is the Outside switch: every wall, no roof (inherit step 07).
@@ -60,7 +61,7 @@ export function lookScene3d(
   const view: Camera3dView = { ...seen, pivot: at, zoom, projection };
   const turned = at !== null || zoom !== 1 ? `; turning round (${m(at?.x ?? (bounds.min.x + bounds.max.x) / 2)}, ${m(at?.y ?? (bounds.min.y + bounds.max.y) / 2)}), zoom ${zoom.toFixed(1)}` : "";
   const hiddenLofts = lofts ? "" : "; the lofts hidden";
-  const house = sceneFaces({ items, hidden: roof ? new Set() : hiddenWalls(doc, camera3d(bounds, view)), ...(roofed ? { roof: roofFaces(doc, style, true) } : {}), ...(around?.trailer ? { trailer: around.trailer } : {}) }, style); // its trailer last
+  const house = sceneFaces({ items, hidden: roof ? new Set() : hiddenWalls(doc, camera3d(bounds, view)), structure: structureFaces(doc, style), ...(roofed ? { roof: roofFaces(doc, style, true) } : {}), ...(around?.trailer ? { trailer: around.trailer } : {}) }, style); // its trailer last
   const faces = around ? [...around.ground, ...house] : house; // the ground first, as the panel draws it
   // Named, so Claude doesn't read the ground as drawing content (surroundings.15).
   const named = surroundings ? `; round it, the ${surroundings.label} surroundings, not part of the drawing` : "";

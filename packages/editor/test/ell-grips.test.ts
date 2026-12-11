@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { rotateAbout, type Command, type Document, type EntityRef } from "@fm/domain";
+import { rotateAbout, type Document, type EntityRef } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import type { EditorState } from "../src/state";
 import { hitTest } from "../src/tools/hit-test";
 import { handles, type Handle } from "../src/view/handles";
 import { localState, roomDoc, withCommands } from "./builders";
 import { FakeHost } from "./fake-shell";
+import { cornerDesk } from "./kit";
 
-// An `L` piece's grips (catalog.12, step 07): the back and left side grips on their sides' middles, the right grip on
+// An `L` piece's grips (catalog.12): the back and left side grips on their sides' middles, the right grip on
 // the middle of the back arm's right end, the front grip on the middle of the left arm's front end, the rotation grip
 // 24 px beyond the front grip, and an arm grip on the middle of each arm's inner edge, its normal into the empty
 // quarter. The corner desk is 1.60 × 1.20 with arms 0.60. In footprint space (x −0.8…0.8, y −1.2 front … 0 back) the
 // empty quarter is x −0.2…0.8, y −1.2…−0.6.
 
 const ZOOM = 80;
-const place = (at: Point, rotation: number): Command => ({ type: "placeObject", deck: null, opId: "k", state: "s0", object: { kind: "cornerDesk" }, at, rotation });
 const near = (p: Point) => ({ x: expect.closeTo(p.x, 9), y: expect.closeTo(p.y, 9) });
 
 function selecting(doc: Document, selection: EntityRef[]): EditorState {
@@ -53,14 +53,14 @@ describe("an L piece's grips (catalog.12)", () => {
     [0, { x: 3, y: 3.9 }], // x 2.2–3.8, y 2.7–3.9
     [90, { x: 0.1, y: 2 }], // its back on the left wall: x 0.1–1.3, y 1.2–2.8
   ])("at %i°: side grips at the arm ends, rotation beyond the front grip, arm grips on the inner edges, none in the empty quarter", (rotation, at) => {
-    const doc = withCommands(roomDoc(), place(at, rotation));
+    const doc = withCommands(roomDoc(), cornerDesk(at, rotation));
     const hs = grips(handles(selecting(doc, [{ table: "placements", id: "k/p0" }]), doc));
     expect(hs).toEqual(expected(at, rotation));
     expect(hs.filter((h) => inQuarter(h.at, at, rotation))).toEqual([]);
   });
 
   it("a hit near an arm grip, on the piece's body, picks the arm grip", () => {
-    const doc = withCommands(roomDoc(), place({ x: 3, y: 3.9 }, 0));
+    const doc = withCommands(roomDoc(), cornerDesk({ x: 3, y: 3.9 }, 0));
     const state = selecting(doc, [{ table: "placements", id: "k/p0" }]);
     expect(hitTest(state, { x: 3.3, y: 3.33 })?.handle).toEqual({ kind: "armGrip", placementId: "k/p0", arm: "back" });
     expect(hitTest(state, { x: 2.77, y: 3 })?.handle).toEqual({ kind: "armGrip", placementId: "k/p0", arm: "left" });

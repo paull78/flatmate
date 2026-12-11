@@ -7,16 +7,10 @@ import { sheetPages, type SheetPage } from "../src/export/sheet";
 import { PRESENTATION_STYLE } from "../src/view/plan-style";
 import type { Primitive } from "../src/view/scene-types";
 import { roomDoc, withCommands } from "./builders";
-import { FakeHost } from "./fake-shell";
+import { datedHost } from "./kit";
 
 // Placed dimensions on paper (dims.09, dims.19, dims.20; AC-10, AC-11, AC-12): the presentation style's sizes in
 // paper millimetres, the fit and centring that take in the dimension line, and the overflow rule at the export scale.
-
-function host(): FakeHost {
-  const h = new FakeHost();
-  h.today = () => "2026-10-13";
-  return h;
-}
 
 /** roomDoc's bottom outer face (−0.1 to 6.1 at y −0.1), measured right to left, its line 1 m below the wall. */
 const bottom = (offset = 1): Document => withCommands(roomDoc(), { type: "addDimension", opId: "m", a: { x: 6.1, y: -0.1 }, b: { x: -0.1, y: -0.1 }, offset });
@@ -24,7 +18,7 @@ const bottom = (offset = 1): Document => withCommands(roomDoc(), { type: "addDim
 const short = (length: number): Document => withCommands(roomDoc(), { type: "addDimension", opId: "s", a: { x: 4, y: 2 }, b: { x: 4 - length, y: 2 }, offset: 0.5 });
 
 function pageOf(doc: Document, scale: number | "fit"): SheetPage {
-  const page = sheetPages(doc, { projectName: "Flat", paper: "A4", scale, host: host(), finishes: true })?.pages[0];
+  const page = sheetPages(doc, { projectName: "Flat", paper: "A4", scale, host: datedHost(), finishes: true })?.pages[0];
   if (!page) throw new Error("no page");
   return page;
 }
@@ -79,7 +73,7 @@ describe("a dimension on paper (AC-10)", () => {
   });
 
   it("the fit and centring include a line 1 m outside the walls", () => {
-    const sheet = sheetPages(bottom(), { projectName: "Flat", paper: "A4", scale: "fit", host: host(), finishes: true });
+    const sheet = sheetPages(bottom(), { projectName: "Flat", paper: "A4", scale: "fit", host: datedHost(), finishes: true });
     const page = sheet?.pages[0];
     if (!sheet || !page) throw new Error("no page");
     expect(sheet.scale).toBe(50);
@@ -98,9 +92,9 @@ describe("a dimension on paper (AC-10)", () => {
   it("a dimension can change the fit scale", () => {
     // Offset 5: the line at y −5.1, so the drawn plan is 6.2 × 9.2 m, 184 mm tall at 1:50, past A4's 190 with the inset.
     const doc = bottom(5);
-    expect(sheetPages(doc, { projectName: "Flat", paper: "A4", scale: "fit", host: host(), finishes: true })?.scale).toBe(75);
+    expect(sheetPages(doc, { projectName: "Flat", paper: "A4", scale: "fit", host: datedHost(), finishes: true })?.scale).toBe(75);
     // A scale asked for still draws at that scale: the frame shows what it shows (sheetset.17).
-    expect(sheetPages(doc, { projectName: "Flat", paper: "A4", scale: 50, host: host(), finishes: true }).scale).toBe(50);
+    expect(sheetPages(doc, { projectName: "Flat", paper: "A4", scale: 50, host: datedHost(), finishes: true }).scale).toBe(50);
   });
 });
 
@@ -133,7 +127,7 @@ describe("overflow at the export scale (AC-11)", () => {
 describe("every layout prints its dimensions (AC-12)", () => {
   it("every layout's page prints the dimension", () => {
     const doc = withCommands(bottom(), { type: "renameState", stateId: "s0", name: "Day" }, { type: "addState", opId: "n", name: "Night" });
-    const pages = sheetPages(doc, { projectName: "Flat", paper: "A4", scale: "fit", host: host(), finishes: true })?.pages ?? [];
+    const pages = sheetPages(doc, { projectName: "Flat", paper: "A4", scale: "fit", host: datedHost(), finishes: true })?.pages ?? [];
     expect(pages).toHaveLength(2);
     for (const page of pages) expect(texts(page, "6.20")).toHaveLength(1);
   });

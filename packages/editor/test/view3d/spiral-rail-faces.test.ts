@@ -26,7 +26,7 @@ const room = (...more: Command[]): Document => withCommands(
 );
 const place: Command = { type: "placeObject", opId: "s", state: "s0", object: { kind: "spiralStair" }, at: { x: 3.6, y: 1.5 }, rotation: 90, deck: null, reaches: LOFT };
 const pieceOf = (doc: Document, selected: readonly string[] = []): PieceItem => {
-  const item = view3dItems(doc, "s0", null, new Set(selected), false).find((i): i is PieceItem => i.item === "piece");
+  const item = view3dItems(doc, "s0", { selection: new Set(selected) }).find((i): i is PieceItem => i.item === "piece");
   if (!item) throw new Error("no piece");
   return item;
 };

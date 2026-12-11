@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { EditorSession } from "../src/session";
-import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer } from "./harness";
+import { createTools, type DrawingTools } from "../src/tools";
+import { TestServer, ok } from "./harness";
 
-// set_opening takes offset (mcp step 09, AC-15, mcp.07): a door or window moves along its wall and keeps its id; with
+// set_opening takes offset (AC-15, mcp.07): a door or window moves along its wall and keeps its id; with
 // other fields, every change applies or none does.
 
 const sessions: EditorSession[] = [];
@@ -14,10 +14,6 @@ afterEach(() => {
 type Opening = { id: string; offset: number; width: number };
 type Wall = { id: string; length: number; openings?: Opening[] };
 
-function ok(r: Reply): string {
-  expect(r.isError, r.text).toBe(false);
-  return r.text;
-}
 async function wallOf(tools: DrawingTools, id: string): Promise<Wall | undefined> {
   return (JSON.parse(ok(await tools.getDrawing({}))).walls as Wall[]).find((w) => w.id === id);
 }

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { anchorAt, emptyDocument, execute, rectangleRoom, unwrap, type Command, type Document } from "@fm/domain";
+import { anchorAt, emptyDocument, rectangleRoom, type Command, type Document } from "@fm/domain";
 import { camera3d, lookScene3d, shellBounds, STYLE_3D } from "@fm/editor";
 import { look3dPixels } from "../src/look3d-png";
 import { rgb } from "./pictures";
+import { run } from "./harness";
 
 // Look in 3D through a hole (stairwell.09; AC-12): straight down over the cabin, the pixel at the notch's centre at the
 // loft's top shows the ladder rising through it, not the loft's oak; with no ladder, no oak either.
 
-const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const cabin = (): Document => run(emptyDocument(), ...rectangleRoom({ x: 0, y: 0 }, 4, 3, "cabin"), { type: "setCeiling", height: 3.05 },
   { type: "addDeck", opId: "loft", preset: "loft", at: { x: 1.1, y: 1.5 }, w: 2, d: 2.8, top: 2.15 },
   { type: "addDeckHole", opId: "notch", deck: "loft/k0", at: { x: 1.75, y: 2.575 }, w: 0.7, d: 0.65 });

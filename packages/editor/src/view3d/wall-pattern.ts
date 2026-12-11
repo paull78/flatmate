@@ -1,10 +1,11 @@
-import type { Finish, Plane } from "@fm/domain";
+import { heightOnPlane, type Finish, type Plane } from "@fm/domain";
+import { underProfile } from "./raised-clip";
 import type { Point } from "@fm/protocol";
 import { finishGeometry, mixColour, patternShows } from "../view/finish/geometry";
-import { clipRing, heightOn, mix2 } from "./ceiling-clip";
+import { clipRing, mix2 } from "./ceiling-clip";
 import { MIN_SPACING_3D } from "./pattern-faces";
 import { orient } from "./prism";
-import type { Face3d, Line3d, Point3 } from "./types";
+import type { Face3d, Line3d, Point3, Raised } from "./types";
 
 // A wall side's pattern in 3D (surfaces step 07): the face's region in its own (s, z) frame, laid up from the floor's
 // 0.00 and along from the side's left end as you face it, tiled by the floor's one tiler (finishes.13) and lifted 1 mm
@@ -32,7 +33,7 @@ const SHADED = 0.87;
  * their own without outlines, in the finish's colours, shaded like the face when `shaded`. None when the pattern is finer
  * than the 3D limit (one for every surface, surfaces.12), too fine, or plain.
  */
-export function sidePattern(owner: string, frame: SideFrame, region: SideRegion, finish: Finish, planes: readonly Plane[] | null, shaded: boolean, lift: number): { lines: Line3d[]; shapes: Face3d[] } {
+export function sidePattern(owner: string, frame: SideFrame, region: SideRegion, finish: Finish, planes: readonly Plane[] | null, shaded: boolean, lift: number, raised: readonly Raised[] = []): { lines: Line3d[]; shapes: Face3d[] } {
   if (region.ring.length < 3) return { lines: [], shapes: [] };
   // u runs from the side's left end as you face it, toward your right: right = (−n.y, n.x).
   const sign = frame.along.x * -frame.n.y + frame.along.y * frame.n.x >= 0 ? 1 : -1;
@@ -42,7 +43,8 @@ export function sidePattern(owner: string, frame: SideFrame, region: SideRegion,
   const sOf = (u: number): number => s0 + sign * u;
   const xyOf = (u: number): Point => ({ x: frame.origin.x + frame.along.x * sOf(u), y: frame.origin.y + frame.along.y * sOf(u) });
   let ring: Point[] = region.ring.map(toUV);
-  for (const q of planes ?? []) ring = clipRing(ring, (p) => p.y - heightOn(q, xyOf(p.x)), mix2); // under the ceiling
+  if (planes && raised.length > 0) ring = underProfile(ring, (p) => p.x, (p) => p.y, xyOf, mix2, planes, raised)[0] ?? []; // under the ceiling with its dormers (dormers.12)
+  else for (const q of planes ?? []) ring = clipRing(ring, (p) => p.y - heightOnPlane(q, xyOf(p.x)), mix2); // under the ceiling
   if (ring.length < 3) return { lines: [], shapes: [] };
   const g = finishGeometry(ring, region.holes.map((h) => h.map(toUV)), finish);
   if (g.tooFine || !patternShows(g, MIN_SPACING_3D)) return { lines: [], shapes: [] };

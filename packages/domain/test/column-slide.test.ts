@@ -2,25 +2,14 @@ import { describe, expect, it } from "vitest";
 import { columnOf } from "../src/column-checks";
 import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
-import type { DomainError } from "../src/errors";
 import type { Document } from "../src/model";
 import { validateDocument } from "../src/validate";
-import { docOf, withOpening } from "./helpers";
+import { docOf, withOpening, run, refused } from "./helpers";
 
 // setColumn on a column in a wall's line (pillars.13, .25; AC-14, AC-16): it slides along the line through its
 // neighbours' far joints, the halves stretching, every opening keeping its place in the world.
 
 type P = { x: number; y: number };
-const run = (doc: Document, cmd: Command): Document => {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-};
-const refused = (doc: Document, cmd: Command): DomainError => {
-  const r = execute(doc, cmd);
-  if (r.ok) throw new Error("expected a refusal");
-  return r.error;
-};
 const joint = (doc: Document, id: string): P => {
   const j = doc.joints[id];
   if (!j) throw new Error(`no joint ${id}`);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { jointAt } from "@fm/editor/testing";
-import { roofWindowView, validateDocument, type Command, type Document } from "@fm/domain";
-import { Net, sharedRoom, type Client } from "./net";
+import { roofWindowView, type Command, type Document } from "@fm/domain";
+import { Net, sharedRoom, type Client, run, expectConverged } from "./net";
 
 // Roof windows with two editors and the real server (roofwin.14, .19, AC-09). Both edits run before either client hears
 // from the server; `first` reaches it first. The shared room is 6 × 4 m on centrelines (outer box −0.1…6.1 × −0.1…4.1),
@@ -9,20 +9,12 @@ import { Net, sharedRoom, type Client } from "./net";
 // together are caught by the server's whole-document check: the second is refused as invalid, "A roof window would
 // not fit".
 
-const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
 const EDGE: Command = { type: "addRoofWindow", opId: "edge", at: { x: 5.71, y: 2 }, w: 0.78, l: 1.18 }; // flush with the box's right side, x 6.1
 
 async function race(net: Net, first: Client, second: Client): Promise<void> {
   first.pump();
   second.pump();
   await net.settle();
-}
-
-function expectConverged(alice: Client, bob: Client): Document {
-  const doc = alice.shell.doc();
-  expect(bob.shell.doc()).toEqual(doc);
-  expect(validateDocument(doc)).toEqual({ ok: true, value: undefined });
-  return doc;
 }
 
 async function underShed(...more: Command[]): Promise<{ net: Net; alice: Client; bob: Client }> {

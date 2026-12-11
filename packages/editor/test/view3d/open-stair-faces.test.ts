@@ -1,45 +1,36 @@
 import { describe, expect, it } from "vitest";
-import { execute, unwrap, type Command, type Document } from "@fm/domain";
+import type { Command } from "@fm/domain";
 import { faces3d } from "../../src/view3d/faces";
-import { view3dItems } from "../../src/view3d/items";
-import type { Face3d, PieceItem } from "../../src/view3d/types";
-import { roomDoc } from "../builders";
+import type { Face3d } from "../../src/view3d/types";
+import { roomDoc, withCommands } from "../builders";
 import { visibleFrom } from "./visible";
+import { stairBody, flatFace } from "./kit";
 
-// The stair and the open stair in the 3D view (stairs step 11): the stair is stepped blocks like the storage stair; the
+// The stair and the open stair in the 3D view: the stair is stepped blocks like the storage stair; the
 // open stair is two side boards, sloped with the pitch line and 0.23 deep below it, with thin open treads between them
 // and nothing underneath.
 
-const ok = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const loft: Command = { type: "addDeck", opId: "k", preset: "loft", at: { x: 1, y: 2 }, w: 1.8, d: 3.6 };
 /** Its back edge on the loft's right edge (x 1.9) at (1.9, 2), rising toward −x: 12 risers of 0.1792, 11 treads of 0.2718; the front at x 4.89. */
 const stairAt = (kind: string): Command => ({ type: "placeObject", deck: null, opId: "s", state: "s0", object: { kind }, at: { x: 1.9, y: 2 }, rotation: 90 });
 /** Its body alone: its handrails have their own tests (handrail-faces.test.ts). */
-const pieceOf = (doc: Document): PieceItem => {
-  const item = view3dItems(doc, "s0", null, new Set(), false).find((i): i is PieceItem => i.item === "piece");
-  if (!item) throw new Error("no piece");
-  const body = { ...item };
-  delete body.handrails;
-  return body;
-};
-const flat = (f: Face3d): boolean => f.points.every((p) => Math.abs(p.z - (f.points[0]?.z ?? 0)) < 1e-9);
 const round = (v: number): number => Math.round(v * 1000) / 1000;
 const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
-const flatTops = (faces: readonly Face3d[]): number[] => [...new Set(faces.filter(flat).map((f) => round(f.points[0]?.z ?? 0)))].sort((a, b) => a - b);
+const flatTops = (faces: readonly Face3d[]): number[] => [...new Set(faces.filter(flatFace).map((f) => round(f.points[0]?.z ?? 0)))].sort((a, b) => a - b);
 const TO_CAMERA = { x: 0.6, y: -0.8 };
 const RISER = 2.15 / 12;
 const GOING = 2.99 / 11;
 
 describe("a stair's faces", () => {
   it("are 11 step blocks whose tops stand at k × 0.179, like the storage stair's", () => {
-    const faces = visibleFrom(faces3d(pieceOf(ok(roomDoc(), loft, stairAt("stair")))), TO_CAMERA);
+    const faces = visibleFrom(faces3d(stairBody(withCommands(roomDoc(), loft, stairAt("stair")))), TO_CAMERA);
     expect(flatTops(faces)).toEqual(Array.from({ length: 11 }, (_, i) => round((i + 1) * RISER)));
   });
 });
 
 describe("an open stair's faces", () => {
-  const doc = ok(roomDoc(), loft, stairAt("openStair"));
-  const faces = visibleFrom(faces3d(pieceOf(doc)), TO_CAMERA);
+  const doc = withCommands(roomDoc(), loft, stairAt("openStair"));
+  const faces = visibleFrom(faces3d(stairBody(doc)), TO_CAMERA);
 
   it("have thin treads at k × riser: flat tops at k × 0.179, 0.035 deep", () => {
     const tops = Array.from({ length: 11 }, (_, i) => round((i + 1) * RISER));
@@ -47,7 +38,7 @@ describe("an open stair's faces", () => {
     // Each tread is a thin block: its sides span 0.035 below its top.
     for (let k = 1; k <= 11; k++) {
       const top = k * RISER;
-      const sides = faces.filter((f) => !flat(f) && f.points.every((p) => near(p.z, top) || near(p.z, top - 0.035)));
+      const sides = faces.filter((f) => !flatFace(f) && f.points.every((p) => near(p.z, top) || near(p.z, top - 0.035)));
       expect(sides.length, `tread ${k}`).toBeGreaterThan(0);
     }
   });

@@ -11,7 +11,7 @@ import { notchedCabinDoc } from "../builders";
 const r = (v: number): number => Math.round(v * 1000) / 1000 + 0;
 
 describe("the loft with its notch in 3D (AC-12)", () => {
-  const deck = view3dItems(notchedCabinDoc(), "s0", null, new Set(), false).find((i) => i.item === "deck");
+  const deck = view3dItems(notchedCabinDoc(), "s0").find((i) => i.item === "deck");
   if (!deck) throw new Error("no deck item");
   const faces = faces3d(deck);
   const top = faces.find((f) => f.color === STYLE_3D.deck.top);

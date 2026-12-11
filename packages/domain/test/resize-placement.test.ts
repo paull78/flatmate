@@ -7,20 +7,16 @@ import type { Command, ResizeSide } from "../src/commands/types";
 import type { Document } from "../src/model";
 import { applyPatch, invertPatch } from "../src/patch";
 import { footprints } from "../src/queries/footprints";
-import { deepFreeze, place, rectDoc, SOFA_BED_200 } from "./helpers";
+import { deepFreeze, place, SOFA_BED_200, nightRoom } from "./helpers";
 
 // resizePlacement (AC-02, AC-03): one side grip's resize; the opposite side stays put in this layout, other layouts
 // keep their back-edge middle (layout-states.49).
 
 // A 6 × 5 room (inner faces at 0.1 and 5.9 / 4.9) with a Night state.
-const room = (): Document => {
-  const doc = rectDoc(0, 0, 6, 5);
-  return { ...doc, states: { ...doc.states, night: { id: "night", name: "Night", order: 1 } } };
-};
 // Sofa beds 2.00 × 0.90: sofa/s0 with its back on the top wall (y 4.0–4.9), sofa/night in the middle (y 1.6–2.5).
 const sofas = (night: { at?: [number, number]; config?: string } = {}): Document =>
-  place(place(room(), { object: "sofa", kind: "sofaBed", at: [3, 4.9], size: SOFA_BED_200 }), { object: "sofa", kind: "sofaBed", at: night.at ?? [3, 2.5], state: "night", config: night.config, size: SOFA_BED_200 });
-const sofa = (x: number, y: number, rotation = 0): Document => place(room(), { object: "sofa", kind: "sofaBed", at: [x, y], rotation, size: SOFA_BED_200 });
+  place(place(nightRoom(), { object: "sofa", kind: "sofaBed", at: [3, 4.9], size: SOFA_BED_200 }), { object: "sofa", kind: "sofaBed", at: night.at ?? [3, 2.5], state: "night", config: night.config, size: SOFA_BED_200 });
+const sofa = (x: number, y: number, rotation = 0): Document => place(nightRoom(), { object: "sofa", kind: "sofaBed", at: [x, y], rotation, size: SOFA_BED_200 });
 const cmd = (placementId: string, side: ResizeSide, size: number): Command => ({ type: "resizePlacement", placementId, side, size });
 const r9 = (v: number): number => +v.toFixed(9);
 const quad = (doc: Document, id: string): Point[] => (footprints(doc).get(id) ?? []).map((p) => ({ x: r9(p.x), y: r9(p.y) }));
@@ -106,19 +102,19 @@ describe("resizePlacement", () => {
     const r = unwrap(execute(sofa(3, 3.0), cmd("sofa/s0", "front", 1.2)));
     expect(r.doc.objects.sofa).toMatchObject({ w: { sofa: 2, bed: 2 }, d: { sofa: 1.2, bed: 1.6 } });
     // A depth grip leaves stored widths alone, even when they differ.
-    const split = place(room(), { object: "sofa", kind: "sofaBed", at: [3, 3], size: { w: { sofa: 2, bed: 1.8 }, d: { sofa: 0.9, bed: 1.6 } } });
+    const split = place(nightRoom(), { object: "sofa", kind: "sofaBed", at: [3, 3], size: { w: { sofa: 2, bed: 1.8 }, d: { sofa: 0.9, bed: 1.6 } } });
     const s = unwrap(execute(split, cmd("sofa/s0", "front", 1.2)));
     expect(s.doc.objects.sofa).toMatchObject({ w: { sofa: 2, bed: 1.8 }, d: { sofa: 1.2, bed: 1.6 } });
   });
 
   it("an unchanged shown size is a no-op even when stored widths differ", () => {
     // The drag's zero move sends the current size (editor tools/drag.ts) and must stay a no-op.
-    const doc = place(room(), { object: "sofa", kind: "sofaBed", at: [3, 3], size: { w: { sofa: 2, bed: 1.8 }, d: { sofa: 0.9, bed: 1.6 } } });
+    const doc = place(nightRoom(), { object: "sofa", kind: "sofaBed", at: [3, 3], size: { w: { sofa: 2, bed: 1.8 }, d: { sofa: 0.9, bed: 1.6 } } });
     expect(unwrap(execute(doc, cmd("sofa/s0", "right", 2))).doc).toBe(doc);
   });
 
   it("a Murphy bed's width grip in its closed state widens the open state in Night (AC-03)", () => {
-    const doc = place(place(room(), { object: "m", kind: "murphyBed", at: [3, 4.9] }), { object: "m", kind: "murphyBed", at: [3, 4.9], state: "night", config: "down" });
+    const doc = place(place(nightRoom(), { object: "m", kind: "murphyBed", at: [3, 4.9] }), { object: "m", kind: "murphyBed", at: [3, 4.9], state: "night", config: "down" });
     const r = unwrap(execute(doc, cmd("m/s0", "right", 2.4)));
     expect(r.doc.objects.m?.w).toEqual({ folded: 2.4, down: 2.4 });
     expect(r.doc.placements["m/s0"]?.at).toEqual({ x: 3.4, y: 4.9 });

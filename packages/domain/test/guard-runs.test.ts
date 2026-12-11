@@ -1,28 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, guardRuns, missingGuards, rectangleRoom, validateDocument, type Command, type Document, type GuardRun } from "../src";
+import { guardRuns, missingGuards, rectangleRoom, validateDocument, type Command, type Document, type GuardRun } from "../src";
+import { build, runLength, LOFT } from "./helpers";
 
 // A deck's guard runs (AC-02, AC-03, AC-05, AC-08): its open edges, less walls as tall as the guard, decks at its height and
 // a stair's end. Real documents, and the two cases not yet run through real code first: a spiral's gap and an L's landing.
 
-const LOFT = "l/k0";
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) {
-    const r = execute(doc, c);
-    if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-    doc = r.value.doc;
-  }
-  return doc;
-};
 const cabin = (...more: Command[]): Document => build(
   ...rectangleRoom({ x: 0, y: 0 }, 4, 3, "c"), { type: "setCeiling", height: 3.05 },
   { type: "addDeck", opId: "l", preset: "loft", at: { x: 1.1, y: 1.5 }, w: 2, d: 2.8, top: 2.15 },
   ...more,
 );
 const notch: Command = { type: "addDeckHole", opId: "n", deck: LOFT, at: { x: 1.75, y: 2.575 }, w: 0.7, d: 0.65 };
-const len = (r: GuardRun): number => Math.hypot(r.b.x - r.a.x, r.b.y - r.a.y);
 const of = (doc: Document, deck: string): readonly GuardRun[] => guardRuns(doc).filter((r) => r.deck === deck);
-const total = (runs: readonly GuardRun[]): number => runs.reduce((sum, r) => sum + len(r), 0);
+const total = (runs: readonly GuardRun[]): number => runs.reduce((sum, r) => sum + runLength(r), 0);
 const on = (runs: readonly GuardRun[], axis: "x" | "y", v: number): GuardRun[] => runs.filter((r) => Math.abs(r.a[axis] - v) < 1e-6 && Math.abs(r.b[axis] - v) < 1e-6);
 
 describe("the two cases not yet run through real code", () => {
@@ -134,7 +124,7 @@ describe("a stair's gap (AC-03, guards.13)", () => {
   it("moving the stair moves the gap", () => {
     const at = (y: number): number => {
       const runs = on(of(cabin(ladder({ x: 2.1, y })), LOFT), "x", 2.1);
-      return Math.max(...runs.map(len));
+      return Math.max(...runs.map(runLength));
     };
     expect(at(1.2)).toBeCloseTo(2.9 - 1.5, 3); // its gap y 0.90–1.50 leaves 0.10–0.90 and 1.50–2.90
     expect(at(1.6)).toBeCloseTo(1.3 - 0.1, 3); // y 1.30–1.90 leaves 0.10–1.30 and 1.90–2.90

@@ -95,7 +95,7 @@ export async function choosePicture(page: Page, spec: PictureSpec): Promise<void
       }),
     file,
   );
-  await openSection(page.getByTestId("underlay-section")); // closed until opened (inherit step 06)
+  await openSection(page.getByTestId("underlay-section")); // closed until opened
   const button = page.getByTestId("underlay-section").getByRole("button", { name: /Choose picture/ });
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button.click()]);
   await chooser.setFiles({ name: spec.name, mimeType: spec.type, buffer: Buffer.from(b64, "base64") });

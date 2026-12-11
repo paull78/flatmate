@@ -6,7 +6,7 @@ import type { Field } from "../../src/view/view-model-types";
 import { labelledDoc, localState, withCommands } from "../builders";
 import { FakeHost, FakeShell } from "../fake-shell";
 
-// Compact finish rows (inherit step 04, AC-07): every finish is one summary row, a swatch and "<pattern> · <colour>"; its
+// Compact finish rows (AC-07): every finish is one summary row, a swatch and "<pattern> · <colour>"; its
 // fields sit under it, tagged with its id, shown only while it is open; one open at a time; Esc closes it first.
 
 const host = new FakeHost();
@@ -27,7 +27,7 @@ function shellWith(finish: Finish | null): FakeShell {
 }
 const summary = (fields: readonly Field[], id: string): Field | undefined => fields.find((f) => f.id === id && f.finish !== undefined);
 
-describe("compact finish rows (step 04, AC-07)", () => {
+describe("compact finish rows (AC-07)", () => {
   it("a floor finish is one summary row, its fields tagged under it and closed", () => {
     const fields = fieldsOf(selecting(floored(oak), { table: "zoneLabels", id: "L1" }));
     const row = summary(fields, "row:floor");

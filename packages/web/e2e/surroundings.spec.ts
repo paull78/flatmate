@@ -5,13 +5,15 @@ import { startMcp } from "./support/mcp-stdio";
 import { angles3d, clearColour, drag3d, nearColour, offBy, panelPixels, projector3d, rgbOf } from "./support/probe3d";
 import { SERVER } from "./support/server";
 import { SEED } from "./support/studio-copy";
+import { canvasOf, frames } from "./support/app-driver";
+
+const NOT_YET_MS = 100; // well inside the 400 ms before a disabled control dims (styles.css)
 
 // The 3D panel's surroundings menu (surroundings.06, .15, AC-06): a native select in the header, listing the five,
 // sending the drawing's setting with something selected too, and giving key focus back so Cmd+Z works straight after.
 
 const SKY = "#eef3f5"; // Outside's background, from the approved mock-ups, not read from the code under test
 const WHITE = "#ffffff"; // None's, as before this cycle
-const canvasOf = (page: Page): Locator => page.getByTestId("canvas");
 const menuOf = (page: Page): Locator => page.getByTestId("surroundings-menu");
 const focused = (menu: Locator): Promise<boolean> => menu.evaluate((el) => el === document.activeElement);
 
@@ -183,7 +185,7 @@ test("a hovered menu keeps its hover look through a brief disable (AC-06)", asyn
   await expect.poll(() => look()).not.toBe(idle);
   const hovered = await look();
   expect(await look(true)).toBe(hovered); // not yet
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(NOT_YET_MS);
   expect(await look(), "100 ms in, past an own edit's wait").toBe(hovered);
   await expect.poll(() => look()).not.toBe(hovered); // the dim, later
   expect(await look(false)).toBe(hovered); // at once
@@ -234,7 +236,7 @@ type Fade = { ground: string; background: string; below: number; not?: { dir: ke
 const FADES: Readonly<Record<string, Fade | { skip: string }>> = {
   outside: { ground: "#b9c9a3", background: SKY, below: 0 },
   // Interior's plate is a box reaching a little past the walls: from above, in perspective, the walls' tops cover it.
-  interior: { ground: "#d9d8d3", background: WHITE, below: 0, notFromAbove: "the walls' tops cover its box plate (camera3d step 04)" },
+  interior: { ground: "#d9d8d3", background: WHITE, below: 0, notFromAbove: "the walls' tops cover its box plate" },
   grid: { skip: "its lines are meant to step: the Grid test below reads them" },
   // Outside's grass 0.75 m down (the spec). At yaw 270 screen right is +x, the long side's higher end on the 2 × 2 room
   // (x on a tie), where the drawbar runs past the grass's edge (surroundings.43).
@@ -332,18 +334,21 @@ async function smallRoom(page: Page, value: string): Promise<void> {
   await expect.poll(async () => (await angles3d(page)).yaw).toBeCloseTo(270, 1);
 }
 
+// One test per style and view (sweep AC-09): each reads half the screenshots the two views together did, so a loaded
+// machine (e2e.md, a load average of 10 to 34 from another session) stays inside the same per-test limit.
 for (const { value, ground, background, below, not, notFromAbove } of scanned) {
-  test(`radial scans of the panel's fade on ${value} step no more than the ring step plus 2 per channel and show every ring (AC-10)`, async ({ page }) => {
+  for (const view of ["side", "top"] as const) {
+    if (view === "top" && notFromAbove !== undefined) continue;
+  test(`radial scans of the panel's fade on ${value} from the ${view} step no more than the ring step plus 2 per channel and show every ring (AC-10)`, async ({ page }) => {
     test.setTimeout(90_000); // a 2400 × 2000 window's screenshots, read twice, under parallel workers
     await smallRoom(page, value);
     const limit = ringStep(ground, background) + 2;
-    for (const view of ["side", "top"] as const) {
-      if (view === "top" && notFromAbove !== undefined) continue;
+    {
       if (view === "top") await drag3d(page, 0, 300); // tilt 90
-      await page.waitForTimeout(200); // the frame after the last move is drawn
+      await frames(page); // the frame after the last move is drawn
       const angles = await angles3d(page);
       // From the side, in perspective, the walls' tops stand nearer the eye and cover the plate's sides: only the fade in
-      // front of the house, below it on screen, is there to scan (camera3d step 04).
+      // front of the house, below it on screen, is there to scan.
       const dirs = (view === "top" ? (["right", "left", "down", "up"] as const) : (["down"] as const)).filter((d) => d !== not?.dir);
       const read = await scans(page, dirs, { ground, background, below });
       console.log(`\n${value} at ${angles.yaw}° ${angles.tilt}° (limit ${limit}): ${read.map((s) => `${s.dir} ${s.length} px, fade ${s.fade} px, worst ${s.worst} at ${s.at}, ${s.rings - s.unseen.length} of ${s.rings} rings seen (unseen ${s.unseen.join(",")}), ${s.from.join(",")} → ${s.to.join(",")}`).join("; ")}\n`);
@@ -359,13 +364,14 @@ for (const { value, ground, background, below, not, notFromAbove } of scanned) {
       }
     }
   });
+  }
 }
 
 // Grid's lines in the panel (AC-02, surroundings.34): agreement with look can't see them, as they cover under 1 % of the
-// pixels. A short scan across a line through the plate's centre, in front of the house seen from the south (camera3d
-// step 04: in perspective the walls' tops cover the plate's sides): its ends lie on the plate, and somewhere between it
+// pixels. A short scan across a line through the plate's centre, in front of the house seen from the south (in
+// perspective the walls' tops cover the plate's sides): its ends lie on the plate, and somewhere between it
 // darkens towards the lines' colour by at least a third of the lines' contrast with the plate.
-// The seeded sample Studio stands on wheels (surroundings step 13, AC-09). Its walls' box and ceiling are the seed's
+// The seeded sample Studio stands on wheels (AC-09). Its walls' box and ceiling are the seed's
 // (studio.json's shell: x −0.1–7.1, y −0.1–2.6, 3.05 m), framed from the ground 0.75 m down and pulled to 0.88 (AC-03).
 // The probe is on the deck's south side at x 1.5, clear of the wheels and axles near the middle: with the deck gone the
 // view would pass on down to the grass, so the pixel there is steel only while the deck draws (openings3d.20).
@@ -396,7 +402,7 @@ test("the seeded studio reads On wheels in the menu and in get_drawing, and its 
     claude.close();
   }
 
-  await page.waitForTimeout(200); // the frame after the menu's value is drawn
+  await frames(page); // the frame after the menu's value is drawn
   const { x, y, rgb, width } = await panelPixels(page);
   const { at } = await projector3d(page, STUDIO_ON_WHEELS);
   const p = at({ x: 1.5, y: -0.1, z: -0.127 });
@@ -409,7 +415,7 @@ test("Grid's lines draw in the panel (AC-02)", async ({ page }) => {
   test.setTimeout(90_000); // as the radial scans
   const [plate, lines] = ["#dbeee3", "#a9c4b4"]; // from the approved mock-ups
   await smallRoom(page, "grid");
-  await page.waitForTimeout(200); // the frame after the last move is drawn
+  await frames(page); // the frame after the last move is drawn
   const { pixel, local } = await panelView(page);
   const off = (read: number[]): number => offBy(read, rgbOf(plate));
   const contrast = off(rgbOf(lines));

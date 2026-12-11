@@ -3,11 +3,10 @@ import { COLORS } from "@fm/editor";
 import { clickAt, drawRoomWithDivider, moveTo } from "./support/canvas";
 import { distance, expectPixel, pixelAt } from "./support/pixels";
 import { pickCard } from "./support/palette";
+import { canvasOf } from "./support/app-driver";
 
 // The ux-polish cycle in the browser: the floating bar, the renderer chip, the object ghost and chain editing.
 // Local mode (`server=off`); the divided sample room: left room x 0–3, y 0–4, bottom-left wall (0, 0) → (3, 0).
-
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 
 async function open(page: Page, renderer: "canvas2d" | "webgl" = "canvas2d"): Promise<void> {
   await page.goto(`/?name=Alice&server=off&renderer=${renderer}`);

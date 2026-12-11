@@ -30,4 +30,4 @@ export type DocumentStatus =
   | "not saved" | "saved to file" | "unsaved changes" | "saving" | "saved" | "save failed" | "waiting for server" | "offline";
 
 /** What the Opening tool places (roofwin.17): an opening kind, or a roof window, a choice of the tool and not a kind. */
-export type ArmedOpening = OpeningKind | "roofWindow";
+export type ArmedOpening = OpeningKind | "roofWindow" | "balconyRoofWindow" | "dormer";

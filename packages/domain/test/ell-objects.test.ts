@@ -8,12 +8,10 @@ import { freeFloor } from "../src/queries/free-floor";
 import type { Document } from "../src/model";
 import { parseLayoutObject } from "../src/shape";
 import { validateDocument } from "../src/validate";
-import { place, rectDoc } from "./helpers";
+import { place, rectDoc, ARM_RULE } from "./helpers";
 
 // An `L` object stores its arms (catalog.17): only `ell` kinds, always present on them; a new one takes its kind's
 // default; a copy keeps them; arms that break the rule are refused.
-
-const ARM_RULE = "An arm must be 0.10 m or more and 0.10 m shallower than the side it runs across";
 
 /** A 6 × 5 room (inner faces at 0.1 and 5.9 / 4.9) with a corner desk "k" against the back wall: x 2.2–3.8, y 3.7–4.9. */
 const withDesk = (): Document => place(rectDoc(0, 0, 6, 5), { object: "k", kind: "cornerDesk", at: [3, 4.9] });
@@ -77,7 +75,7 @@ describe("corner desk objects", () => {
   });
 });
 
-describe("a new `L` piece at a size of its own (sizing step 04, sizing.04)", () => {
+describe("a new `L` piece at a size of its own (sizing.04)", () => {
   const ELLS = ["cornerDesk", "cornerWardrobe", "cornerCounter", "cornerSofa"];
   const placeSized = (kind: string, w: number, d: number) =>
     execute(rectDoc(0, 0, 8, 8), { type: "placeObject", deck: null, opId: "a", state: "s0", object: { kind, size: { w, d } }, at: { x: 4, y: 7.9 } });

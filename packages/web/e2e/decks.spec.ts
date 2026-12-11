@@ -3,7 +3,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { COLORS, STYLE_3D, type Bounds3, type Point3 } from "@fm/editor";
 import { clickAt, dragFromTo, toScreen, type WorldPoint } from "./support/canvas";
 import { pickOpeningKind } from "./support/opening-kind";
-import { openProject, waitSaved } from "./support/app-driver";
+import { openProject, waitSaved, canvasOf, expectNear } from "./support/app-driver";
 import { layoutIds, placesOf } from "./support/mcp-listing";
 import { startMcp } from "./support/mcp-stdio";
 import { distance, expectPixel, screenPixel } from "./support/pixels";
@@ -19,9 +19,6 @@ import { pickCard } from "./support/palette";
 // carrying its chair, the level strip (levels AC-03, AC-07, AC-09), then the tiny-house sample, start to finish with a mattress
 // dropped on the loft from the loft's view (levels AC-13, cleanup AC-07) and Claude's beat through a real stdio MCP process. Server mode
 // throughout: stored rows are read from the server.
-
-
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 
 let projects: string[] = [];
 let contexts: BrowserContext[] = [];
@@ -103,11 +100,6 @@ async function onlyDeck(project: string, name?: string): Promise<StoredDeck> {
   return deck;
 }
 
-function expectNear(p: WorldPoint, want: WorldPoint, within = 0.001): void {
-  expect(Math.abs(p.x - want.x), `x ${p.x} vs ${want.x}`).toBeLessThanOrEqual(within);
-  expect(Math.abs(p.y - want.y), `y ${p.y} vs ${want.y}`).toBeLessThanOrEqual(within);
-}
-
 // ---- gestures ----------------------------------------------------------------------------------------------------
 
 /** The Deck tool with a preset, a drag from corner to corner, then back to Select; waits for the server. */
@@ -128,7 +120,6 @@ async function place(page: Page, kind: string, at: WorldPoint, opts: { size?: st
   await waitSaved(page);
   await page.keyboard.press("Escape");
 }
-
 
 /** Types a value into a Properties field and commits it with Enter. */
 async function setField(page: Page, id: string, value: string): Promise<void> {
@@ -562,7 +553,7 @@ test("the tiny-house sample, start to finish: partition, loft and a mattress dro
   await pill.last().click(); // Night: the flip slides the bed out
   await expect(page.getByTestId("state-name")).toHaveValue("Night");
   // At Night its mattress's top, 0.30 up: in perspective the front face's band (z 0.09–0.165) draws under 3 px here and
-  // reads mixed with its outlines (camera3d step 04), while the top is a broad face.
+  // reads mixed with its outlines, while the top is a broad face.
   const bedTop: Point3 = { x: nightCentre.x, y: nightCentre.y, z: 0.3 };
   await expect.poll(() => nearest3d(page, STUDIO, bedTop, [STYLE_3D.slots.linen.top]), { message: "at Night the bed's top" }).toBeLessThanOrEqual(14);
 

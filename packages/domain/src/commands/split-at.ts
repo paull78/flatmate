@@ -5,7 +5,7 @@ import { distance } from "../geometry";
 import { MIN_EDGE, type Document, type Joint, type Opening, type Wall } from "../model";
 import { carryOpenings } from "./split-openings";
 
-// Splitting a wall at a point (straight step 12): the one split `addWall`'s T-junctions and `splitWall` share. The wall
+// Splitting a wall at a point: the one split `addWall`'s T-junctions and `splitWall` share. The wall
 // keeps its id from joint a to the new joint; the fragment copies its row (thickness, top, base, finishes) from the new
 // joint to joint b; openings past the split move to the fragment at their world places, and a split inside one refuses.
 

@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
 import { camera3d, type Angles3d, type Bounds3, type Camera3dView, type Point3 } from "@fm/editor";
 
-// The 3D panel's pixels (real3d steps 04, 07): the WebGL picture fits a centred square of the panel's host, so a world
+// The 3D panel's pixels (07): the WebGL picture fits a centred square of the panel's host, so a world
 // point lands where the editor's own camera puts it, at the view the panel shows (its data-yaw, data-tilt, data-zoom,
-// data-pivot-x, data-pivot-y and data-projection; camera3d step 04).
+// data-pivot-x, data-pivot-y and data-projection).
 
 /** The camera's view the 3D panel shows. */
 export async function view3d(page: Page): Promise<Camera3dView> {
@@ -130,3 +130,12 @@ export async function meanY3d(page: Page, hex: string, tolerance = 6): Promise<n
   }
   return n === 0 ? null : sum / n;
 }
+
+/** The 3D panel. */
+export const panel = (page: Page) => page.getByTestId("view3d-panel");
+
+/** The 6 × 4 room's bounds, walls included, under the 2.50 ceiling, as the 3D specs project it. */
+export const ROOM = { min: { x: -0.1, y: -0.1 }, max: { x: 6.1, y: 4.1 }, top: 2.5 };
+
+/** "#rrggbb" for an [r, g, b] read. */
+export const hex = (rgb: number[]): string => `#${rgb.map((c) => c.toString(16).padStart(2, "0")).join("")}`;

@@ -1,4 +1,4 @@
-import { centroid, distance, isFloor, missingGuards, shownAt, swingZone, zoneBlocks, zoneRings, type Blocker, type Document, type Level, type MissingGuard, type ZoneRef } from "@fm/domain";
+import { balconyZone, sitUpArea, centroid, distance, isFloor, missingGuards, shownAt, swingZone, zoneBlocks, zoneRings, type Blocker, type Document, type Level, type MissingGuard, type ZoneRef } from "@fm/domain";
 import { assertNever, type Point } from "@fm/protocol";
 import { COLORS } from "./colors";
 import { CHROME_FONT } from "./fonts";
@@ -66,14 +66,16 @@ function rowKey(zone: ZoneRef): string {
   switch (zone.table) {
     case "placements": return `${zone.id}|${zone.side}`;
     case "openings": return zone.id;
+    case "roofWindows": return `roofWindow|${zone.id}`;
     default: return assertNever(zone);
   }
 }
 
 function zoneWords(doc: Document, zone: ZoneRef): string {
   switch (zone.table) {
-    case "placements": return `${doc.objects[doc.placements[zone.id]?.object ?? ""]?.name || "Object"}'s ${zone.side}`;
+    case "placements": return `${doc.objects[doc.placements[zone.id]?.object ?? ""]?.name || "Object"}'s ${zone.side === "sitUp" ? "sit-up room" : zone.side}`;
     case "openings": return "Door's swing"; // doors have no names (clarity.12)
+    case "roofWindows": return "Balcony roof window's floor"; // roof windows have no names either
     default: return assertNever(zone);
   }
 }
@@ -90,6 +92,7 @@ function blockerName(blocker: Blocker): string {
     case "piece": return blocker.name || "Object";
     case "wall": return "a wall";
     case "column": return "a column";
+    case "roof": return "the roof";
     default: return assertNever(blocker);
   }
 }
@@ -104,7 +107,15 @@ const MARK_INSET_PX = 14;
  * than the warnings layer (clarity.12). Discs, then glyphs: the GPU's order, for Canvas2D too.
  */
 export function warningMarks(doc: Document, view: PlanView, zoom: number): Primitive[] {
-  const spots = [...shownWarnings(doc, view).map((w) => markSpot(w.ring, zoom)), ...shownGuards(doc, view).map((m) => m.at)];
+  return marksAt([...shownWarnings(doc, view).map((w) => markSpot(w.ring, zoom)), ...shownGuards(doc, view).map((m) => m.at)]);
+}
+
+/** The "!" of each blocked use zone and door swing only, without the guards' (toolsreview AC-07): what look draws. */
+export function useZoneMarks(doc: Document, view: PlanView, zoom: number): Primitive[] {
+  return marksAt(shownWarnings(doc, view).map((w) => markSpot(w.ring, zoom)));
+}
+
+function marksAt(spots: readonly Point[]): Primitive[] {
   return [
     ...spots.flatMap((center): Primitive[] => [
       { kind: "disc", center, radius: { px: MARK_RADIUS_PX }, color: COLORS.warningLine },
@@ -133,6 +144,8 @@ function shownBlockers(doc: Document, zone: ZoneRef, blockers: readonly Blocker[
   switch (zone.table) {
     case "placements": return shownAt(doc, zone.id, level) ? blockers : [];
     case "openings": return openingCut(doc, zone.id, level) ? blockers.filter((b) => b.kind !== "piece" || shownAt(doc, b.placement, level)) : [];
+    // A balcony window's zone lies on the floor (balconywin.08): shown at the floor level, with what blocks it there.
+    case "roofWindows": return isFloor(level) ? blockers.filter((b) => b.kind !== "piece" || shownAt(doc, b.placement, level)) : [];
     default: return assertNever(zone);
   }
 }
@@ -140,8 +153,9 @@ function shownBlockers(doc: Document, zone: ZoneRef, blockers: readonly Blocker[
 /** The ring of a warned zone: one side's use zone as drawn (an `L` front's union once), or a door's swing. */
 function zoneRing(doc: Document, zone: ZoneRef): readonly Point[] | null {
   switch (zone.table) {
-    case "placements": return zoneRings(doc).get(zone.id)?.find((z) => z.side === zone.side)?.ring ?? null;
+    case "placements": return zone.side === "sitUp" ? sitUpArea(doc, zone.id) : (zoneRings(doc).get(zone.id)?.find((z) => z.side === zone.side)?.ring ?? null);
     case "openings": return swingZone(doc, zone.id);
+    case "roofWindows": return balconyZone(doc, zone.id);
     default: return assertNever(zone);
   }
 }

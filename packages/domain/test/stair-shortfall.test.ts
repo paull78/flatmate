@@ -3,11 +3,10 @@ import { describe, expect, it } from "vitest";
 import { execute } from "../src/commands/execute";
 import { stairFits } from "../src/commands/place-stair";
 import { stairShortfall } from "../src/commands/stair-shortfall";
-import type { Command } from "../src/commands/types";
 import { emptyDocument, type Document } from "../src/model";
 import { stairEdges, stairOnEdge, type StairParts, type StairRequest } from "../src/queries/stair-edge";
 import { rectangleRoom } from "../src/scripts";
-import { rng } from "./helpers";
+import { rng, runAll, mm } from "./helpers";
 
 // How short a stair on a deck's edge is (AC-12, stairdraw.19): its run less the longest run that passes the commit's
 // own fit (stairFits) with its back kept on the edge, to the millimetre; the domain's reason when no run fits.
@@ -20,12 +19,10 @@ import { rng } from "./helpers";
 //      │   box   │      y 1.11–1.71
 //      └─────────┘
 
-const run = (doc: Document, cmds: readonly Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
-
 /** The sample room of stair-edge.test.ts: inner x 0.47–5.47, y 0.31–5.31, ceiling 3.20, a loft at +2.15 top right. */
 const LOFT = "loft/k0";
 const room = (): Document =>
-  run(emptyDocument(), [
+  runAll(emptyDocument(), [
     ...rectangleRoom({ x: 0.37, y: 0.21 }, 5.2, 5.2, "r"),
     { type: "setCeiling", height: 3.2 },
     { type: "addDeck", opId: "loft", preset: "loft", at: { x: 4.42, y: 4.51 }, w: 2.1, d: 1.6, name: "Loft" },
@@ -33,13 +30,12 @@ const room = (): Document =>
   ]);
 /** A 0.60 box whose back edge's middle is at `at`, facing −y, in the Day layout. */
 const box = (doc: Document, at: Point, opId = "b", rotation = 0): Document =>
-  run(doc, [{ type: "placeObject", opId, state: "s0", object: { kind: "block", size: { w: 0.6, d: 0.6 } }, at, rotation, deck: null }]);
+  runAll(doc, [{ type: "placeObject", opId, state: "s0", object: { kind: "block", size: { w: 0.6, d: 0.6 } }, at, rotation, deck: null }]);
 
 const ask = (at: Point, extra: Partial<StairRequest> = {}): StairRequest => ({ state: "s0", kind: "stair", deck: LOFT, at, shape: "straight", surface: null, ...extra });
 const partsOf = (doc: Document, req: StairRequest): StairParts => unwrap(stairOnEdge(doc, req));
 /** The parts with the first flight's run set to `d`. */
 const withRun = (parts: StairParts, d: number): StairParts => ({ ...parts, flights: parts.flights.map((f, i) => (i === 0 ? { ...f, d } : f)) });
-const mm = (v: number): number => Math.round(v * 1000) / 1000;
 
 describe("stairShortfall (AC-12)", () => {
   it("a Stair with 2.00 m of free floor in front of its 2.99 m run is 0.99 short", () => {
@@ -78,7 +74,7 @@ describe("stairShortfall (AC-12)", () => {
   it("› shortfall agrees with stairFits: the run less the shortfall fits, and 2 mm more doesn't", () => {
     // Boxes at random places and angles in front of the loft's front edge, and on a deck turned 30° (its edges off
     // the axes), for a Stair and a storage stair: wherever there is a shortfall, it is the fit's own boundary.
-    const turned = run(room(), [{ type: "addDeck", opId: "t", preset: "loft", at: { x: 1.6, y: 3.9 }, w: 1.4, d: 1.2, rotation: 30, name: "Turned" }]);
+    const turned = runAll(room(), [{ type: "addDeck", opId: "t", preset: "loft", at: { x: 1.6, y: 3.9 }, w: 1.4, d: 1.2, rotation: 30, name: "Turned" }]);
     const edge = stairEdges(turned, null, 0.9).find((e) => e.deck === "t/k0" && e.normal.y < -0.5);
     if (!edge) throw new Error("no edge on the turned deck");
     const middle = { x: (edge.a.x + edge.b.x) / 2, y: (edge.a.y + edge.b.y) / 2 };

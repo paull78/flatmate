@@ -7,17 +7,16 @@ import { CANVAS_STYLE } from "../src/view/plan-style";
 import { floorView } from "../src/view/plan-view";
 import type { Primitive } from "../src/view/scene-types";
 import { view3dItems } from "../src/view3d/items";
-import { insideRing, reach } from "./object-look-helpers";
+import { insideRing, reach, LOOK } from "./object-look-helpers";
 import { roomDoc, withCommands } from "./builders";
+import { segments } from "./scene-readers";
+import { near } from "./numbers";
 
 // The corner desk drawn with its own arms (catalog.14, .17, .19): the six-corner outline, the mitre from the inner
 // corner to the outer back-left corner and the heavier front along the two inner edges, at any size and arm depth.
 // Footprint space: x from −w/2 to w/2, y from −d (front) to 0 (back).
 
 const TOL = 0.001;
-const LOOK = { fill: "F", line: "L", frontPx: 3, linePx: 1, detail: "D" };
-const near = (u: number, v: number) => Math.abs(u - v) < 1e-9;
-const segments = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
 const joins = (s: { a: Point; b: Point }, a: Point, b: Point) =>
   (near(s.a.x, a.x) && near(s.a.y, a.y) && near(s.b.x, b.x) && near(s.b.y, b.y)) || (near(s.a.x, b.x) && near(s.a.y, b.y) && near(s.b.x, a.x) && near(s.b.y, a.y));
 
@@ -84,7 +83,7 @@ describe("a placed corner desk draws with its stored arms", () => {
   });
 
   it("the 3D view's piece carries its outline", () => {
-    const [piece] = view3dItems(deskDoc(), "s0", null, new Set(), false).flatMap((i) => (i.item === "piece" ? [i] : []));
+    const [piece] = view3dItems(deskDoc(), "s0").flatMap((i) => (i.item === "piece" ? [i] : []));
     expect(piece?.ring).toEqual(outline);
   });
 });

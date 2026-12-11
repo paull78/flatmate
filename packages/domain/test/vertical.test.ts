@@ -1,19 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { CEILING_ID, type Document, type Wall } from "../src/model";
+import { type Document } from "../src/model";
 import {
-  PLAN_CUT, ZONE_CLEAR_ABOVE, ceilingAlong, ceilingHeight, ceilingOver, clearAbove, cutHeight, defaultOpeningHeights, elevationOf, heightsOf, openingRange, placementRange, rangeOf,
+  PLAN_CUT, ZONE_CLEAR_ABOVE, ceilingAlong, ceilingHeight, ceilingOver, clearAbove, cutHeight, defaultOpeningHeights, elevationOf, heightsOf, placementRange, rangeOf,
   pickOrder, rangesOverlap, relationToCut, solids, stackOrder, surfaceTop, wallRange, type Range,
 } from "../src/queries/vertical";
+import { openingRange } from "../src/queries/opening-outline";
 import { place, rectDoc, tinyHouse, withDeck, withOpening } from "./helpers";
+import { withCeiling, withTop } from "./roof-kit";
 
 // Every vertical fact is resolved in queries/vertical.ts (heights.27): ranges, the ceiling, the cut, the solids.
 
-const withCeiling = (doc: Document, height: number): Document => ({ ...doc, ceilings: { [CEILING_ID]: { id: CEILING_ID, height } } });
-const withTop = (doc: Document, wallId: string, top: Wall["top"]): Document => {
-  const w = doc.walls[wallId];
-  if (!w) throw new Error(`unknown wall ${wallId}`);
-  return { ...doc, walls: { ...doc.walls, [wallId]: { ...w, top } } };
-};
 const r = (bottom: number, top: number): Range => ({ bottom, top });
 const SQUARE = [{ x: 1, y: 1 }, { x: 2, y: 1 }, { x: 2, y: 2 }, { x: 1, y: 2 }];
 
@@ -116,7 +112,7 @@ describe("the cut and the clear height", () => {
   });
 
   it("clearAbove ignores the ceiling: a piece from 1.20 is clear, 1.15 is not (heights.36)", () => {
-    // Two rules that share a value, not one (cleanup step 11).
+    // Two rules that share a value, not one.
     expect(ZONE_CLEAR_ABOVE).toBe(1.2);
     expect(PLAN_CUT).toBe(1.2);
     expect(clearAbove(r(1.2, 1.55))).toBe(true);

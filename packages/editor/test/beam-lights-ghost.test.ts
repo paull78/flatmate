@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { OBJECT_KINDS, lightOf, placementRange, validateDocument, type Command, type Document, type Range } from "@fm/domain";
-import type { ObjectGhost } from "../src/tools/types";
 import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { ghost } from "./scene-readers";
+import { ceiling } from "./kit";
 
 // The Object tool's ghost of a hung light over a beam (beamlights.02, .06; AC-01 in the editor): drawn under the beam and
 // placeable, at the range the piece gets once placed. The sample room is 6 × 4 (inner faces x 0.1–5.9, y 0.1–3.9); a
@@ -10,7 +11,6 @@ import { FakeShell } from "./fake-shell";
 
 const UNDER = { x: 3, y: 2 };
 const beam: Command = { type: "placeObject", opId: "b", state: "s0", object: { kind: "beam" }, at: { x: 3, y: 2.075 }, deck: null };
-const ceiling = (height: number): Command => ({ type: "setCeiling", height });
 
 function open(doc: Document, kind: string): FakeShell {
   expect(validateDocument(doc)).toEqual({ ok: true, value: undefined });
@@ -19,7 +19,6 @@ function open(doc: Document, kind: string): FakeShell {
   return shell;
 }
 
-const ghost = (shell: FakeShell): ObjectGhost | null => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
 const mm = (r: Range | null | undefined): number[] => [r?.bottom, r?.top].map((v) => Math.round((v ?? NaN) * 1000) / 1000);
 /** The range of the one piece of `kind` in the drawing, once placed. */
 const placedRange = (shell: FakeShell, kind: string): Range | null => {

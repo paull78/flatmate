@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { studioDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { piece } from "./kit";
 
 // studioDoc plus two 0.45 m chairs in Layout (s0), centred on (4, 2.775) and (5, 2.775); the bed is centred on
 // (1.5, 2); the right wall is at x 6; (3, 0.5) is free floor. "Night" is n/s0.
@@ -15,7 +16,6 @@ const BED = { x: 1.5, y: 2 };
 const C1 = { x: 4, y: 2.775 };
 const C2 = { x: 5, y: 2.775 };
 const RIGHT_WALL = { x: 6, y: 2 };
-const piece = (id: string) => ({ table: "placements", id });
 const ids = (shell: FakeShell) => shell.state.selection.map((r) => r.id);
 
 /** The bed and both chairs selected, by a click and two Shift-clicks. */

@@ -10,10 +10,9 @@ import { validateDocument } from "../src/validate";
 
 // Project fields (sheet.02, .03, .05; AC-01, AC-03, AC-04): a fixed list of title block fields, one row per set field.
 
-const run = (doc: Document, cmd: Command) => execute(doc, cmd);
-const set = (doc: Document, key: string, value: string): Document => unwrap(run(doc, { type: "setProjectField", key, value })).doc;
+const set = (doc: Document, key: string, value: string): Document => unwrap(execute(doc, { type: "setProjectField", key, value })).doc;
 const reason = (doc: Document, key: string, value: string): string | null => {
-  const r = run(doc, { type: "setProjectField", key, value });
+  const r = execute(doc, { type: "setProjectField", key, value });
   return r.ok ? null : r.error.message;
 };
 
@@ -119,7 +118,7 @@ describe("surroundings (surroundings.05, .15; AC-04, AC-09)", () => {
 
   it("empty clears the row", () => {
     const outside = set(emptyDocument(), "surroundings", "outside");
-    const r = unwrap(run(outside, { type: "setProjectField", key: "surroundings", value: "" }));
+    const r = unwrap(execute(outside, { type: "setProjectField", key: "surroundings", value: "" }));
     expect(r.doc.projectFields).toEqual({});
     expect(surroundingsOf(r.doc)).toBeNull();
     expect(unwrap(applyPatch(r.doc, invertPatch(r.patch)))).toEqual(outside);
@@ -127,7 +126,7 @@ describe("surroundings (surroundings.05, .15; AC-04, AC-09)", () => {
 
   it("empty on a project with no row is no edit", () => {
     const doc = emptyDocument();
-    const r = unwrap(run(doc, { type: "setProjectField", key: "surroundings", value: "" }));
+    const r = unwrap(execute(doc, { type: "setProjectField", key: "surroundings", value: "" }));
     expect(r.doc).toBe(doc);
     expect(r.patch.puts).toEqual([]);
     expect(r.patch.deletes).toEqual([]);
@@ -151,21 +150,21 @@ describe("setProjectField (AC-01, AC-04)", () => {
     expect(b.projectFields.client?.value).toBe("Bianchi");
     const c = set(b, "client", "");
     expect(c.projectFields).toEqual({});
-    const same = unwrap(run(b, { type: "setProjectField", key: "client", value: "Bianchi" }));
+    const same = unwrap(execute(b, { type: "setProjectField", key: "client", value: "Bianchi" }));
     expect(same.doc).toBe(b);
     expect(same.patch.puts).toEqual([]);
-    expect(unwrap(run(emptyDocument(), { type: "setProjectField", key: "client", value: "" })).patch.puts).toEqual([]);
+    expect(unwrap(execute(emptyDocument(), { type: "setProjectField", key: "client", value: "" })).patch.puts).toEqual([]);
   });
 
   it("depends only on its own row, so different fields never conflict (sheet.02)", () => {
-    const r = unwrap(run(emptyDocument(), { type: "setProjectField", key: "address", value: "Via Roma 12" }));
+    const r = unwrap(execute(emptyDocument(), { type: "setProjectField", key: "address", value: "Via Roma 12" }));
     expect(r.patch.dependencies).toEqual([{ table: "projectFields", id: "address" }]);
   });
 
   it("a set and a clear undo exactly through the inverse patch", () => {
     const before = set(emptyDocument(), "client", "Rossi");
     for (const value of ["Bianchi", ""]) {
-      const r = unwrap(run(before, { type: "setProjectField", key: "client", value }));
+      const r = unwrap(execute(before, { type: "setProjectField", key: "client", value }));
       expect(unwrap(applyPatch(r.doc, invertPatch(r.patch)))).toEqual(before);
     }
   });
@@ -214,7 +213,7 @@ describe("a project field value that is not a string (tidy C8, AC-18)", () => {
   it("setProjectField refuses it as invalid input, naming the field", () => {
     const doc = set(emptyDocument(), "client", "Rossi");
     for (const value of ["5", "{}", "[]", "true"]) {
-      const r = run(doc, untyped(value));
+      const r = execute(doc, untyped(value));
       expect(r.ok).toBe(false);
       if (!r.ok) expect([r.error.kind, r.error.message]).toEqual(["invalidInput", "Client must be text"]);
     }

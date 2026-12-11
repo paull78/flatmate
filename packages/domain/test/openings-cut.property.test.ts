@@ -3,7 +3,8 @@ import { OPENING_KINDS, type OpeningKind } from "../src/kinds";
 import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import type { Document } from "../src/model";
-import { cutHeight, openingRange, relationToCut, wallRange } from "../src/queries/vertical";
+import { openingRange } from "../src/queries/opening-outline";
+import { cutHeight, relationToCut, wallRange } from "../src/queries/vertical";
 import { rng, tinyHouse } from "./helpers";
 
 // Random ceilings, wall tops and openings (sills.02): every opening the edits leave fits its wall, a sill from 0 (a
@@ -43,7 +44,7 @@ describe("openings against the floor's cut", () => {
         const o = doc.openings[id];
         const range = openingRange(doc, id);
         const wall = o ? wallRange(doc, o.wall) : null;
-        if (!o || !range || !wall) throw new Error(`${id} has no range`);
+        if (!o || !range || !wall || o.head === "ceiling") throw new Error(`${id} has no range or no numeric head`);
         const fits = o.sill >= 0 && (!OPENING_KINDS[o.kind].fromFloor || o.sill === 0) && o.head - o.sill >= 0.3 - 1e-9 && o.head <= wall.top - wall.bottom - 0.1 + 1e-9;
         expect(fits, `${id}: ${o.sill}–${o.head} on a wall ${wall.top - wall.bottom} tall`).toBe(true);
         under += relationToCut(range, cut) === "crossing" ? 0 : 1;

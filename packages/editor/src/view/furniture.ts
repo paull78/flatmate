@@ -4,6 +4,7 @@ import { isAggregate } from "./aggregate";
 import type { Primitive } from "./scene-types";
 import { fillRings, pieceRing, shapedFills, shapeFront } from "./shapes";
 import { BASIC } from "./symbols/basic";
+import { BELOW } from "./symbols/below";
 import { HUNG } from "./symbols/hung";
 import { LIGHTS } from "./symbols/lights";
 import { BATHROOM } from "./symbols/bathroom";
@@ -28,7 +29,7 @@ export { bedPillows } from "./piece-counts";
 // Lines are 1 px in the object edge colour; callers recolour and resize them (`objectLook`).
 
 // Each palette group's symbols live in `symbols/<group>.ts`, merged here in palette-group order.
-const SYMBOLS: SymbolTable = new Map([...SLEEP, ...SIT_AND_EAT, ...SETS, ...CORNERS, ...KITCHEN, ...BATHROOM, ...STORAGE, ...BASIC, ...HUNG, ...LIGHTS, ...PLANTS, ...STAIRS]);
+const SYMBOLS: SymbolTable = new Map([...SLEEP, ...SIT_AND_EAT, ...SETS, ...CORNERS, ...KITCHEN, ...BATHROOM, ...STORAGE, ...BASIC, ...BELOW, ...HUNG, ...LIGHTS, ...PLANTS, ...STAIRS]);
 
 /**
  * The plan symbol of a kind in a configuration at size w × d, in footprint space (see above): the outline and the

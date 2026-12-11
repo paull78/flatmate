@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyDocument, type Document } from "../src/model";
 import { faceAt, orphanLabelIds, zoneOfLabel, zones, type Zone } from "../src/queries/zones";
 import { validateDocument } from "../src/validate";
-import { A, C, docOf, K, loops, rectDoc, rectLoop, type Spec } from "./helpers";
+import { A, C, docOf, K, loops, rectDoc, rectLoop, type Spec, wallRow } from "./helpers";
 
 const divided = () =>
   docOf({
@@ -21,7 +21,7 @@ describe("zones", () => {
 
   it("gives each sample room 0.05 m more width when the divider is 0.10 m: 2.85 × 3.8 = 10.83 m² (layout-states.27)", () => {
     const base = divided();
-    const doc = { ...base, walls: { ...base.walls, D: { id: "D", a: "S1", b: "S2", thickness: 0.1, top: "ceiling" as const, base: "floor", column: false } } };
+    const doc = { ...base, walls: { ...base.walls, D: wallRow("D", "S1", "S2", 0.1) } };
     expect(zones(doc).map((z) => z.area?.toFixed(4))).toEqual(["10.8300", "10.8300"]);
   });
 
@@ -63,7 +63,7 @@ describe("zones", () => {
   });
 
   it("gives a face whose walk repeats a joint no area and no labels: a label inside it is an orphan", () => {
-    // A triangle hangs from the room's corner J1, so the room's walk passes J1 twice (spec: walls-rooms step 3).
+    // A triangle hangs from the room's corner J1, so the room's walk passes J1 twice.
     const doc = docOf({
       joints: [["J1", 0, 0], ["J2", 6, 0], ["J3", 6, 4], ["J4", 0, 4], ["T1", 2, 1], ["T2", 1, 2]],
       walls: [
@@ -78,7 +78,7 @@ describe("zones", () => {
     expect(faceAt(doc, { x: 4, y: 3 })).toBeNull();
   });
 
-  it("resolves a label in a room whose area is unavailable to that room (spec: walls-rooms step 6)", () => {
+  it("resolves a label in a room whose area is unavailable to that room", () => {
     const narrow = rectDoc(0, 0, 0.15, 3); // too narrow for its walls: the inset fails
     narrow.zoneLabels.L1 = { id: "L1", at: { x: 0.075, y: 1.5 }, name: "Duct", finish: null };
     const [z] = zones(narrow);

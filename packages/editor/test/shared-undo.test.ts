@@ -95,7 +95,7 @@ describe("undo on a shared document (spec: collaboration)", () => {
     expect(r.shell.state.undo).toEqual({ past: [], future: [], pending: null });
   });
 
-  // Carried over from phase 3 wave 3: recordCommit throws if a commit is recorded while a request is pending.
+  // recordCommit throws if a commit is recorded while a request is pending.
   describe("moving on past an entry that can't apply (fixes AC-03)", () => {
     /** Two accepted edits on far corners, so a remote edit of one leaves the other's entry usable. */
     function twoMoves() {

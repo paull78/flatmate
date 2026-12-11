@@ -1,17 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { execute, placementRange, unwrap, type Command, type Document } from "@fm/domain";
+import { placementRange, type Document } from "@fm/domain";
 import { flipPoses } from "../src/view/flip-poses";
 import { flipObjectsLayer } from "../src/view/objects-layer";
-import { roomDoc } from "./builders";
+import { roomDoc, withCommands } from "./builders";
 import { floorView } from "../src/view/plan-view";
 
 // The flip's poses in height (heights.29, AC-14 groundwork): bottom and top tween with centre, angle and size.
 
-const ok = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
-
 /** A lift bed up by Day (s0, 2.15–2.50) and down at Night (n/s0, 0.20–0.55) on the top wall; a chair only by Day. */
 function liftBed(): Document {
-  return ok(roomDoc(), { type: "addState", opId: "n", name: "Night" },
+  return withCommands(roomDoc(), { type: "addState", opId: "n", name: "Night" },
     { type: "placeObject", linked: false, deck: null, opId: "l", state: "s0", object: { kind: "liftBed" }, at: { x: 3, y: 3.9 } },
     { type: "placeObject", linked: false, deck: null, opId: "l2", state: "n/s0", object: { existing: "l/o0" }, at: { x: 3, y: 3.9 }, config: "down" },
     { type: "placeObject", linked: false, deck: null, opId: "c", state: "s0", object: { kind: "chair" }, at: { x: 5, y: 1 } });
@@ -37,7 +35,7 @@ describe("flipPoses", () => {
 
   it("a chair on the floor by Day and on a platform at Night tweens its bottom from 0.00 to 0.45 and moves onto it (decks.07)", () => {
     // A platform x 3.5–5.5, y 1.3–2.7; the chair (0.90 tall) at (2, 2) by Day, on the platform at (4.5, 2) at Night.
-    const doc = ok(roomDoc(), { type: "addState", opId: "n", name: "Night" }, { type: "addDeck", opId: "k", preset: "platform", at: { x: 4.5, y: 2 } },
+    const doc = withCommands(roomDoc(), { type: "addState", opId: "n", name: "Night" }, { type: "addDeck", opId: "k", preset: "platform", at: { x: 4.5, y: 2 } },
       { type: "placeObject", linked: false, deck: null, opId: "c", state: "s0", object: { kind: "chair" }, at: { x: 2, y: 2 } },
       { type: "placeObject", linked: false, deck: "k/k0", opId: "c2", state: "n/s0", object: { existing: "c/o0" }, at: { x: 4.5, y: 2 } });
     const chair = (t: number) => flipPoses(doc, flip(t)).find((p) => p.objectId === "c/o0");

@@ -19,7 +19,7 @@ export type Primitive =
   | { kind: "disc"; center: Point; radius: Width; color: Color }
   | { kind: "text"; text: string; at: Point; size: number; color: Color; align: Align; rotation: number; font: Font; style?: FontStyle }; // size in px; drawn in `font`, measured by its table (render.15)
 
-export type LayerName = "grid" | "ghosts" | "finishes" | "zoneFills" | "deckFloors" | "decks" | "objects" | "overheads" | "warnings" | "walls" | "openings" | "deckLabels" | "tags" | "dimensions" | "marks" | "annotations" | "overlays" | "presence";
+export type LayerName = "grid" | "ghosts" | "finishes" | "zoneFills" | "deckFloors" | "decks" | "objects" | "overheads" | "warnings" | "walls" | "openings" | "headroom" | "deckLabels" | "tags" | "dimensions" | "marks" | "annotations" | "overlays" | "presence";
 /** Read-only: an unchanged layer is the same array from one Scene to the next (spec: editor). */
 export type Layer = { name: LayerName; primitives: readonly Primitive[] };
 /**
@@ -32,4 +32,4 @@ export type SceneUnderlay = { pictureId: string; data: string; rect: Box; fade: 
 export type Scene = { layers: Layer[]; underlay: SceneUnderlay | null };
 
 /** The layers built fresh on every event; the document layers come from memoized builders (spec: editor). */
-export type Layers = Record<Exclude<LayerName, "walls" | "ghosts" | "finishes" | "openings" | "zoneFills" | "deckFloors" | "decks" | "overheads" | "deckLabels" | "tags" | "dimensions" | "marks" | "objects" | "warnings">, Primitive[]>;
+export type Layers = Record<Exclude<LayerName, "walls" | "ghosts" | "finishes" | "openings" | "headroom" | "zoneFills" | "deckFloors" | "decks" | "overheads" | "deckLabels" | "tags" | "dimensions" | "marks" | "objects" | "warnings">, Primitive[]>;

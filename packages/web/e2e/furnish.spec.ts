@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { clickAt, dragFromTo, drawRectRoom, moveTo, toScreen, type View, type WorldPoint } from "./support/canvas";
-import { openProject, waitSaved } from "./support/app-driver";
+import { openProject, waitSaved, canvasOf, expectNear } from "./support/app-driver";
 import { expectPixel } from "./support/pixels";
 import { drawChain, pieces, wallCount, type Piece } from "./support/pieces";
 import { deleteProjects, storedDocument, storedUnderlay, type StoredUnderlay } from "./support/stored";
@@ -8,7 +8,7 @@ import { PICTURE_A, QUADRANTS, dropPicture, faded, offGrid, onPicture, viewTopLe
 import { SERVER } from "./support/server";
 import { pickCard } from "./support/palette";
 
-// Milestone 1 of the furnish cycle in a real browser (step 09): a wardrobe drawn into a niche and a bed into an alcove
+// Milestone 1 of the furnish cycle in a real browser: a wardrobe drawn into a niche and a bed into an alcove
 // (AC-05), a single bed from the size picker flush in a 1.20 m room (AC-01, AC-07), the Kind field (AC-06), and a big
 // picture framed in the importing browser only (AC-09). Server mode except the Kind test; stored rows are read from the
 // server.
@@ -17,7 +17,6 @@ const [TL, TR, BL, BR] = QUADRANTS;
 const MPP = 0.01; // the provisional scale a new picture lands at
 const FRAME_MARGIN_PX = 48; // editor/src/underlay.ts: frameBox keeps the framed picture 48 px inside the canvas
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 const undoButton = (page: Page) => page.locator('[data-testid="floating-bar"] [data-action="undo"]');
 
 let projects: string[] = [];
@@ -55,11 +54,6 @@ async function onlyPiece(project: string): Promise<Piece> {
   const [piece] = all;
   if (piece === undefined) throw new Error("no piece");
   return piece;
-}
-
-function expectNear(p: WorldPoint, want: WorldPoint, within = 0.001): void {
-  expect(Math.abs(p.x - want.x), `x ${p.x} vs ${want.x}`).toBeLessThanOrEqual(within);
-  expect(Math.abs(p.y - want.y), `y ${p.y} vs ${want.y}`).toBeLessThanOrEqual(within);
 }
 
 test("a wardrobe drawn into a niche fills it, back on the back wall; a bed drawn into an alcove has its head at the closed end; one Undo removes a drawn piece (AC-05)", async ({ browser }) => {

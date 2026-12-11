@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import { emptyDocument, execute, unwrap, type Command, type Document } from "@fm/domain";
 import { jointAt, pointOf, wallBetween } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { wallCommand } from "./kit";
 
-// Step 28 (straight.09, .16, .24): walls join the selection. Three 4 × 4 rooms in a row (x 0..4, 4..8, 8..12) with a
+// straight.09, .16, .24: walls join the selection. Three 4 × 4 rooms in a row (x 0..4, 4..8, 8..12) with a
 // chair in the left and the right room. Boxing the right room and dragging it 0.5 m left shortens the middle room.
 
-const wall = (opId: string, from: [number, number], to: [number, number]): Command => ({ type: "addWall", opId, from: { at: { x: from[0], y: from[1] } }, to: { at: { x: to[0], y: to[1] } } });
 const chair = (opId: string, x: number, y: number): Command => ({ type: "placeObject", opId, state: "s0", object: { kind: "chair" }, at: { x, y }, rotation: 0, deck: null });
 function threeRooms(): Document {
-  return [wall("b", [0, 0], [12, 0]), wall("r", [12, 0], [12, 4]), wall("t", [12, 4], [0, 4]), wall("l", [0, 4], [0, 0]), wall("d1", [4, 0], [4, 4]), wall("d2", [8, 0], [8, 4]), chair("c1", 2, 2), chair("c3", 10, 2)]
+  return [wallCommand("b", [0, 0], [12, 0]), wallCommand("r", [12, 0], [12, 4]), wallCommand("t", [12, 4], [0, 4]), wallCommand("l", [0, 4], [0, 0]), wallCommand("d1", [4, 0], [4, 4]), wallCommand("d2", [8, 0], [8, 4]), chair("c1", 2, 2), chair("c3", 10, 2)]
     .reduce((d, c) => unwrap(execute(d, c)).doc, emptyDocument());
 }
 function shellOn(doc: Document): FakeShell {

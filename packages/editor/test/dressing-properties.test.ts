@@ -1,19 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { Document } from "@fm/domain";
-import type { ViewModel } from "../src/view/view-model";
 import { roomDoc, wallBetween, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { fields } from "./scene-readers";
 
-// A window's Dressing in Properties (hangings step 04, AC-05): Sheer curtain (None | Sill | Floor: its length) and a Shutter
+// A window's Dressing in Properties (AC-05): Sheer curtain (None | Sill | Floor: its length) and a Shutter
 // box switch, on a window kind only; each change is one undo step.
 
-const fields = (vm: ViewModel) => ("fields" in vm.properties ? vm.properties.fields : []);
 const windowAt = (kind: "window" | "swing"): Document => {
   const doc = roomDoc();
   return withCommands(doc, { type: "addOpening", opId: "w", wall: wallBetween(doc, { x: 0, y: 0 }, { x: 6, y: 0 }), kind, offset: 2.5, width: 1 });
 };
 
-describe("a window's Dressing in Properties (step 04)", () => {
+describe("a window's Dressing in Properties", () => {
   it("shows a Dressing section: the sheer a choice, the box a switch", () => {
     const shell = FakeShell.withDocument(windowAt("window"));
     shell.click({ x: 3, y: 0 });

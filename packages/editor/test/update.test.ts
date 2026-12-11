@@ -282,7 +282,7 @@ describe("update", () => {
     expect(shell.state.toast?.text).toBe("Nothing to undo");
   });
 
-  // Added in review (task 3.10): the cursor follows the camera; only an applied undo or redo drops the gesture.
+  // The cursor follows the camera; only an applied undo or redo drops the gesture.
   it("keeps the pointer's world point on the camera after a plain wheel", () => {
     const shell = FakeShell.local();
     shell.send({ type: "pointerMove", screen: { x: 100, y: 100 }, mods: NO_MODS, button: 0 });
@@ -402,7 +402,7 @@ describe("update", () => {
     expectChainDropped();
   });
 
-  // Added in review (task 3.10): each test below kills a mutation of the render effect or the key routing.
+  // Each test below kills a mutation of the render effect or the key routing.
   it("builds the render effect's camera and scene from the state after the event", () => {
     const shell = FakeShell.local();
     const effects = shell.wheel(0, -100, { ctrl: true });

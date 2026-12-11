@@ -85,7 +85,7 @@ describe("runHistory", () => {
     expect([redone.undo.past.length, redone.undo.future.length]).toEqual([1, 0]);
   });
 
-  it("commits each undo and redo under a fresh ID from the host, never the entry's (spec: collaboration step 3)", () => {
+  it("commits each undo and redo under a fresh ID from the host, never the entry's", () => {
     const host = new IdLog();
     const drawn = runCommand(localState(host), addWall, host);
     host.issued = [];
@@ -101,7 +101,7 @@ describe("runHistory", () => {
     const start = unwrap(execute(wallDoc({ x: 0, y: 0 }, { x: 2, y: 0 }), { type: "addWall", opId: "v", from: { at: { x: 1, y: 1 } }, to: { at: { x: 1, y: 3 } } })).doc;
     const end = jointAt(start, { x: 2, y: 0 });
     const moved = runCommand(localState(host, start), { type: "moveJoints", moves: [{ jointId: end, to: { x: 2, y: -2 } }] }, host).state;
-    // A change outside this history (in phase 7, a remote move sharing no dependency): the vertical wall now reaches y = -0.5.
+    // A change outside this history (a remote move sharing no dependency): the vertical wall now reaches y = -0.5.
     const foot = jointAt(doc(moved), { x: 1, y: 1 });
     const other = unwrap(execute(doc(moved), { type: "moveJoints", moves: [{ jointId: foot, to: { x: 1, y: -0.5 } }] })).doc;
     const s: EditorState = { ...moved, document: createLocalDocument({ id: "local", name: "Untitled" }, "open1", other) };

@@ -1,20 +1,21 @@
 import type { Point } from "@fm/protocol";
 import { describe, expect, it } from "vitest";
-import { CEILING_ID, type Ceiling, type Document } from "../src/model";
+import { type Ceiling, type Document } from "../src/model";
 import {
-  ceilingAlongSegment, ceilingAtPoint, ceilingOverSpan, highSide, highestCeilingAlong, highestCeilingOver, roofBox, roofOf, solveRoof, type Falls,
+  ceilingAlongSegment, ceilingAtPoint, ceilingOverSpan, highSide, highestCeilingAlong, highestCeilingOver, ROOF_PRESETS, roofBox, roofOf, roofPresetOf, solveRoof, ENDS, type Ends, type Falls,
 } from "../src/roof";
 import { ceilingOver } from "../src/queries/vertical";
+import { toMm } from "../src/format";
 import { validateDocument } from "../src/validate";
-import { rectDoc, rng } from "./helpers";
+import { execute } from "../src/commands/execute";
+import { rectDoc, rng, wallRow } from "./helpers";
+import { roofed, house } from "./roof-kit";
 
 // The roof module (roofs.03, .06, .15, .17): one formula behind every ceiling query, from the walls' outer box.
 
 /** A 6.00 × 2.55 m outer box: 0.20 m walls on centrelines 0.1 in from the box. */
-const house = (): Document => rectDoc(0.1, 0.1, 5.9, 2.45);
-const roofed = (doc: Document, c: Omit<Ceiling, "id">): Document => ({ ...doc, ceilings: { [CEILING_ID]: { id: CEILING_ID, ...c } } });
 const shed = (falls: Falls = "-y", height = 2.75, pitch = 10): Document => roofed(house(), { height, shape: "shed", pitch, falls, overhang: 0.3 });
-const gable = (falls: Falls = "-y", height = 2.3, pitch = 35): Document => roofed(house(), { height, shape: "gable", pitch, falls, overhang: 0.3 });
+const gable = (falls: Falls = "-y", height = 2.3, pitch = 35, ends?: Ends): Document => roofed(house(), { height, shape: "gable", pitch, falls, overhang: 0.3, ...(ends ? { ends } : {}) });
 const at = (x: number, y: number): Point => ({ x, y });
 
 describe("the walls' box", () => {
@@ -27,7 +28,7 @@ describe("the walls' box", () => {
     const withColumn: Document = {
       ...doc,
       joints: { ...doc.joints, C1: { id: "C1", x: 8, y: 1 }, C2: { id: "C2", x: 8.3, y: 1 } },
-      walls: { ...doc.walls, C: { id: "C", a: "C1", b: "C2", thickness: 0.3, top: "ceiling", base: "floor", column: true } },
+      walls: { ...doc.walls, C: wallRow("C", "C1", "C2", 0.3, true) },
     };
     expect(roofBox(withColumn)).toEqual(roofBox(doc));
   });
@@ -77,7 +78,7 @@ describe("flat and the defaults", () => {
     const doc = roofed(house(), { height: 2.4 });
     expect(ceilingAtPoint(doc, at(1, 1))).toBe(2.4);
     expect(highSide(doc)).toBe(2.4);
-    expect(roofOf(doc)).toEqual({ shape: "flat", height: 2.4, pitch: 10, falls: "-y", overhang: 0.3 });
+    expect(roofOf(doc)).toEqual({ shape: "flat", height: 2.4, pitch: 10, falls: "-y", overhang: 0.3, ends: "gables" });
   });
 
   it("a slope with no floor walls reads its low side everywhere", () => {
@@ -115,10 +116,15 @@ describe("the edit rule (roofs.03, AC-02)", () => {
     expect(highSide(roofed(house(), { ...roof, ...r }))).toBe(3.4);
   });
 
-  it("a low side keeps the pitch and moves the high side by as much", () => {
+  it("a low side keeps the high side and solves the pitch", () => {
     const r = solveRoof(roof, box, { height: 2.85 });
-    expect(r).toEqual({ height: 2.85, pitch: 10 });
-    expect(highSide(roofed(house(), { ...roof, ...r }))).toBe(3.3);
+    expect(r?.height).toBe(2.85);
+    expect(r?.pitch).toBeCloseTo(7.8, 1); // atan(0.35 / 2.55)
+    expect(highSide(roofed(house(), { ...roof, ...r }))).toBe(3.2);
+    expect(solveRoof(roof, box, { height: 2.75 })).toEqual({ height: 2.75, pitch: 10 });
+    expect(solveRoof(roof, null, { height: 2.85 })).toEqual({ height: 2.85, pitch: 10 });
+    const flat = roofOf(roofed(house(), { height: 2.5 }));
+    expect(solveRoof(flat, box, { height: 2.6 })).toEqual({ height: 2.6, pitch: flat.pitch });
   });
 
   it("a gable's high side is its ridge, over half the span", () => {
@@ -136,28 +142,58 @@ describe("the edit rule (roofs.03, AC-02)", () => {
     for (let i = 0; i < 300; i += 1) {
       const b = { minX: 0, minY: 0, maxX: 1 + next() * 9, maxY: 1 + next() * 9 };
       const falls: Falls = (["-y", "+y", "-x", "+x"] as const)[Math.floor(next() * 4)] ?? "-y";
-      const r0 = { shape: next() < 0.5 ? "shed" as const : "gable" as const, height: 1 + next() * 3, pitch: 1 + next() * 50, falls, overhang: 0.3 };
+      const r0 = { shape: next() < 0.5 ? "shed" as const : "gable" as const, height: 1 + next() * 3, pitch: 1 + next() * 50, falls, overhang: 0.3, ends: "gables" as const };
       const high = 0.01 + r0.height + next() * 4;
       const r1 = solveRoof(r0, b, { highSide: high });
       expect(r1).not.toBeNull();
       const run = (falls.endsWith("y") ? b.maxY - b.minY : b.maxX - b.minX) / (r0.shape === "gable" ? 2 : 1);
       expect(r0.height + run * Math.tan(((r1?.pitch ?? 0) * Math.PI) / 180)).toBeCloseTo(high, 6);
     }
+    // Any ends, over walls: the solved drawing's true top is the high side asked for (attic.20).
+    for (let i = 0; i < 150; i += 1) {
+      const doc = rectDoc(0.1, 0.1, 0.9 + next() * 9, 0.9 + next() * 9);
+      const falls: Falls = (["-y", "+y", "-x", "+x"] as const)[Math.floor(next() * 4)] ?? "-y";
+      const ends: Ends = ENDS[Math.floor(next() * ENDS.length)] ?? "gables";
+      const r0 = { shape: "gable" as const, height: next() * 3, pitch: 1 + next() * 50, falls, overhang: 0.3, ends };
+      const high = 0.01 + r0.height + next() * 4;
+      const r1 = solveRoof(r0, roofBox(doc), { highSide: high });
+      expect(r1).not.toBeNull();
+      expect(Math.abs(highSide(roofed(doc, { ...r0, ...r1 })) - high), `${ends} ${falls}`).toBeLessThanOrEqual(0.001);
+    }
+  });
+
+  it("a low side round-trips the high side over random boxes", () => {
+    const next = rng(7);
+    for (let i = 0; i < 300; i += 1) {
+      const b = { minX: 0, minY: 0, maxX: 1 + next() * 9, maxY: 1 + next() * 9 };
+      const falls: Falls = (["-y", "+y", "-x", "+x"] as const)[Math.floor(next() * 4)] ?? "-y";
+      const r0 = { shape: next() < 0.5 ? "shed" as const : "gable" as const, height: 1 + next() * 3, pitch: 1 + next() * 50, falls, overhang: 0.3, ends: "gables" as const };
+      const run = (falls.endsWith("y") ? b.maxY - b.minY : b.maxX - b.minX) / (r0.shape === "gable" ? 2 : 1);
+      const high = toMm(r0.height + run * Math.tan((r0.pitch * Math.PI) / 180)) / 1000;
+      const r1 = solveRoof(r0, b, { height: next() * high });
+      expect(r1).not.toBeNull();
+      expect((r1?.height ?? 0) + run * Math.tan(((r1?.pitch ?? 0) * Math.PI) / 180)).toBeCloseTo(high, 6);
+    }
   });
 });
 
 describe("lowest and highest", () => {
-  const docs = (): Document[] => [roofed(house(), { height: 2.5 }), shed("-y"), shed("+x", 2.4, 20), gable("-y"), gable("-x", 2.2, 30)];
+  const docs = (): Document[] => [
+    roofed(house(), { height: 2.5 }), shed("-y"), shed("+x", 2.4, 20), gable("-y"), gable("-x", 2.2, 30),
+    gable("-y", 2.3, 35, "hipStart"), gable("-y", 2.3, 35, "hips"), gable("-x", 2.2, 30, "hips"), // the last one's hips meet before its ridge
+  ];
   const sampleRange = (doc: Document, ring: readonly Point[]): { min: number; max: number } => {
     let min = Infinity;
     let max = -Infinity;
     const [a, b, c] = ring;
     if (!a || !b || !c) throw new Error("ring");
-    // a parallelogram ring a, b, c, a + c − b: sample its interior and boundary densely
-    for (let i = 0; i <= 60; i += 1) {
-      for (let j = 0; j <= 60; j += 1) {
-        const u = i / 60;
-        const v = j / 60;
+    // a parallelogram ring a, b, c, a + c − b: sample its interior and boundary densely (a hipped roof's top can be one
+    // point, where the grid's nearest sample is lower than along a gable's ridge)
+    const n = 150;
+    for (let i = 0; i <= n; i += 1) {
+      for (let j = 0; j <= n; j += 1) {
+        const u = i / n;
+        const v = j / n;
         const p = { x: b.x + u * (a.x - b.x) + v * (c.x - b.x), y: b.y + u * (a.y - b.y) + v * (c.y - b.y) };
         const h = ceilingAtPoint(doc, p);
         min = Math.min(min, h);
@@ -186,6 +222,20 @@ describe("lowest and highest", () => {
         expect(ceilingOver(doc, ring)).toBeCloseTo(s.min, 3);
         expect(highestCeilingOver(doc, ring)).toBeGreaterThanOrEqual(s.max - 0.0015);
         expect(highestCeilingOver(doc, ring)).toBeLessThanOrEqual(s.max + 0.0015 + 0.002);
+      }
+    }
+  });
+
+  it("the highest along a segment matches dense sampling (property, hips included)", () => {
+    const next = rng(29);
+    for (let i = 0; i < 120; i += 1) {
+      const a = at(next() * 6, next() * 2.55);
+      const b = at(next() * 6, next() * 2.55);
+      for (const doc of docs()) {
+        let max = -Infinity;
+        for (let k = 0; k <= 3000; k += 1) max = Math.max(max, ceilingAtPoint(doc, at(a.x + (k / 3000) * (b.x - a.x), a.y + (k / 3000) * (b.y - a.y))));
+        expect(highestCeilingAlong(doc, a, b)).toBeGreaterThanOrEqual(max - 0.0005);
+        expect(highestCeilingAlong(doc, a, b)).toBeLessThanOrEqual(max + 0.0035);
       }
     }
   });
@@ -236,5 +286,26 @@ describe("I17's roof limits (roofs.07)", () => {
 
   it("a flat ceiling's stored pitch is never checked", () => {
     expect(messages(roofed(house(), { height: 2.5, shape: "flat", pitch: 0 }))).toEqual([]);
+  });
+
+  it("every preset is valid over a 6 × 4 box", () => {
+    for (const p of ROOF_PRESETS) {
+      const r = execute(rectDoc(0.1, 0.1, 5.9, 3.9), { type: "setCeiling", shape: p.shape, height: p.height, pitch: p.pitch });
+      expect(r.ok, p.id).toBe(true);
+      if (r.ok) expect(messages(r.value.doc), p.id).toEqual([]);
+    }
+  });
+});
+
+describe("the roof presets (roofs.04, attic.19)", () => {
+  it("the A-frame preset is a gable at eave 0 and 60°, reading 3.46 over a 6 × 4 box (AC-13)", () => {
+    expect(ROOF_PRESETS.find((p) => p.id === "aFrame")).toEqual({ id: "aFrame", label: "A-frame", shape: "gable", height: 0, pitch: 60 });
+    const r = execute(rectDoc(0.1, 0.1, 5.9, 3.9), { type: "setCeiling", shape: "gable", height: 0, pitch: 60 }); // what Properties and ceilingCommand send
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const doc = r.value.doc;
+    expect(roofOf(doc)).toMatchObject({ shape: "gable", height: 0, pitch: 60, falls: "-y" }); // the first slope falls across the short span
+    expect(highSide(doc)).toBeCloseTo(3.464, 3); // 2.00 × tan 60°
+    expect(roofPresetOf(roofOf(doc))?.id).toBe("aFrame");
   });
 });

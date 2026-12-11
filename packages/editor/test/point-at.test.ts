@@ -4,7 +4,7 @@ import { roomDoc } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
 
-// A cursor moved by a shell with no pointer (MCP, cleanup step 10): the pointAt event sets the pointer and tells the
+// A cursor moved by a shell with no pointer (MCP): the pointAt event sets the pointer and tells the
 // others, without hover or tool logic, unlike a pointerMove.
 
 const ON_WALL = { x: 3, y: 0 }; // on roomDoc's bottom wall: a pointerMove here hovers it

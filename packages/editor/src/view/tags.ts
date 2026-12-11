@@ -1,5 +1,5 @@
 import { formatArea } from "./area-text";
-import { freeFloor, furnishedRooms, interiorPoint, isValidId, sortedIds, zoneOfLabel as domainZoneOfLabel, type Document, type Zone, shown } from "@fm/domain";
+import { HEADROOM_HEIGHTS, areaAbove, freeFloor, furnishedRooms, interiorPoint, isValidId, sortedIds, zoneOfLabel as domainZoneOfLabel, type Document, type Zone, shown } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import type { Camera } from "../camera";
 import { textWidth } from "./fonts";
@@ -86,6 +86,22 @@ function tagAreaTextFor(doc: Document, zone: Zone | null, layout: string | null)
 export function areaFieldText(zone: Zone | null): string {
   if (!zone) return ORPHAN_TEXT;
   return zone.area !== null ? formatArea(zone.area) : (zone.unavailable ?? AREA_UNAVAILABLE_SHORT);
+}
+
+/** Metres: the height "Above 1.50 m" counts from (attic.31), the domain's lower headroom line. */
+const STANDING_HEIGHT = HEADROOM_HEIGHTS[0];
+
+/**
+ * A room's floor under a ceiling of at least 1.50 m ("22.80 m²"), for Properties and the rooms table (attic.12, .25):
+ * null for an orphan, an unavailable area, a room whose ceiling is at least 1.50 m everywhere (`areaAbove`'s null), or one
+ * whose figure rounds to its own area.
+ * Its 0 shows as "0.00 m²".
+ */
+export function areaAboveText(doc: Document, zone: Zone | null): string | null {
+  if (!zone || zone.area === null) return null;
+  const above = areaAbove(doc, zone.face.key, STANDING_HEIGHT);
+  // Shown only when it reads differently from the room's own area: a strip that rounds away reads as none (attic.62).
+  return above === null || formatArea(above) === formatArea(zone.area) ? null : formatArea(above);
 }
 
 /**

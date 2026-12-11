@@ -16,6 +16,7 @@ import type { Layer, LayerName, Layers, Primitive, Scene, SceneUnderlay } from "
 import { deckLabelsLayer, decksLayer, overheadsLayer, slabFill } from "./decks-layer";
 import { roofLines, withRoof } from "./roof-layer";
 import { dimensionsLayer } from "./dimensions-layer";
+import { headroomLayer } from "./headroom-layer";
 import { floorsLayer } from "./finishes-layer";
 import { piecesStyle } from "./floor-look";
 import { idsKey, idsOf } from "./memo";
@@ -34,7 +35,7 @@ import { drawSelection } from "./scene-selection";
 import { drawToolOverlay } from "./scene-tools";
 import { drawPresence, drawSnap } from "./scene-marks";
 
-export const LAYER_ORDER: readonly LayerName[] = ["grid", "ghosts", "finishes", "zoneFills", "deckFloors", "decks", "objects", "overheads", "warnings", "walls", "openings", "deckLabels", "tags", "dimensions", "marks", "annotations", "overlays", "presence"];
+export const LAYER_ORDER: readonly LayerName[] = ["grid", "ghosts", "finishes", "zoneFills", "deckFloors", "decks", "objects", "overheads", "warnings", "walls", "openings", "headroom", "deckLabels", "tags", "dimensions", "marks", "annotations", "overlays", "presence"];
 const MAX_GRID_LINES = 400;
 const PREVIEW_WALL = newWallId(PREVIEW_OP); // the wall created by the wall tool's preview addWall
 
@@ -56,6 +57,7 @@ export function buildScene(given: EditorState): Scene {
   let decks = NONE;
   let floorsOfDecks = NONE;
   let overheads = NONE;
+  let headroom = NONE;
   let deckLabels = NONE;
   let tags = NONE;
   let dimensions = NONE;
@@ -74,8 +76,9 @@ export function buildScene(given: EditorState): Scene {
     floorsOfDecks = deckFloors(doc, view, CANVAS_STYLE, state.camera.zoom, state.finishesOn); // where the level owns the deck (deck-floors.06)
     const hovered = state.tool.name === "zone" && state.tool.state.hoverDeck !== null ? deckView(doc, state.tool.state.hoverDeck) : null;
     if (hovered) decks = [...decks, ...slabFill(hovered, COLORS.zoneFinishTint)]; // the Floor mode's deck, under the pieces as a hovered room's tint (deck-floors.02)
-    overheads = overheadsLayer(doc, level, CANVAS_STYLE, selectedDecks, state.hover?.table === "deckHoles" ? state.hover.id : null);
+    overheads = overheadsLayer(doc, level, CANVAS_STYLE, selectedDecks, state.hover?.table === "deckHoles" ? state.hover.id : null, view.layout);
     deckLabels = withRoof(roofLines(doc, CANVAS_STYLE), deckLabelsLayer(doc, level, CANVAS_STYLE, state.camera.zoom)); // the roof's lines over the walls and openings, under the labels
+    headroom = headroomLayer(doc, level, CANVAS_STYLE); // at every level, measured from its surface (attic.11)
     finishes = floorsLayer(doc, view, CANVAS_STYLE, state.camera.zoom, state.finishesOn); // this viewer's switch (finishes.09)
     if (!upperLevel(view)) { // room fills, tags and dimensions are the floor level's (levels.04)
       const labels = idsKey(state.selection.filter((r) => r.table === "zoneLabels").map((r) => r.id));
@@ -114,7 +117,7 @@ export function buildScene(given: EditorState): Scene {
   // In the last layer: on the GPU polygons draw first within a layer, so in `overlays` lines would cross its box (clarity.13).
   if (state.plate) layers.presence.push(...platePrimitives(state.plate.text, state.plate.anchor, "refusal", state.camera, state.plate.advice));
   else if (doc) layers.presence.push(...notePlate(state, doc));
-  const all: Record<LayerName, readonly Primitive[]> = { ...layers, walls, ghosts, openings, finishes, zoneFills, deckFloors: floorsOfDecks, decks, overheads, deckLabels, tags, dimensions, marks, objects, warnings };
+  const all: Record<LayerName, readonly Primitive[]> = { ...layers, walls, ghosts, openings, headroom, finishes, zoneFills, deckFloors: floorsOfDecks, decks, overheads, deckLabels, tags, dimensions, marks, objects, warnings };
   return { layers: LAYER_ORDER.map((name): Layer => ({ name, primitives: all[name] })), underlay: sceneUnderlay(state) };
 }
 

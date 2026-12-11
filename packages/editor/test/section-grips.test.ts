@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Command, Document } from "@fm/domain";
+import type { Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { GESTURE_CANCELLED } from "../src/gestures";
 import { WHOLE_GRIP_PX } from "../src/tools/section-edit";
@@ -10,6 +10,7 @@ import type { Primitive } from "../src/view/scene-types";
 import { roomDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { add, P, LINE, SELECTED, row, past, selected } from "./section-kit";
 
 // A selected section's grips (spec "Editing", "Depth", AC-04, AC-05's grip). roomDoc is a 6 x 4 room.
 //
@@ -18,13 +19,6 @@ import { FakeShell } from "./fake-shell";
 //   ●  ▬▬▬ ─ ─ ─ ─ ─ ─ ▬▬▬  ●
 //     (1,2)            (5,2)
 
-const P = (x: number, y: number): Point => ({ x, y });
-const add = (a: Point, b: Point, side: 1 | -1 = 1, depth: number | null = null): Command => ({ type: "addSection", a, b, side, depth });
-const LINE = add(P(1, 2), P(5, 2));
-const SELECTED = [{ table: "sections", id: "A" }];
-
-const row = (shell: FakeShell) => shell.doc().sections["A"];
-const past = (shell: FakeShell): number => shell.state.undo.past.length;
 const grips = (shell: FakeShell): Handle[] => handles(shell.state, shell.doc());
 const far = (shell: FakeShell): Point => {
   const grip = grips(shell).find((h) => h.kind === "sectionFar");
@@ -35,12 +29,6 @@ const layer = (shell: FakeShell, name: string): readonly Primitive[] => shell.sc
 const bands = (shell: FakeShell): Primitive[] => layer(shell, "marks").filter((p) => p.kind === "polygon" && p.color === COLORS.sectionBand);
 const red = (shell: FakeShell): Primitive[] => layer(shell, "overlays").filter((p) => p.kind === "segment" && p.color === COLORS.invalid);
 
-function selected(doc: Document = withCommands(roomDoc(), LINE)): FakeShell {
-  const shell = FakeShell.withDocument(doc);
-  shell.click(P(3, 2));
-  expect(shell.state.selection).toEqual(SELECTED);
-  return shell;
-}
 const withDepth = (depth: number | null, side: 1 | -1 = 1): Document => withCommands(roomDoc(), add(P(1, 2), P(5, 2), side, depth));
 
 describe("the grips", () => {

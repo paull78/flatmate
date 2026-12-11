@@ -1,4 +1,4 @@
-import { smokeWayShape } from "@fm/domain";
+import { fromBelowOf, smokeWayShape } from "@fm/domain";
 import { box, capped, countOf, spans } from "./sizes";
 import { boxOf, type AppearanceTable, type Panel, type Part } from "./types";
 
@@ -172,6 +172,21 @@ function fireplace(w: number, d: number, h: number, stem?: number, cap = false):
   return [...parts, stack, box("dark", -cw / 2, cw / 2, Math.max(way.y0 - STACK_LIP, -d / 2), way.y1, top, stem)];
 }
 
+const WELL_PANEL = 0.002; // m: the dark panel's top, just above its floor (atticstair.05)
+const WELL_BAND = 0.001; // m: a tread band's thickness over it
+const BAND_DEPTH = 0.04; // m: and its depth along the run, its back at the tread's line
+const MAX_BANDS = 20; // the first 20 treads, 5.20 m: past that the well is dark (under the face cap)
+
+/** A stair from below (atticstair.05): a flat dark panel over its box and a lighter band every `going` from the back edge. */
+function stairFromBelow(w: number, d: number, going: number): Part[] {
+  const bands: Part[] = [];
+  for (let k = 1; going > 0 && k <= MAX_BANDS && k * going < d - 1e-6; k++) {
+    const y1 = d / 2 - k * going;
+    bands.push(box("dark", -w / 2, w / 2, Math.max(y1 - BAND_DEPTH, -d / 2), y1, WELL_PANEL, WELL_PANEL + WELL_BAND));
+  }
+  return [box("well", -w / 2, w / 2, -d / 2, d / 2, 0, WELL_PANEL), ...bands];
+}
+
 export const BASIC: AppearanceTable = new Map([
   ["block", boxOf("plain")],
   ["roundBlock", boxOf("plain")],
@@ -185,6 +200,7 @@ export const BASIC: AppearanceTable = new Map([
   ["wallUnit", (_c, w, d, h) => wallUnit(w, d, h)],
   ["electricFireplace", (_c, w, d, h) => electricFireplace(w, d, h)],
   ["fireplace", (_c, w, d, h, _options, _arms, stem, cap) => fireplace(w, d, h, stem, cap)],
+  ["stairFromBelow", (_c, w, d) => stairFromBelow(w, d, fromBelowOf("stairFromBelow") ?? 0)],
   ["wheelWell", boxOf("plain")], // a boxed-in well, plain as a custom block (trailer.11)
   ["beam", boxOf("wood")], // a timber beam (beams.08)
   ["rug", boxOf("linen")],

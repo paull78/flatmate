@@ -89,6 +89,7 @@ describe("furniture parts", () => {
   it("the parts fill the piece's box and no two overlap, at any size (AC-03)", () => {
     const bad: string[] = [];
     for (const id of PARTS_KINDS) {
+      const flat = kind(id).fromBelow !== null; // a stair from below is flat: its height is its guard's (atticstair.05)
       for (const s of allSizes(id)) {
         const parts = partsOf(id, s);
         const boxes = parts.map((p) => boxOf(p, s.w, s.d));
@@ -98,7 +99,7 @@ describe("furniture parts", () => {
         const [y0, y1] = span((b) => b.y0, (b) => b.y1);
         const [z0, z1] = span((b) => b.z0, (b) => b.z1);
         const want = [-s.w / 2, s.w / 2, -s.d / 2, s.d / 2, 0, s.h];
-        [x0, x1, y0, y1, z0, z1].forEach((v, i) => { if (Math.abs((v ?? NaN) - (want[i] ?? 0)) > MM) bad.push(`${s.label}: extent ${i} is ${v} not ${want[i]}`); });
+        [x0, x1, y0, y1, z0, z1].forEach((v, i) => { if (!(flat && i === 5) && Math.abs((v ?? NaN) - (want[i] ?? 0)) > MM) bad.push(`${s.label}: extent ${i} is ${v} not ${want[i]}`); });
         boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b, j) => {
           const over = Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > MM && convexOverlap(plans[i] ?? [], plans[i + j + 1] ?? [], MM);
           if (over) bad.push(`${s.label}: parts ${i} and ${i + j + 1} overlap`);

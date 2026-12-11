@@ -4,7 +4,7 @@ import type { DrawingOverview } from "../src/drawing";
 import type { Listing as DrawingSummary } from "./harness";
 import { NO_DRAWING, type EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, seeded, wallsDocument, withListings, replyJson } from "./harness";
 import { QUADRANTS, quadrantJpeg } from "./pictures";
 
 const sessions: EditorSession[] = [];
@@ -12,10 +12,7 @@ afterEach(() => {
   for (const s of sessions.splice(0)) s.close();
 });
 
-function summary(r: Reply): DrawingSummary {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): DrawingSummary => replyJson(r);
 
 async function setup(): Promise<{ server: TestServer; tools: DrawingTools; alice: EditorSession; claude: EditorSession }> {
   const server = new TestServer();
@@ -140,7 +137,7 @@ describe("tool handlers against the real server app (spec: mcp)", () => {
     const { tools } = await setup();
     const room = summary(await tools.drawRoom({ corner: { x: 0, y: 0 }, width: 4, depth: 3 }));
     const first = room.walls[0]?.id ?? "";
-    expect(await tools.delete({ ids: ["nope"] })).toEqual({ text: "No wall, column, joint, room label, opening, dimension, deck, hole, piece, section, named area or layout has the id nope", isError: true });
+    expect(await tools.delete({ ids: ["nope"] })).toEqual({ text: "No wall, column, joint, room label, opening, dimension, deck, hole, piece, section, named area, roof window, dormer or layout has the id nope", isError: true });
     const s = summary(await tools.delete({ ids: [first] }));
     expect(s.walls.map((w) => w.id)).not.toContain(first);
     expect(s.rooms).toEqual([]);
@@ -171,7 +168,7 @@ describe("wall thickness (layout-states.27)", () => {
     expect(alice.collaborators().find((c) => c.name === "Claude")?.at).toEqual({ x: 2, y: 0 }); // the wall's midpoint
     const missing = await tools.setWallThickness({ wall: "nope", thickness: 0.1 });
     expect(missing.isError).toBe(true);
-    expect(missing.text).toContain("Wall not found");
+    expect(missing.text).toBe("No wall has the id nope");
   });
 
   it("draw_room with thickness 0.1 stores four 0.10 walls", async () => {
@@ -212,11 +209,12 @@ const MAZE = [
 
 describe("large drawings (spec: mcp)", () => {
   it("over 300 walls, an edit replies with the overview; get_drawing lists a region", async () => {
-    const { tools } = await setup();
-    for (let batch = 0; batch < 7; batch++) {
-      const walls = Array.from({ length: 50 }, (_, i) => ({ a: { x: batch * 50 + i, y: 0 }, b: { x: batch * 50 + i, y: 0.5 } }));
-      expect((await tools.addWalls({ walls })).isError).toBe(false);
-    }
+    // 350 walls 0.50 long, 1 m apart along x from the origin, seeded at once (dormerfix item 3).
+    const { server, project } = await seeded("Apartment", wallsDocument(Array.from({ length: 350 }, (_, i) => [{ x: i, y: 0 }, { x: i, y: 0.5 }] as const)));
+    const claude = server.join("Claude").session;
+    sessions.push(claude);
+    const tools = withListings(createTools(claude));
+    expect((await tools.openProject({ id: project })).isError).toBe(false);
     const whole: DrawingOverview = JSON.parse((await tools.getDrawing({})).text);
     expect(whole.counts.walls).toBe(350);
     expect(whole).not.toHaveProperty("walls");
@@ -227,7 +225,7 @@ describe("large drawings (spec: mcp)", () => {
     expect(after.isError).toBe(false);
     expect(after.text.length).toBeLessThan(2_000);
     expect(JSON.parse(after.text)).toMatchObject({ counts: { walls: 349 } });
-  }, 30_000); // hundreds of edits: the default 5 s fails under load (furnish.28)
+  });
 });
 
 describe("add_walls (spec: mcp)", () => {
@@ -304,7 +302,7 @@ describe("presence (spec: collaboration)", () => {
 //     │              │
 //  0  └──────────────┘
 //     0              4  x
-type LayoutReply = DrawingSummary & { result: { object?: string; layout?: { id: string; name: string } } };
+type LayoutReply = DrawingSummary & { result: { object?: string; layout?: string } };
 
 function layoutReply(r: Reply): LayoutReply {
   expect(r.isError, r.text).toBe(false);
@@ -324,7 +322,7 @@ describe("layout tools (spec: layouts, AC-07)", () => {
     const { server, tools, alice } = await room();
     const r = layoutReply(await tools.placeObject({ layout: "s0", kind: "bed", centre: { x: 2, y: 2.5 } }));
     const id = r.result.object ?? "";
-    expect(r.result.layout).toEqual({ id: "s0", name: "Layout" });
+    expect(r.result.layout).toBe("s0");
     expect(objectIn(r, id)).toMatchObject({ kind: "bed", name: "Bed", placements: { s0: { centre: [2, 2.5], rotation: 0, config: "standard" } } });
     await server.settle();
     expect(alice.drawing()?.objects[id]?.kind).toBe("bed");
@@ -365,12 +363,12 @@ describe("layout tools (spec: layouts, AC-07)", () => {
   it("copy_state then set_configuration \"down\" in the new state changes the copy only", async () => {
     const { tools } = await room();
     const bed = layoutReply(await tools.placeObject({ layout: "s0", kind: "murphyBed", centre: { x: 2, y: 4.6 } })).result.object ?? "";
-    const copied = layoutReply(await tools.copyLayout({ from: "s0", name: "Night" }));
-    const night = copied.result.layout?.id ?? "";
+    const copied = layoutReply(await tools.copyLayout({ layout: "s0", name: "Night" }));
+    const night = copied.result.layout ?? "";
     expect(copied.layouts).toEqual([{ id: "s0", name: "Layout", blocked: [] }, { id: night, name: "Night", blocked: [] }]);
     expect(objectIn(copied, bed)?.placements[night]).toEqual({ centre: [2, 4.6], rotation: 0, config: "folded", on: "floor", sides: ["front"], zones: { front: null } });
     const down = layoutReply(await tools.setConfiguration({ layout: night, object: bed, config: "down" }));
-    expect(down.result.layout).toEqual({ id: night, name: "Night" });
+    expect(down.result.layout).toBe(night);
     // The back edge stays against the wall (y 4.8); the bed unfolds into the room.
     expect(objectIn(down, bed)?.placements).toEqual({
       s0: { centre: [2, 4.6], rotation: 0, config: "folded", on: "floor", sides: ["front"], zones: { front: null } },
@@ -385,7 +383,7 @@ describe("layout tools (spec: layouts, AC-07)", () => {
     const bed = layoutReply(await tools.placeObject({ layout: "s0", kind: "bed", centre: { x: 2, y: 2.5 } })).result.object ?? "";
     layoutReply(await tools.moveObject({ layout: "s0", object: bed, everyLayout: false })); // an exception, so a new layout has none (review.07)
     const empty = layoutReply(await tools.addLayout({ name: "Empty" }));
-    const state = empty.result.layout?.id ?? "";
+    const state = empty.result.layout ?? "";
     expect(objectIn(empty, bed)?.placements).toEqual({ s0: { centre: [2, 2.5], rotation: 0, config: "standard", on: "floor", sides: ["left", "right"], zones: { left: { depth: 0.6, start: 0.45, end: 0 }, right: { depth: 0.6, start: 0.45, end: 0 } } }, [state]: null });
     expect(await tools.moveObject({ layout: state, object: bed, centre: { x: 2, y: 2 } })).toEqual({
       text: `Bed (${bed}) is not in the layout Empty (${state}): it has no placement there`,
@@ -415,7 +413,7 @@ describe("layout tools (spec: layouts, AC-07)", () => {
     const table = layoutReply(await tools.placeObject({ layout: "s0", kind: "foldingTable", centre: { x: 1, y: 3 }, name: "Table" })).result.object ?? "";
     // Opening keeps the folded table's back edge (y 3.075): it now spans y 2.275 to 3.075.
     layoutReply(await tools.setConfiguration({ layout: "s0", object: table, config: "open" }));
-    const night = layoutReply(await tools.copyLayout({ from: "s0", name: "Night" })).result.layout?.id ?? "";
+    const night = layoutReply(await tools.copyLayout({ layout: "s0", name: "Night" })).result.layout ?? "";
     const blocked = await tools.setConfiguration({ layout: night, object: bed, config: "down" });
     expect(blocked.isError).toBe(true);
     expect(["Murphy bed (0.00–2.24) and Table (0.00–0.75) overlap in Night", "Table (0.00–0.75) and Murphy bed (0.00–2.24) overlap in Night"]).toContain(blocked.text); // named in ID order
@@ -449,7 +447,7 @@ describe("layout tools (spec: layouts, AC-07)", () => {
 //      │      │       │        │   (x 1.2–2.0, y 0.1–0.9), and its left zone (x −0.41–0.19) is in the
 //      │      └───────┘        │   left wall
 //  0.1 └────[door]─────────────┘
-type SmartReply = DrawingSummary & { result: { object?: string; layout?: { id: string; name: string } } };
+type SmartReply = DrawingSummary & { result: { object?: string; layout?: string } };
 type Blocked = { zone: string; by: string };
 const byZone = (list: readonly Blocked[] | undefined): Blocked[] =>
   [...(list ?? [])].sort((a, b) => (a.zone < b.zone ? -1 : a.zone > b.zone ? 1 : a.by < b.by ? -1 : a.by > b.by ? 1 : 0));
@@ -463,7 +461,7 @@ describe("smart objects (AC-10)", () => {
     const door = sceneReply(await tools.addDoor({ wall: bottom, offset: 1.2 })).result.opening ?? "";
     const wardrobe = sceneReply(await tools.placeObject({ layout: "s0", kind: "wardrobe", centre: { x: 1, y: 4.6 } })).result.object ?? "";
     const bed = sceneReply(await tools.placeObject({ layout: "s0", kind: "bed", preset: "US Queen", centre: { x: 2, y: 2.7 } })).result.object ?? "";
-    const night = sceneReply(await tools.copyLayout({ from: "s0", name: "Night" })).result.layout?.id ?? "";
+    const night = sceneReply(await tools.copyLayout({ layout: "s0", name: "Night" })).result.layout ?? "";
     sceneReply(await tools.moveObject({ layout: night, object: bed, centre: { x: 1, y: 1.9 }, everyLayout: false })); // Night's own place (review.07)
     return { ...ctx, door, wardrobe, bed, night };
   }
@@ -517,9 +515,9 @@ describe("smart objects (AC-10)", () => {
     // US Queen's depth differs from the default, and Super king's from US Queen's, so each preset's depth must reach the object.
     expect(objectIn(smart(await tools.setSize({ object: bed, preset: "US Queen" })), bed)?.sizes).toEqual({ standard: { width: 1.62, depth: 2.13, height: 1, elevation: 0 } });
     expect(objectIn(smart(await tools.setSize({ object: bed, preset: "Super king" })), bed)?.sizes).toEqual({ standard: { width: 1.9, depth: 2.1, height: 1, elevation: 0 } });
-    expect(await tools.setSize({ object: bed, preset: "Super king", width: 1 })).toEqual({ text: "Pass either a preset, or a size (width, depth, height, elevation, config, arms), not both", isError: true });
-    expect(await tools.setSize({ object: bed, preset: "Super king", config: "standard" })).toEqual({ text: "Pass either a preset, or a size (width, depth, height, elevation, config, arms), not both", isError: true });
-    expect(await tools.setSize({ object: bed })).toEqual({ text: "Pass a preset, or width and depth, or a height, elevation or arm", isError: true });
+    expect(await tools.setSize({ object: bed, preset: "Super king", width: 1 })).toEqual({ text: "Pass either a preset, or a size (width, depth, height, elevation, config, backArm, leftArm), not both", isError: true });
+    expect(await tools.setSize({ object: bed, preset: "Super king", config: "standard" })).toEqual({ text: "Pass either a preset, or a size (width, depth, height, elevation, config, backArm, leftArm), not both", isError: true });
+    expect(await tools.setSize({ object: bed })).toEqual({ text: "Pass a preset, or width and depth, or a height, elevation, backArm or leftArm", isError: true });
     expect(await tools.setSize({ object: bed, width: 1.8 })).toEqual({ text: "Pass both width and depth", isError: true });
     expect(await tools.setSize({ object: bed, preset: "2 seats" })).toEqual({ text: "Bed has the presets Small single, Narrow single, Single, Small double, Double, King, Super king, US Queen, US King", isError: true });
     // A sofa bed against the top wall, placed as a sofa (y 3.9–4.8), clear of the bed (y 1.45–3.55).
@@ -637,14 +635,14 @@ describe("smart objects (AC-10)", () => {
     expect(await tools.setZones({ layout: night, object: chair, front: { depth: 0.5 } })).toEqual({ text: `Chair (${chair}) has no use zone`, isError: true });
   });
 
-  it("set_opens_into switches a built-in unit within its family", async () => {
+  it("set_options switches a built-in unit within its family (toolsreview AC-01)", async () => {
     const { tools, wardrobe } = await scene();
     const unit = sceneReply(await tools.placeObject({ layout: "s0", kind: "builtInTable", centre: { x: 2.8, y: 4.725 } })).result.object ?? "";
     const sizes = { folded: { width: 1.2, depth: 0.35 }, down: { width: 1.2, depth: 1.15 } };
-    const bed = objectIn(summary(await tools.setOpensInto({ object: unit, into: "bed" })), unit);
+    const bed = objectIn(summary(await tools.setOptions({ object: unit, opensInto: "bed" })), unit);
     expect(bed).toMatchObject({ kind: "murphyBed", sizes });
-    expect(objectIn(summary(await tools.setOpensInto({ object: unit, into: "table" })), unit)).toMatchObject({ kind: "builtInTable", sizes });
-    expect(await tools.setOpensInto({ object: wardrobe, into: "desk" })).toEqual({ text: `Wardrobe (${wardrobe}) is not a built-in unit`, isError: true });
+    expect(objectIn(summary(await tools.setOptions({ object: unit, opensInto: "table" })), unit)).toMatchObject({ kind: "builtInTable", sizes });
+    expect(await tools.setOptions({ object: wardrobe, opensInto: "desk" })).toEqual({ text: `Wardrobe (${wardrobe}) is not a built-in unit`, isError: true });
   });
 });
 
@@ -793,7 +791,7 @@ describe("opening tools (spec: openings, AC-20)", () => {
   });
 });
 
-describe("created ids come from the patch (cleanup step 09)", () => {
+describe("created ids come from the patch", () => {
   it("add_door, add_state, copy_state and place_object reply with the ids get_drawing then lists", async () => {
     const { tools } = await setup();
     const room = summary(await tools.drawRoom({ corner: { x: 0, y: 0 }, width: 4, depth: 5 }));
@@ -801,10 +799,10 @@ describe("created ids come from the patch (cleanup step 09)", () => {
     const door: { result: { opening?: string }; walls: { id: string; openings?: { id: string }[] }[] } = JSON.parse((await tools.addDoor({ wall, offset: 1 })).text);
     expect(door.walls.flatMap((w) => (w.openings ?? []).map((o) => o.id))).toEqual([door.result.opening]);
     const added = layoutReply(await tools.addLayout({ name: "Night" }));
-    const copied = layoutReply(await tools.copyLayout({ from: "s0", name: "Day" }));
-    expect(added.layouts.map((s) => s.id)).toContain(added.result.layout?.id);
-    expect(copied.layouts.map((s) => s.id)).toContain(copied.result.layout?.id);
-    expect(copied.result.layout).toMatchObject({ name: "Day" });
+    const copied = layoutReply(await tools.copyLayout({ layout: "s0", name: "Day" }));
+    expect(added.layouts.map((s) => s.id)).toContain(added.result.layout);
+    expect(copied.layouts.map((s) => s.id)).toContain(copied.result.layout);
+    expect(copied.layouts.find((s) => s.id === copied.result.layout)?.name).toBe("Day");
     const placed = layoutReply(await tools.placeObject({ layout: "s0", kind: "desk", centre: { x: 2, y: 3 } }));
     expect(placed.objects.map((o) => o.id)).toEqual([placed.result.object]);
   });
@@ -821,14 +819,14 @@ describe("delete a piece (cleanup.08, AC-08)", () => {
     const { tools, server, alice } = await room();
     const desk = layoutReply(await tools.placeObject({ layout: "s0", kind: "desk", centre: { x: 2, y: 3 } })).result.object ?? "";
     layoutReply(await tools.moveObject({ layout: "s0", object: desk, everyLayout: false })); // an exception: each layout its own (review.07)
-    const night = layoutReply(await tools.copyLayout({ from: "s0", name: "Night" })).result.layout?.id ?? "";
+    const night = layoutReply(await tools.copyLayout({ layout: "s0", name: "Night" })).result.layout ?? "";
     return { tools, server, alice, desk, night };
   }
 
   it("removes a piece the same in every layout from every layout (review.05)", async () => {
     const { tools } = await room();
     const desk = layoutReply(await tools.placeObject({ layout: "s0", kind: "desk", centre: { x: 2, y: 3 } })).result.object ?? "";
-    layoutReply(await tools.copyLayout({ from: "s0", name: "Night" }));
+    layoutReply(await tools.copyLayout({ layout: "s0", name: "Night" }));
     const s = layoutReply(await tools.delete({ ids: [desk], layout: "s0" }));
     expect(objectIn(s, desk)).toBeUndefined();
   });
@@ -956,7 +954,7 @@ describe("dimension tools (dims, AC-15)", () => {
     const gone = summary(await tools.delete({ ids: [id] }));
     expect(gone).not.toHaveProperty("dimensions");
     expect(gone.counts.dimensions).toBe(0);
-    expect(await tools.delete({ ids: ["nope"] })).toEqual({ text: "No wall, column, joint, room label, opening, dimension, deck, hole, piece, section, named area or layout has the id nope", isError: true });
+    expect(await tools.delete({ ids: ["nope"] })).toEqual({ text: "No wall, column, joint, room label, opening, dimension, deck, hole, piece, section, named area, roof window, dormer or layout has the id nope", isError: true });
   });
 
   it("add_dimension shorter than 1 cm replies with the domain's reason", async () => {

@@ -193,7 +193,7 @@ describe("select tool (spec: tools)", () => {
     expect(shell.state.snap).toBeNull();
   });
 
-  // Planned deviation (wave 6 code review): the threshold is in world units at the current zoom.
+  // The threshold is in world units at the current zoom.
   it("starts a drag when a scroll moves the camera under a still press, so the wall follows the cursor", () => {
     // The top wall: the scroll moves the cursor across it (straight.03 drops movement along a connected wall).
     const shell = FakeShell.withDocument(roomDoc());
@@ -229,7 +229,7 @@ describe("select tool (spec: tools)", () => {
     expect(selectState(shell).kind).toBe("moving");
   });
 
-  // Carried from wave 6: an applied undo drops the drag, so its release commits nothing.
+  // An applied undo drops the drag, so its release commits nothing.
   it("undoes the previous edit on Cmd+Z mid-drag, drops the drag, and commits nothing on release", () => {
     const shell = FakeShell.withDocument(roomDoc());
     shell.drag({ x: 6, y: 2 }, { x: 6.6, y: 2 });
@@ -350,7 +350,7 @@ describe("select tool (spec: tools)", () => {
     expect(pointOf(shell.doc(), jointAt(roomDoc(), { x: 0, y: 4 }))).toEqual({ x: 0, y: 4 });
   });
 
-  // Wave 7 code review: each test below is red on the reviewed code or kills a named mutant.
+  // Each test below is red on the reviewed code or kills a named mutant.
   it("grabs the nearest handle when both are in range", () => {
     const shell = FakeShell.withDocument(wallDoc({ x: 0, y: 0 }, { x: 0.15, y: 0 }));
     const a = jointAt(shell.doc(), { x: 0, y: 0 });
@@ -395,7 +395,7 @@ describe("select tool (spec: tools)", () => {
     expect(far.state.selection).toEqual([{ table: "walls", id: wallId }]);
   });
 
-  it("ends a press whose target left the document before the drag starts (phase 7: a remote delete)", () => {
+  it("ends a press whose target left the document before the drag starts (a remote delete)", () => {
     const shell = FakeShell.withDocument(roomDoc());
     const corner = jointAt(shell.doc(), { x: 6, y: 4 });
     shell.moveTo({ x: 6, y: 4 });

@@ -2,7 +2,6 @@ import { deepEqual, err, ok } from "@fm/protocol";
 import type { EntityKey } from "@fm/protocol";
 import { armsFor, armsOf, parseArms } from "../arms";
 import { MESSAGES, domainError } from "../errors";
-import { lowerable } from "../lowering";
 import { MAX_OBJECT_SIZE, canSwitchKind, configOf, configsOf, defaultSides, defaultSize, isElevation, isObjectHeight, isObjectSize, isSide, kindConfigs, kindOf, presetSize, stairRuleOf, type OrCeiling, type Sides } from "../kinds";
 import type { Document, LayoutObject, Placement } from "../model";
 import { diffPatch } from "../patch";
@@ -13,7 +12,10 @@ import { newSides } from "../queries/stair-edge";
 import { squareSize } from "../queries/stairs";
 import { MIN_ZONE_SIZE, SIDE_ZONE_KEYS, nullZones, withZoneExtent } from "../use-zone";
 import { withoutOptions } from "../options";
+import { belowGuardFor } from "../stair-below";
+import { colourRefusal, withoutColour } from "../colours";
 import { MAX_OP_ID_LENGTH, opIdUsed } from "./op-ids";
+import { givenHeights } from "./given-heights";
 import { syncDeps, syncLinkedCopies } from "./linked-copies";
 import { placeLinked, withLink } from "./link";
 import { linkStair, stairDeps } from "./stairs";
@@ -63,6 +65,9 @@ function placeOnce(doc: Document, cmd: CommandOf<"placeObject">, link: boolean):
     if (!kind) return err(domainError("invalidInput", "Unknown kind"));
     const name = cmd.object.name ?? kind.label;
     if (!isValidName(name)) return err(domainError("invalidInput", "Name too long"));
+    const colour = cmd.object.colour;
+    const refused = colour === undefined ? null : colourRefusal(kind.id, colour); if (refused !== null) return err(domainError("invalidInput", refused));
+    const belowGuard = belowGuardFor(kind.id, cmd.object.belowGuard); if (typeof belowGuard === "string") return err(domainError("invalidInput", belowGuard)); // atticstair.03
     const wanted = cmd.object.preset;
     const drawn = cmd.object.size;
     if (drawn !== undefined && (!isObjectSize(drawn.w) || !isObjectSize(drawn.d))) return err(domainError("invalidInput", MESSAGES.objectSize));
@@ -76,18 +81,14 @@ function placeOnce(doc: Document, cmd: CommandOf<"placeObject">, link: boolean):
         if (i === 0) sizes.d[c.id] = side ?? drawn.d;
       });
     }
-    if (drawn?.h !== undefined) { // a piece lowered to fit (clarity.06): the height wins over a preset's, the elevation stays
-      const h = roundMm(drawn.h);
-      if (!lowerable(kind.id)) return err(domainError("invalidInput", MESSAGES.fixedHeight));
-      if (!isObjectHeight(h)) return err(domainError("invalidInput", MESSAGES.objectHeight));
-      for (const c of kindConfigs(kind.id)) sizes.h[c.id] = h;
-    }
+    const refusedSize = givenHeights(kind.id, sizes, drawn); // lowered or dropped to fit (clarity.06, fitlower.02)
+    if (refusedSize !== null) return err(domainError("invalidInput", refusedSize));
     // A stair starts unlinked (stairs.10); an `L` kind's object takes the kind's arms (catalog.17), clamped into its
     // box as its ghost fits them, so a drawn or typed size places what its ghost shows (sizing.04).
     const first = kindConfigs(kind.id)[0]?.id;
     const box = first === undefined ? undefined : { w: sizes.w[first], d: sizes.d[first] };
     const arms = kind.arms === null ? null : box?.w !== undefined && box.d !== undefined ? armsFor(kind.id, box.w, box.d) : { ...kind.arms };
-    object = withLink({ id: `${cmd.opId}/o0`, kind: kind.id, name, ...sizes, ...(kind.stair === null ? {} : { reaches: null, startsAt: null }), ...(arms === null ? {} : { arms }) }, link);
+    object = withLink({ id: `${cmd.opId}/o0`, kind: kind.id, name, ...sizes, ...(kind.stair === null ? {} : { reaches: null, startsAt: null }), ...(arms === null ? {} : { arms }), ...(colour === undefined ? {} : { colour }), ...(belowGuard === undefined ? {} : { belowGuard }) }, link);
   }
   const config = cmd.config ?? configsOf(object)[0]?.id;
   if (!config || !configOf(object, config)) return err(domainError("invalidInput", "Unknown configuration"));
@@ -203,7 +204,9 @@ export function setObjectKind(doc: Document, cmd: CommandOf<"setObjectKind">): C
   // A spiral's box is square (stairs.21), and a flight's length means nothing to it: it takes the kind's own size.
   const squared = stairRuleOf(kind.id)?.shape === "spiral" ? { w: defaults.w, d: defaults.d } : {};
   // Any switch drops the options, even to a kind that takes them (seating.12, library.10).
-  const switched = { ...doc, objects: { ...doc.objects, [object.id]: { ...withoutTarget(withoutOptions(object)), kind: kind.id, name, h: defaults.h, z: defaults.z, ...squared } } };
+  // A colour stays when the new kind takes one, of whatever material (colours.12).
+  const kept = kind.material === null ? withoutColour(object) : object;
+  const switched = { ...doc, objects: { ...doc.objects, [object.id]: { ...withoutTarget(withoutOptions(kept)), kind: kind.id, name, h: defaults.h, z: defaults.z, ...squared } } };
   // A linked stair's height stays the rise its link gives (stairdraw.03).
   const relinked = linkStair(switched, placementsOf(doc, object.id)[0] ?? "", undefined);
   if (!relinked.ok) return relinked;

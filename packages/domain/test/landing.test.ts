@@ -10,7 +10,7 @@ import { levelOf } from "../src/queries/levels";
 import { heightsOf } from "../src/queries/vertical";
 import { placedPiece } from "../src/shapes";
 import { validateDocument } from "../src/validate";
-import { place, tinyHouse, withDeck } from "./helpers";
+import { place, tinyHouse, withDeck, PLATFORM } from "./helpers";
 
 // The landing rule at the floor level (spec "Standing on a deck", "Placing at a level"; decks.11, levels.08): the
 // current surface if the piece fits there, else the floor if it fits, else the deck under its footprint's centre among
@@ -21,7 +21,6 @@ import { place, tinyHouse, withDeck } from "./helpers";
 // y 0.8–2.4, flush with the top wall. The platform (0.45): x 3.5–5.5, y 0.55–1.95.
 
 const LOFT = { id: "loft", name: "Loft", at: [4.5, 1.6] as [number, number], w: 2.4, d: 1.6, top: 2.15, solid: false };
-const PLATFORM = { id: "plat", name: "Platform", at: [4.5, 1.25] as [number, number], w: 2, d: 1.4, top: 0.45, solid: true };
 type Size = { w: number; d: number; h: number; z?: number };
 const MATTRESS: Size = { w: 1.4, d: 1.2, h: 0.35 };
 

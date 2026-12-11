@@ -4,7 +4,7 @@ import { CURRENT_VERSION, MIGRATIONS, deserialize, fillOnLoad, migrateJson, seri
 import { fromStored } from "../src/shape-tables";
 import { nullZones } from "../src/use-zone";
 import { emptyDocument, type Document, type Wall, sameGuards } from "../src/model";
-import { docOf, rectDoc, wallRow } from "./helpers";
+import { docOf, rectDoc, wallRow, withOpening } from "./helpers";
 
 describe("serialize / deserialize", () => {
   it("round-trips a document as the current version", () => {
@@ -103,7 +103,7 @@ describe("serialize / deserialize", () => {
     expect(upgradeStored(old)).toEqual({
       ...stored,
       walls: { W: { id: "W", a: "A", b: "B", thickness: 0.2, top: "ceiling", base: "floor", column: false } },
-      states: { s0: { id: "s0", name: "Layout", order: 0 } }, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, decks: {}, deckHoles: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {},
+      states: { s0: { id: "s0", name: "Layout", order: 0 } }, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, decks: {}, deckHoles: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {}, dormers: {},
     });
     const current = upgradeStored(old);
     expect(upgradeStored(current)).toEqual(current);
@@ -229,7 +229,7 @@ describe("heights on load", () => {
       "bed/s0": { ...placement("bed/s0", "bed", 1.5, 3.9, "standard", LEFT_RIGHT), deck: null },
       "sb/s0": { ...placement("sb/s0", "sb", 4.5, 3.9, "sofa", FRONT), deck: null },
     },
-    openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, decks: {}, deckHoles: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {},
+    openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, decks: {}, deckHoles: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {}, dormers: {},
   };
 
   it("a pre-cycle drawing loads with kind heights, ceiling tops and no ceiling row", () => {
@@ -260,6 +260,14 @@ describe("heights on load", () => {
     expect(doc.walls.W1?.top).toBe(1.1);
     expect(doc.walls.W2?.top).toBe("ceiling");
     expect(unwrap(deserialize(JSON.parse(JSON.stringify(serialize(doc)))))).toEqual(doc);
+  });
+
+  it("a To ceiling window round-trips, and a window saved with numbers keeps them (AC-10)", () => {
+    const doc = withOpening(withOpening(rectDoc(0, 0, 6, 4), { id: "up", wall: "W1", offset: 1, width: 1.2, kind: "window", head: "ceiling" }), { id: "old", wall: "W3", offset: 1, width: 1.2, kind: "window", sill: 0.9, head: 2.1 });
+    const back = unwrap(deserialize(JSON.parse(JSON.stringify(serialize(doc)))));
+    expect(back.openings.up?.head).toBe("ceiling");
+    expect(back.openings.old).toMatchObject({ sill: 0.9, head: 2.1 });
+    expect(back).toEqual(doc);
   });
 
   it("a ceiling row round-trips, and a missing ceilings table reads as empty", () => {
@@ -296,7 +304,7 @@ describe("decks on load", () => {
     const file = preCycleFile();
     const onFloor = Object.fromEntries(Object.entries(file.placements).map(([id, p]) => [id, { ...p, deck: null }]));
     const floorWalls = Object.fromEntries(Object.entries(file.walls).map(([id, w]) => [id, { ...w, base: "floor", column: false }]));
-    const expected = { ...preCycleTables(), logos: {}, decks: {}, deckHoles: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {}, placements: onFloor, walls: floorWalls };
+    const expected = { ...preCycleTables(), logos: {}, decks: {}, deckHoles: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {}, dormers: {}, placements: onFloor, walls: floorWalls };
     expect(deserialize(file)).toEqual({ ok: true, value: expected });
     // As the server reads it: missing tables empty, then every migration and fill step (layout-states.32).
     const stored = parseStoredDocument(file, "empty");

@@ -1,13 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { COLORS } from "@fm/editor";
 import { clickAt, dragFromTo, moveTo } from "./support/canvas";
 import { distance, expectPixel, pixelAt } from "./support/pixels";
 import { pickCard } from "./support/palette";
+import { canvasOf } from "./support/app-driver";
 
 // The snap step in the floating bar (direct.14, AC-14): with 25 cm chosen, a wall drawn to (5.12, 0.04) ends at 5 m and
 // a bed dragged 0.37 m moves 0.25 m; Auto would give 5.20 m and 0.40 m. The step lasts for the session only.
-
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 
 test("the snap step: 25 cm walls and furniture drags, back to Auto after a reload (AC-14)", async ({ page }) => {
   await page.goto("/?name=Alice&server=off");

@@ -5,7 +5,7 @@ import type { Command } from "../src/commands/types";
 import type { Document, Placement } from "../src/model";
 import { deserialize, serialize } from "../src/serialize";
 import { validateDocument } from "../src/validate";
-import { place, rectDoc } from "./helpers";
+import { place, rectDoc, run } from "./helpers";
 
 // Layouts linked by default (review.05, .06, .07, .11): a linked piece shares position, turn and surface in every
 // layout; configuration, sides and zones stay per layout. A new piece links when it fits everywhere, else stays in its
@@ -16,7 +16,6 @@ const room = (): Document => {
   const doc = rectDoc(0, 0, 6, 5);
   return { ...doc, states: { s0: { id: "s0", name: "Day", order: 0 }, night: { id: "night", name: "Night", order: 1 } } };
 };
-const run = (doc: Document, cmd: Command): Document => unwrap(execute(doc, cmd)).doc;
 const copies = (doc: Document, object: string): Placement[] =>
   Object.values(doc.placements).filter((p) => p.object === object).sort((a, b) => (a.state < b.state ? -1 : 1));
 const pose = (p: Placement | undefined) => (p ? { at: p.at, rotation: p.rotation, deck: p.deck } : null);

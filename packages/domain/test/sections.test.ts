@@ -10,7 +10,7 @@ import { deserialize, serialize, upgradeStored } from "../src/serialize";
 import { fromStored } from "../src/shape-tables";
 import { parseSection } from "../src/shape-sections";
 import { validateDocument } from "../src/validate";
-import { rectDoc } from "./helpers";
+import { rectDoc, refusal, run } from "./helpers";
 
 // Sections as shared rows (section.09): the letter is the row's ID, so two people taking B at once clash as any edit of
 // one row does. No rule reads walls or pieces, so nothing else can make a section invalid.
@@ -18,12 +18,7 @@ import { rectDoc } from "./helpers";
 const room = rectDoc(0, 0, 6, 4);
 const add = (extra: Partial<Extract<Command, { type: "addSection" }>> = {}): Command => ({ type: "addSection", a: { x: 1, y: 2 }, b: { x: 5, y: 2 }, side: 1, ...extra });
 const del = (id: string): Command => ({ type: "deleteEntities", ids: [{ table: "sections", id }] });
-const run = (doc: Document, ...commands: Command[]): Document => commands.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const letters = (doc: Document): string[] => Object.keys(doc.sections).sort();
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 const withRow = (row: Section, key = row.id): Document => ({ ...room, sections: { [key]: row } });
 const violations = (doc: Document): string[] => {
   const r = validateDocument(doc);

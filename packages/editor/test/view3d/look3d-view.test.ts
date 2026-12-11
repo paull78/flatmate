@@ -5,7 +5,7 @@ import { lookScene3d } from "../../src/view3d/look3d";
 import { studioDoc } from "../builders";
 import { FakeShell } from "../fake-shell";
 
-// look's centre, zoom and lofts (camera3d.11, .16, .50, step 09, AC-08): the same four values as the panel's state build
+// look's centre, zoom and lofts (camera3d.11, .16, .50, AC-08): the same four values as the panel's state build
 // the same camera; a point outside the house, a zoom under 1 or past the stop is refused with the range; the caption
 // names the point and the zoom, and hidden lofts.
 

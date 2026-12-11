@@ -19,10 +19,12 @@ export type Panel = { normal: "-y" | "+z"; at: Box3; slot: Slot };
  * aggregate's turned chairs and its round table's top, seating.15). Its panels draw after it.
  */
 export type Part =
-  | { shape: "box"; at: Box3; slot: Slot; panels?: readonly Panel[] }
-  | { shape: "cylinder"; at: Box3; slot: Slot; panels?: readonly Panel[] }
-  | { shape: "outline"; z0: number; z1: number; slot: Slot; panels?: readonly Panel[] }
-  | { shape: "ring"; ring: readonly Point[]; z0: number; z1: number; slot: Slot; panels?: readonly Panel[] };
+  | ({ shape: "box"; at: Box3 } & PartLook)
+  | ({ shape: "cylinder"; at: Box3 } & PartLook)
+  | ({ shape: "outline"; z0: number; z1: number } & PartLook)
+  | ({ shape: "ring"; ring: readonly Point[]; z0: number; z1: number } & PartLook);
+/** A part's slot and panels; `fixed` keeps its slot's shades when the piece has a colour: a set's chairs (colours.08). */
+type PartLook = { slot: Slot; panels?: readonly Panel[]; fixed?: true };
 /**
  * A kind's parts in a configuration at a size, with what the object's `options` add (none when left out, library.10):
  * a desk's computer stands on its top, above h (seating.12: drawn, never fitted); an `L` piece's `arms` (the object's,

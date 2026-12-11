@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, levels, rectangleRoom, reachesLevel, type Command, type Document, type Level } from "@fm/domain";
+import { emptyDocument, rectangleRoom, reachesLevel, type Command, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { objectsLayer } from "../src/view/objects-layer";
 import { CANVAS_STYLE } from "../src/view/plan-style";
 import { floorView, viewAt } from "../src/view/plan-view";
 import type { Primitive } from "../src/view/scene-types";
 import { wallBetween, withCommands } from "./builders";
+import { segments, texts } from "./scene-readers";
+import { close } from "./numbers";
+import { loftLevel } from "./kit";
 
-// A flight on the plan (stairs.02, step 04): treads, a walking line from a dot on the first step to an arrow on the
+// A flight on the plan (stairs.02): treads, a walking line from a dot on the first step to an arrow on the
 // last, always uphill; at the level it starts from, a break line where the cut crosses it with everything past it
 // dashed and the label UP; at the level it reaches, the whole flight, solid, labelled DN.
 //
@@ -33,18 +36,10 @@ function studio(...more: Command[]): Document {
 }
 
 const toLoft: Command = { type: "placeObject", opId: "s", state: "s0", object: { kind: "storageStair" }, at: { x: 3.6, y: 1.95 }, rotation: 90, deck: null, reaches: LOFT };
-const loftLevel = (doc: Document): Level => {
-  const level = levels(doc).find((l) => l.deckIds.includes(LOFT));
-  if (!level) throw new Error("no loft level");
-  return level;
-};
 
-const segments = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
-const texts = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "text" ? [p.text] : []));
-const near = (a: number, b: number, tol = 1e-6): boolean => Math.abs(a - b) <= tol;
 /** Tread lines of the stair at y 1.65–2.25: vertical, 0.60 long, strictly between its back (3.6) and front (5.59) edges. */
 const treadLines = (ps: readonly Primitive[]) =>
-  segments(ps).filter((s) => near(s.a.x, s.b.x) && near(Math.abs(s.a.y - s.b.y), 0.6) && s.a.x > 3.6 + 1e-6 && s.a.x < 5.59 - 1e-6);
+  segments(ps).filter((s) => close(s.a.x, s.b.x) && close(Math.abs(s.a.y - s.b.y), 0.6) && s.a.x > 3.6 + 1e-6 && s.a.x < 5.59 - 1e-6);
 
 describe("a storage stair at the floor", () => {
   const doc = studio(toLoft);
@@ -65,7 +60,7 @@ describe("a storage stair at the floor", () => {
 
   it("draws a break line across the flight at x 4.484, reaching past its sides", () => {
     const xb = 5.59 - 5 * (1.99 / 9);
-    const slanted = segments(layer).filter((s) => !near(s.a.x, s.b.x) && !near(s.a.y, s.b.y) && Math.abs((s.a.x + s.b.x) / 2 - xb) < 0.12);
+    const slanted = segments(layer).filter((s) => !close(s.a.x, s.b.x) && !close(s.a.y, s.b.y) && Math.abs((s.a.x + s.b.x) / 2 - xb) < 0.12);
     expect(slanted.length).toBeGreaterThan(0);
     expect(Math.min(...slanted.flatMap((s) => [s.a.y, s.b.y]))).toBeLessThan(1.65);
     expect(Math.max(...slanted.flatMap((s) => [s.a.y, s.b.y]))).toBeGreaterThan(2.25);
@@ -116,7 +111,7 @@ describe("a stair wholly below the cut", () => {
     const layer = objectsLayer(doc, floorView(doc, "s0"), CANVAS_STYLE, "", 80);
     expect(texts(layer)).toContain("UP · 3 R");
     // Its back edge at y 1.40, front at 2.10: nosings at y 1.75 only (2 treads, 1 inner nosing), 0.60 long across x.
-    const across = segments(layer).filter((s) => near(s.a.y, s.b.y) && near(Math.abs(s.a.x - s.b.x), 0.6) && s.a.y > 1.4 + 1e-6 && s.a.y < 2.1 - 1e-6);
+    const across = segments(layer).filter((s) => close(s.a.y, s.b.y) && close(Math.abs(s.a.x - s.b.x), 0.6) && s.a.y > 1.4 + 1e-6 && s.a.y < 2.1 - 1e-6);
     expect(across.map((s) => Math.round(s.a.y * 1000) / 1000)).toEqual([1.75]);
   });
 });

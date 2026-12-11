@@ -106,6 +106,20 @@ const PATHS = {
       <path d="M6.5 6.5h7v7h-7z" />
     </>
   ),
+  // A balcony roof window: the roof window's symbol and the line where its two sashes meet (balconywin AC-06).
+  balconyRoofWindow: (
+    <>
+      <path d="M4 4h12v12H4z" strokeDasharray="3 1.5" />
+      <path d="M6.5 6.5h7v7h-7zM6.5 10h7" />
+    </>
+  ),
+  // A dormer as the plan draws it (dormers.11): its dashed rectangle on the eave and the arrow down its roof.
+  dormer: (
+    <>
+      <path d="M4 16V6h12v10" strokeDasharray="3 1.5" />
+      <path d="M2 16h16M10 8v5.5M8.5 12l1.5 2 1.5-2" />
+    </>
+  ),
   casement: (
     <>
       <path d="M3 13.5h14M3 15.5h14M3 13.5v2M17 13.5v2M5 13.5V4" />
@@ -161,7 +175,7 @@ export type IconName = keyof typeof PATHS;
 
 /** A 20 × 20 icon drawn at `size` px (a section chevron is drawn smaller); decorative, so hidden from assistive tech. */
 /** Each opening kind's icon, and the roof window's: a total map, so a kind added to the domain's table fails to compile until it has one. */
-export const OPENING_ICONS: Record<ArmedOpening, IconName> = { roofWindow: "roofWindow", swing: "swing", double: "double", sliding: "sliding", pocket: "pocket", folding: "folding", slidingGlass: "slidingGlass", window: "window", casement: "casement", twoLeaf: "twoLeaf", passage: "passage", curtain: "curtain" };
+export const OPENING_ICONS: Record<ArmedOpening, IconName> = { roofWindow: "roofWindow", balconyRoofWindow: "balconyRoofWindow", dormer: "dormer", swing: "swing", double: "double", sliding: "sliding", pocket: "pocket", folding: "folding", slidingGlass: "slidingGlass", window: "window", casement: "casement", twoLeaf: "twoLeaf", passage: "passage", curtain: "curtain" };
 
 /** Each tool's icon: a total map, so a new tool fails to compile until it has one. */
 export const TOOL_ICONS: Record<ToolName, IconName> = { select: "select", wall: "wall", zone: "zone", object: "object", opening: "opening", dimension: "dimension", column: "column", deck: "deck", hole: "hole", section: "section", scale: "scale" };

@@ -4,19 +4,17 @@ import { clickAt, drawRectRoom } from "./support/canvas";
 import { pickOpeningKind } from "./support/opening-kind";
 import { pickCard } from "./support/palette";
 import { distance, screenPixel } from "./support/pixels";
-import { screen3d } from "./support/probe3d";
+import { screen3d, panel, ROOM } from "./support/probe3d";
 import { expectNoToast } from "./support/toasts";
+import { canvasOf } from "./support/app-driver";
 
-// The hangings in the browser (hangings step 08, AC-01, AC-04, AC-05, AC-08): a mirror from the palette hangs on the
+// The hangings in the browser (AC-01, AC-04, AC-05, AC-08): a mirror from the palette hangs on the
 // north wall and the WebGL 3D panel draws its glass; a window there takes a shutter box and a floor-length sheer from
 // Properties, each drawn in 3D in its own colour, each one undo step. drawRectRoom's 6 × 4 m room: the north wall's
 // inner face at y 3.9, seen over the south wall from the default camera.
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
-const panel = (page: Page) => page.getByTestId("view3d-panel");
 /** A material's three shades. */
 type Shades = Style3d["joinery"];
-const ROOM = { min: { x: -0.1, y: -0.1 }, max: { x: 6.1, y: 4.1 }, top: 2.5 };
 
 async function offBy(page: Page, p: Point3, shades: Shades): Promise<number> {
   const s = await screen3d(page, ROOM, p);

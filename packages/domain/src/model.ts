@@ -6,7 +6,7 @@ import type { ObjectOptions } from "./options";
 import type { Arms } from "./arms";
 import type { Section } from "./section";
 import type { Area } from "./area";
-import type { Falls, RoofShape } from "./roof-shapes";
+import type { Ends, Falls, RoofShape, StructureField } from "./roof-shapes";
 
 export { MIN_SECTION_LENGTH, SECTION_LETTERS, type Section } from "./section";
 export { MIN_AREA_SIZE, type Area } from "./area";
@@ -100,7 +100,7 @@ export type LayoutState = { id: string; name: string; order: number };
  * (review.05); absent for an exception, placed per layout, as every stored row before it was (review.11). A kind in every
  * layout (a stair, a well, a beam) never has it.
  */
-export type LayoutObject = { linked?: true; riser?: number; handrail?: HandrailKind; handrails?: FlightRails; id: string; kind: string; name: string; w: Record<string, number>; d: Record<string, number>; h: Record<string, number>; z: Record<string, OrCeiling>; reaches?: string | null; startsAt?: string | null; options?: ObjectOptions; arms?: Arms };
+export type LayoutObject = { belowGuard?: { kind: "railing" | "glass"; left: boolean; right: boolean; end: boolean }; linked?: true; riser?: number; handrail?: HandrailKind; handrails?: FlightRails; id: string; kind: string; name: string; w: Record<string, number>; d: Record<string, number>; h: Record<string, number>; z: Record<string, OrCeiling>; reaches?: string | null; startsAt?: string | null; options?: ObjectOptions; arms?: Arms; colour?: string };
 /**
  * An object's place in one state: `at` is the middle of the footprint's back edge (layout-states.49); rotation in
  * whole degrees, counter-clockwise about `at`; config is this state's configuration of the object; sides are the
@@ -110,7 +110,8 @@ export type LayoutObject = { linked?: true; riser?: number; handrail?: HandrailK
 export type Placement = { id: string; object: string; state: string; at: Point; rotation: number; config: string; sides: Sides; zones: ZoneExtents; deck: string | null };
 /**
  * A door or window on a wall, `offset` metres from joint `a` (spec: openings); `sill` and `head` are metres above the
- * wall's bottom (the floor, or its deck's top), a door's or doorway's sill 0 (sills.01).
+ * wall's bottom (the floor, or its deck's top), a door's or doorway's sill 0 (sills.01); a head of "ceiling" follows
+ * the wall's top (gablewin.09).
  */
 export type Opening = {
   id: string;
@@ -122,7 +123,7 @@ export type Opening = {
   hinge: "a" | "b";
   glazed: boolean;
   sill: number;
-  head: number;
+  head: OrCeiling; // "ceiling": To ceiling, its top following the wall's (gablewin.09); the outline is openingOutline's
   sheer?: Sheer; // a window's sheer curtain, absent when none (hangings.04)
   shutterBox?: true; // a window's roller-shutter box above its head, absent when none
 };
@@ -194,7 +195,7 @@ export type GuardValue = { kind: Guard; height: number };
 /** A guard's default height above its deck, and its range: defaults, never compliance claims (guards.04, edges.02). */
 export const GUARD_HEIGHT = 1;
 export const MIN_GUARD_HEIGHT = 0.3;
-export const MAX_GUARD_HEIGHT = 1.1;
+export const MAX_GUARD_HEIGHT = 1.1; export const GUARD_HEIGHT_TEXT = "Guard height must be 0.30 to 1.10 m"; // a deck's guard and a stair from below's
 export function isGuardHeight(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v) && v >= MIN_GUARD_HEIGHT - 1e-9 && v <= MAX_GUARD_HEIGHT + 1e-9; // stored to the mm
 }
@@ -248,10 +249,19 @@ export type DeckHole = { id: string; deck: string; at: Point; w: number; d: numb
 
 /**
  * A window in a shed's or a gable's slope (roofwin.03): its centre `at` on the plan, `w` across the slope and `l` along
- * it in true length (the plan shows l × cos pitch). Shared by every layout; its slope is the one its centre lies under.
- * Read through `roofWindowViews`, never this table (roofwin.15).
+ * it in true length (the plan shows l × cos pitch). Shared by every layout. `falls` is the slope it keeps (attic.30),
+ * stored when placed or moved; a row without it reads the slope under its centre. Read through `roofWindowViews`,
+ * never this table (roofwin.15).
  */
-export type RoofWindow = { id: string; at: Point; w: number; l: number };
+export type RoofWindow = { id: string; at: Point; w: number; l: number; falls?: Falls; type?: "balcony" };
+
+/**
+ * A shed dormer on one slope (dormers.01, .02, .05): its front flush with the eave of the slope `falls`, centred at `at`
+ * along that eave (x for a slope falling −y or +y, y for −x or +x), `w` wide; `height` the front's top above the floor,
+ * `pitch` its roof's pitch in degrees. Its back is where its plane meets the slope, never stored. Shared by every layout;
+ * read through `dormerViews`, never this table.
+ */
+export type Dormer = { id: string; falls: Falls; at: number; w: number; height: number; pitch: number };
 
 /** The flat ceiling (heights.11, .28): at most one row, read only through queries/vertical.ts; no row reads as 2.50 m. */
 /**
@@ -266,9 +276,14 @@ export type Ceiling = {
   pitch?: number;
   falls?: Falls;
   overhang?: number;
-  /** The roof's covering (surfaces step 11): kept while the ceiling is flat, drawn only under a shed or gable. */
+  /**
+   * A gable's ends (attic.17, .24): read only under a gable, the start being the ridge's end at the lower coordinate;
+   * kept through every switch of shape, so Shed or Flat and back gives them back. Missing reads "gables".
+   */
+  ends?: Ends;
+  /** The roof's covering: kept while the ceiling is flat, drawn only under a shed or gable. */
   covering?: Finish;
-} & OutsideFields; // the ceiling row is the house's one row: it also holds the outside walls' default (inherit.07)
+} & OutsideFields & StructureField; // the ceiling row is the house's one row: it also holds the outside walls' default (inherit.07)
 // Here, not in ceiling.ts, because ceiling.ts reads queries/vertical.ts, which needs them (no import cycles).
 export const CEILING_ID = "ceiling";
 export const DEFAULT_CEILING = 2.5; // metres (heights.11)
@@ -355,6 +370,7 @@ export type Document = {
   sections: Record<string, Section>;
   areas: Record<string, Area>;
   roofWindows: Record<string, RoofWindow>;
+  dormers: Record<string, Dormer>;
 };
 
 /** Every document starts with this state; the 2 → 3 migration adds the same one (layout-states.39). */
@@ -391,28 +407,14 @@ export function copyTables(doc: Document): Document {
     sections: { ...doc.sections },
     areas: { ...doc.areas },
     roofWindows: { ...doc.roofWindows },
+    dormers: { ...doc.dormers },
   };
 }
 
 export function emptyDocument(): Document {
   return {
-    joints: {},
-    walls: {},
-    zoneLabels: {},
-    decks: {},
-    deckHoles: {},
-    states: { [FIRST_STATE.id]: { ...FIRST_STATE } },
-    objects: {},
-    placements: {},
-    openings: {},
-    dimensions: {},
-    projectFields: {},
-    underlays: {},
-    logos: {},
-    ceilings: {},
-    sheets: {},
-    sections: {},
-    areas: {},
-    roofWindows: {},
+    joints: {}, walls: {}, zoneLabels: {}, decks: {}, deckHoles: {}, states: { [FIRST_STATE.id]: { ...FIRST_STATE } }, objects: {}, placements: {},
+    openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {},
+    dormers: {},
   };
 }

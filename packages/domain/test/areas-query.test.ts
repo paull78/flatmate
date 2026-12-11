@@ -1,16 +1,13 @@
-import { unwrap } from "@fm/protocol";
 import { describe, expect, it } from "vitest";
-import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import type { Document } from "../src/model";
 import { areaM2, areaRoom } from "../src/queries/areas";
 import { deckViews, slabArea } from "../src/queries/decks";
 import { faceAt } from "../src/queries/zones";
-import { rectDoc } from "./helpers";
+import { rectDoc, run } from "./helpers";
 
 // An area's room and m² (areas.04, .17): one query, cut to its room's clear floor, less what stands inside it.
 
-const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const room = (): Document => rectDoc(0, 0, 6, 4); // clear floor 0.1–5.9 × 0.1–3.9
 const add = (x: number, y: number, w: number, d: number): Command => ({ type: "addArea", opId: "k", at: { x, y }, w, d });
 const moveRightWall = (x: number): Command => ({ type: "moveJoints", moves: [{ jointId: "J2", to: { x, y: 0 } }, { jointId: "J3", to: { x, y: 4 } }] });

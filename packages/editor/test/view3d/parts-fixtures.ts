@@ -73,3 +73,6 @@ export function outside(ring: readonly Point[], p: Point): number {
 }
 
 export const partsOf = (kindId: string, s: Size): readonly Part[] => appearanceOf(kindId)(s.config, s.w, s.d, s.h);
+
+/** A size in the standard configuration, labelled with its numbers. */
+export const size = (w: number, d: number, h: number): Size => ({ config: "standard", w, d, h, label: `${w}×${d}×${h}` });

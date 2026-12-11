@@ -3,10 +3,10 @@ import { OPTION_REFUSALS } from "@fm/domain";
 import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson, listed } from "./harness";
 
-// set_chairs (library.10, AC-05): Claude turns "Round chairs" on or off for a table or desk with chairs by its object
-// id, in every layout, through `setOption` like set_desk; get_drawing lists the options that are on as names, in
+// set_options (toolsreview AC-01, in place of set_chairs: library.10, AC-05): Claude turns "Round chairs" on or off for a table or desk with chairs by its object
+// id, in every layout, through `setOption` as for a computer; get_drawing lists the options that are on as names, in
 // OBJECT_OPTIONS order. A 4 × 5 room: a dining set in the middle, a desk with chair and a desk against the top wall.
 
 const sessions: EditorSession[] = [];
@@ -15,10 +15,7 @@ afterEach(() => {
 });
 
 type Edited = DrawingSummary & { result: { object?: string } };
-function summary(r: Reply): Edited {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Edited => replyJson(r);
 
 async function room(): Promise<{ tools: DrawingTools; alice: EditorSession; set: string; deskSet: string; desk: string }> {
   const server = new TestServer();
@@ -36,45 +33,43 @@ async function room(): Promise<{ tools: DrawingTools; alice: EditorSession; set:
   return { tools, alice, set, deskSet, desk };
 }
 
-const listed = (s: DrawingSummary, id: string) => s.objects.find((o) => o.id === id);
-
-describe("set_chairs (AC-05)", () => {
-  it("set_chairs turns round chairs on and get_drawing lists options", async () => {
+describe("set_options: round chairs (AC-05)", () => {
+  it("set_options turns round chairs on and get_drawing lists options", async () => {
     const { tools, alice, set, deskSet } = await room();
     expect(listed(summary(await tools.getDrawing()), set)).not.toHaveProperty("options");
-    const on = summary(await tools.setChairs({ object: set, round: true }));
+    const on = summary(await tools.setOptions({ object: set, roundChairs: true }));
     expect(on.result).toEqual({ object: set });
     expect(listed(on, set)).toMatchObject({ options: ["roundChairs"] });
     expect(listed(summary(await tools.getDrawing()), set)).toMatchObject({ options: ["roundChairs"] });
     await expect.poll(() => alice.drawing()?.objects[set]?.options).toEqual({ roundChairs: true }); // the other client sees it
 
     // A desk with chair takes both; the list follows OBJECT_OPTIONS, whichever was turned on first.
-    summary(await tools.setChairs({ object: deskSet, round: true }));
-    const both = summary(await tools.setDesk({ object: deskSet, computer: true }));
+    summary(await tools.setOptions({ object: deskSet, roundChairs: true }));
+    const both = summary(await tools.setOptions({ object: deskSet, computer: true }));
     expect(listed(both, deskSet)).toMatchObject({ options: ["computer", "roundChairs"] });
-    expect(listed(summary(await tools.setChairs({ object: deskSet, round: false })), deskSet)).toMatchObject({ options: ["computer"] });
+    expect(listed(summary(await tools.setOptions({ object: deskSet, roundChairs: false })), deskSet)).toMatchObject({ options: ["computer"] });
 
-    const off = summary(await tools.setChairs({ object: set, round: false }));
+    const off = summary(await tools.setOptions({ object: set, roundChairs: false }));
     expect(listed(off, set)).not.toHaveProperty("options");
     await expect.poll(() => alice.drawing()?.objects[set]?.options).toBeUndefined();
   });
 
-  it("set_chairs turns a loose chair's round chairs on (seated.05)", async () => {
+  it("set_options turns a loose chair's round chairs on (seated.05)", async () => {
     const { tools } = await room();
     const loose = summary(await tools.placeObject({ layout: "s0", kind: "chair", centre: { x: 3.5, y: 2 } })).result.object ?? "";
-    expect(listed(summary(await tools.setChairs({ object: loose, round: true })), loose)).toMatchObject({ options: ["roundChairs"] });
+    expect(listed(summary(await tools.setOptions({ object: loose, roundChairs: true })), loose)).toMatchObject({ options: ["roundChairs"] });
   });
 
-  it("set_chairs on a desk is refused with the domain's reason", async () => {
+  it("set_options on a desk is refused with the domain's reason", async () => {
     const { tools, desk } = await room();
-    const r = await tools.setChairs({ object: desk, round: true });
+    const r = await tools.setOptions({ object: desk, roundChairs: true });
     expect(r).toEqual({ isError: true, text: OPTION_REFUSALS.roundChairs });
     expect(r.text).toBe("Only a chair, or a table or desk with chairs, takes round chairs");
   });
 
-  it("set_chairs on an unknown object names the id", async () => {
+  it("set_options on an unknown object names the id", async () => {
     const { tools } = await room();
-    expect(await tools.setChairs({ object: "nope", round: true })).toEqual({ isError: true, text: "No object has the id nope" });
+    expect(await tools.setOptions({ object: "nope", roundChairs: true })).toEqual({ isError: true, text: "No object has the id nope" });
   });
 });
 
@@ -144,6 +139,28 @@ describe("place_set (AC-12, AC-13)", () => {
     const sofa = summary(reply).objects.find((o) => o.kind === "sofa");
     const moved = await tools.moveObject({ object: sofa?.id ?? "", layout: "s0", centre: { x: 5, y: 2.5 } });
     expect(moved.isError, moved.text).toBe(false);
+  });
+});
+
+describe("set_options: several at once (toolsreview AC-01)", () => {
+  it("a computer and round chairs in one call are one edit, and both are listed", async () => {
+    const { tools, deskSet } = await room();
+    const r = await tools.setOptions({ object: deskSet, computer: true, roundChairs: true });
+    const both = summary(r);
+    expect(both.result).toEqual({ object: deskSet });
+    expect(listed(both, deskSet)).toMatchObject({ options: ["computer", "roundChairs"] });
+    expect(replyJson<{ changed: { updated: Record<string, string[]> } }>(await tools.setOptions({ object: deskSet, computer: false, roundChairs: false })).changed.updated).toEqual({ objects: [deskSet] });
+  });
+
+  it("a refused option leaves the others undone", async () => {
+    const { tools, desk } = await room();
+    expect(await tools.setOptions({ object: desk, computer: true, roundChairs: true })).toEqual({ isError: true, text: OPTION_REFUSALS.roundChairs });
+    expect(listed(summary(await tools.getDrawing()), desk)).not.toHaveProperty("options");
+  });
+
+  it("a call with none of the options is refused, naming them", async () => {
+    const { tools, desk } = await room();
+    expect(await tools.setOptions({ object: desk })).toEqual({ isError: true, text: "Pass opensInto, computer or roundChairs" });
   });
 });
 

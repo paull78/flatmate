@@ -3,21 +3,12 @@ import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import { CEILING_ID, type Deck, type Document, sameGuards } from "../src/model";
 import { validateDocument } from "../src/validate";
-import { place, tinyHouse, withDeck } from "./helpers";
+import { place, tinyHouse, withDeck, refusal, run } from "./helpers";
 
 // addDeck, setDeck and deleting a deck (spec "The deck", decks.13, .16, .21): presets, overrides and names resolve
 // in the domain; values are kept to the millimetre and whole degrees; every result is checked by I18.
 
 const house = tinyHouse();
-const run = (doc: Document, cmd: Command): Document => {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-};
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 const add = (opId: string, extra: Partial<Extract<Command, { type: "addDeck" }>> = {}): Command => ({ type: "addDeck", opId, preset: "loft", at: { x: 4.5, y: 1.25 }, ...extra });
 
 describe("addDeck", () => {

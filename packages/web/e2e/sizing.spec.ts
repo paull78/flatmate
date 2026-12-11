@@ -3,12 +3,12 @@ import { COLORS } from "@fm/editor";
 import { clickAt, dragFromTo, drawRectRoom, moveTo, toScreen } from "./support/canvas";
 import { decode, plateBox, plateFaults, shot, withSlack } from "./support/plate";
 import { pickCard } from "./support/palette";
+import { canvasOf } from "./support/app-driver";
 
 // The sizing cycle in a real browser (spec "The typed size", sizing.06, .12): Width and Depth typed in the hint line
 // size the next piece; Enter, Tab and leaving a field commit; the keys go back to the plan after Enter. Local mode, a
 // 6 × 4 room drawn with the Wall tool (inner faces x 0.1–5.9, y 0.1–3.9).
 
-const canvasOf = (page: Page): Locator => page.getByTestId("canvas");
 const width = (page: Page): Locator => page.getByTestId("size-width");
 const depth = (page: Page): Locator => page.getByTestId("size-depth");
 const height = (page: Page): Locator => page.getByTestId("size-height");
@@ -100,7 +100,7 @@ test("in a 1000 px window the fields stay whole inside the hint line and the pro
   expect(cut).toBe(true);
 });
 
-test("Height 1.40 typed in the hint line is the height a click places (sizing step 06)", async ({ page }) => {
+test("Height 1.40 typed in the hint line is the height a click places", async ({ page }) => {
   await armed(page, "wardrobe");
   await expect(height(page)).toHaveValue("2.05");
   await height(page).fill("1.40");
@@ -110,7 +110,7 @@ test("Height 1.40 typed in the hint line is the height a click places (sizing st
   await expect(await propertyAt(page, MIDDLE, "height.standard")).toHaveValue("1.40");
 });
 
-test("AC-09: a bed in a 1.20 m room rests on a two-line plate, and the advised drag places one (sizing step 08)", async ({ page }) => {
+test("AC-09: a bed in a 1.20 m room rests on a two-line plate, and the advised drag places one", async ({ page }) => {
   await page.goto("/?name=Alice&server=off");
   await expect(canvasOf(page)).toBeVisible();
   await drawRectRoom(page, canvasOf(page), 1.4, 2.8); // inner faces x 0.1–1.3, y 0.1–2.7
@@ -133,7 +133,7 @@ async function pressAndDraw(page: Page, a: { x: number; y: number }, b: { x: num
   await page.mouse.move(to.x, to.y, { steps: 10 });
 }
 
-test("AC-04: a wardrobe drawn 1.20 × 0.60, turned by R mid-drag, is placed 0.60 × 1.20; one Undo removes it (sizing step 11)", async ({ page }) => {
+test("AC-04: a wardrobe drawn 1.20 × 0.60, turned by R mid-drag, is placed 0.60 × 1.20; one Undo removes it", async ({ page }) => {
   await armed(page, "wardrobe");
   await pressAndDraw(page, { x: 2, y: 2.4 }, { x: 3.2, y: 1.8 });
   await page.keyboard.press("r");
@@ -145,7 +145,7 @@ test("AC-04: a wardrobe drawn 1.20 × 0.60, turned by R mid-drag, is placed 0.60
   await expect(page.locator('[data-field-id="width"]')).toHaveCount(0);
 });
 
-test("a typed size and a drawn one in turn: the click after a drawing places the typed size (sizing step 11)", async ({ page }) => {
+test("a typed size and a drawn one in turn: the click after a drawing places the typed size", async ({ page }) => {
   await armed(page, "wardrobe");
   await width(page).fill("0.83");
   await width(page).press("Tab");
@@ -162,7 +162,7 @@ test("a typed size and a drawn one in turn: the click after a drawing places the
 });
 
 for (const renderer of ["canvas2d", "webgl"]) {
-  test(`the same drawn wardrobe in ${renderer} is placed 1.20 × 0.60 at the same angle (sizing step 11)`, async ({ page }) => {
+  test(`the same drawn wardrobe in ${renderer} is placed 1.20 × 0.60 at the same angle`, async ({ page }) => {
     await page.goto(`/?name=Alice&server=off&renderer=${renderer}`);
     await expect(canvasOf(page)).toBeVisible();
     await drawRectRoom(page, canvasOf(page), 6, 4);
@@ -175,7 +175,7 @@ for (const renderer of ["canvas2d", "webgl"]) {
   });
 }
 
-test("AC-10: a counter drawn towards a fridge, released 8 cm short, lands flush with it (sizing step 13)", async ({ page }) => {
+test("AC-10: a counter drawn towards a fridge, released 8 cm short, lands flush with it", async ({ page }) => {
   await armed(page, "fridge");
   await moveTo(page, canvasOf(page), { x: 4, y: 3.5 });
   await clickAt(page, canvasOf(page), { x: 4, y: 3.6 }); // flush on the back wall: x 3.70–4.30

@@ -5,7 +5,7 @@ import type { DrawingSummary } from "../src/drawing";
 import { createMcpServer } from "../src/server";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 
 // An L keeps one handrail value through Claude's tools (AC-13, guards.33): set_stair's handrail on either flight sets
 // both. An 8 × 6 room under a 3.05 ceiling with a loft over x 0.1–2.1, y 1.5–4.5, top 2.15; the L's upper flight has
@@ -17,10 +17,7 @@ afterEach(() => {
 });
 
 type Edited = DrawingSummary & { result: { object?: string; objects?: string[]; deck?: string } };
-function summary(r: Reply): Edited {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Edited => replyJson(r);
 
 async function withEll(): Promise<{ tools: DrawingTools; flights: string[] }> {
   const server = new TestServer();
@@ -31,7 +28,7 @@ async function withEll(): Promise<{ tools: DrawingTools; flights: string[] }> {
   summary(await tools.drawRoom({ corner: { x: 0, y: 0 }, width: 8, depth: 6 }));
   summary(await tools.setCeiling({ height: 3.05 }));
   const loft = summary(await tools.addDeck({ preset: "loft", centre: { x: 1.1, y: 3 }, width: 2, depth: 3 })).result.deck ?? "";
-  const placed = summary(await tools.addStair({ layout: "s0", kind: "stair", deck: loft, at: { x: 2.1, y: 3 }, shape: "l-right" }));
+  const placed = summary(await tools.addStair({ layout: "s0", kind: "stair", reaches: loft, at: { x: 2.1, y: 3 }, shape: "l-right" }));
   return { tools, flights: placed.result.objects ?? [] };
 }
 /** Each flight's rails when both its sides agree (edges.06), else both. */

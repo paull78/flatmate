@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { OPENING_GROUP_LABELS, OPENING_KINDS, OPENING_KIND_IDS, type Document } from "@fm/domain";
-import type { ViewModel } from "../src/view/view-model";
 import { bed160x200, roomDoc, wallBetween, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { fields } from "./scene-readers";
 
-const fields = (vm: ViewModel) => ("fields" in vm.properties ? vm.properties.fields : []);
 const warnings = (shell: FakeShell) => (shell.scene().layers.find((l) => l.name === "warnings")?.primitives ?? []).filter((p) => p.kind === "polygon");
 
 // A swing door d/d0 on the bottom wall: span x 2.6–3.4, its swing square x 2.6–3.4, y 0.1–0.9. A bed turned 180°
@@ -37,7 +36,16 @@ describe("opening properties (spec: openings)", () => {
     shell.ui({ type: "setField", fieldId: "kind", value: "sliding" });
     expect(fields(shell.view()).map((f) => f.id)).toEqual(["kind", "width", "height", "side", "hinge", "glazed"]);
     shell.ui({ type: "setField", fieldId: "kind", value: "window" });
-    expect(fields(shell.view()).map((f) => f.id)).toEqual(["kind", "width", "sill", "height", "sheer", "shutterBox"]);
+    expect(fields(shell.view()).map((f) => f.id)).toEqual(["kind", "width", "sill", "height", "toCeiling", "sheer", "shutterBox"]);
+  });
+
+  it.each(OPENING_KIND_IDS.filter((k) => k !== "window"))("a %s shows no To ceiling switch (AC-05)", (kind) => {
+    const room = roomDoc();
+    const doc = withCommands(room, { type: "addOpening", opId: "o", wall: wallBetween(room, { x: 0, y: 0 }, { x: 6, y: 0 }), kind, offset: 2 });
+    const shell = FakeShell.withDocument(doc);
+    shell.click({ x: 2.3, y: 0 });
+    expect(fields(shell.view()).map((f) => f.id)).toContain("kind");
+    expect(fields(shell.view()).map((f) => f.id)).not.toContain("toCeiling");
   });
 
   it("a swing door lists sections Opening, Size, Swing; Kind, Side and Hinge are choices; Glazed is a toggle", () => {

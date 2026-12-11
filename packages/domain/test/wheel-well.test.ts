@@ -1,21 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { canSwitchKind, emptyDocument, execute, inEveryLayout, kindOf, rectangleRoom, type Command, type Document, type Placement } from "../src";
+import { canSwitchKind, execute, inEveryLayout, kindOf, rectangleRoom, type Command, type Document, type Placement } from "../src";
 import { candidateShape, placementFit } from "../src/queries/fit";
 import { landing } from "../src/queries/landing";
 import { levels } from "../src/queries/levels";
 import { LOFT, PLATFORM, STATE, levelsHouseBare } from "./fixtures/levels-house";
+import { build } from "./helpers";
 
 // The Wheel well kind (trailer.07, .11, .12; AC-06): a piece placed at will, the same in every layout state as a stair.
 
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) {
-    const r = execute(doc, c);
-    if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-    doc = r.value.doc;
-  }
-  return doc;
-};
 const run = (doc: Document, cmd: Command): Document => {
   const r = execute(doc, cmd);
   if (!r.ok) throw new Error(`${cmd.type}: ${r.error.message}`);

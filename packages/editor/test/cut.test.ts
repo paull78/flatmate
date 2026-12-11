@@ -1,23 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { execute, unwrap, type Command, type Document } from "@fm/domain";
+import type { Document } from "@fm/domain";
 import type { Primitive } from "../src/view/scene-types";
 import { CANVAS_STYLE, LOOK_STYLE, PRESENTATION_STYLE, type PlanStyle } from "../src/view/plan-style";
 import { objectsLayer } from "../src/view/objects-layer";
 import { wallsLayer } from "../src/view/walls-layer";
-import { roomDoc } from "./builders";
+import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
 import { floorView } from "../src/view/plan-view";
+import { placeXY } from "./kit";
 
 // The plan as a horizontal cut (heights.15, .38, AC-09): walls ending at or below the cut draw as thin unfilled
 // outlines, pieces wholly above it as a dashed outline with no fill and no symbol, pieces lowest bottom first.
 
-const ok = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
-const place = (opId: string, kind: string, x: number, y: number): Command => ({ type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at: { x, y } });
-
 /** A 6 × 4 room with a desk on the top wall and a wall cabinet on the bottom one, and a free-standing 1.10 m half wall. */
 function drawing(): Document {
-  let doc = ok(roomDoc(), place("d", "desk", 1.5, 3.9), { type: "placeObject", deck: null, opId: "c", state: "s0", object: { kind: "wallCabinet" }, at: { x: 4, y: 0.1 }, rotation: 180 });
-  doc = ok(doc, { type: "addWall", opId: "pen", from: { at: { x: 2, y: 2 } }, to: { at: { x: 3.5, y: 2 } } }, { type: "setWallTop", wallId: "pen/w0", top: 1.1 });
+  let doc = withCommands(roomDoc(), placeXY("d", "desk", 1.5, 3.9), { type: "placeObject", deck: null, opId: "c", state: "s0", object: { kind: "wallCabinet" }, at: { x: 4, y: 0.1 }, rotation: 180 });
+  doc = withCommands(doc, { type: "addWall", opId: "pen", from: { at: { x: 2, y: 2 } }, to: { at: { x: 3.5, y: 2 } } }, { type: "setWallTop", wallId: "pen/w0", top: 1.1 });
   return doc;
 }
 const NONE = "";
@@ -51,23 +49,23 @@ describe("the cut on the canvas (AC-09)", () => {
   });
 
   it("a half wall exactly at the cut draws in projection; 1 cm above it, solid", () => {
-    const at = ok(drawing(), { type: "setWallTop", wallId: "pen/w0", top: 1.2 });
+    const at = withCommands(drawing(), { type: "setWallTop", wallId: "pen/w0", top: 1.2 });
     expect(kinds(near(walls(at), 1.8, 3.7, 1.8, 2.2))).toEqual(["segment"]);
-    const above = ok(drawing(), { type: "setWallTop", wallId: "pen/w0", top: 1.21 });
+    const above = withCommands(drawing(), { type: "setWallTop", wallId: "pen/w0", top: 1.21 });
     expect(kinds(near(walls(above), 1.8, 3.7, 1.8, 2.2))).toEqual(["polygon", "segment"]);
   });
 
   it("lowering the ceiling to 2.20 moves the cut to 1.10: a cabinet at 1.15 turns dashed, and the chip reads \"Cut +1.10\"", () => {
-    const low = ok(drawing(), { type: "setObjectSize", objectId: "c/o0", w: 0.6, d: {}, z: { standard: 1.15 } });
+    const low = withCommands(drawing(), { type: "setObjectSize", objectId: "c/o0", w: 0.6, d: {}, z: { standard: 1.15 } });
     expect(kinds(near(objects(low), 3.7, 4.3, 0.1, 0.45))).toEqual(["polygon", "segment"]);
-    const lower = ok(low, { type: "setCeiling", height: 2.2 });
+    const lower = withCommands(low, { type: "setCeiling", height: 2.2 });
     expect(kinds(near(objects(lower), 3.7, 4.3, 0.1, 0.45))).toEqual(["dashed"]);
     expect(FakeShell.withDocument(low).view().cut).toBe("Cut +1.20");
     expect(FakeShell.withDocument(lower).view().cut).toBe("Cut +1.10");
   });
 
   it("pieces draw lowest bottom first, dashed last: a raised bed over a table comes after the table", () => {
-    const doc = ok(roomDoc(), place("z", "desk", 3, 3.9), place("a", "liftBed", 3, 3.9)); // the bed's ID sorts first
+    const doc = withCommands(roomDoc(), placeXY("z", "desk", 3, 3.9), placeXY("a", "liftBed", 3, 3.9)); // the bed's ID sorts first
     const ps = objects(doc);
     const firstDashed = ps.findIndex((p) => p.kind === "segment" && p.dash !== undefined);
     const lastPolygon = ps.map((p) => p.kind).lastIndexOf("polygon");
@@ -78,7 +76,7 @@ describe("the cut on the canvas (AC-09)", () => {
 describe("cut parity (heights.30)", () => {
   it("canvas, presentation and look styles classify the same walls and pieces, under 2.50 and 2.20", () => {
     for (const ceiling of [2.5, 2.2]) {
-      const doc = ok(drawing(), { type: "setCeiling", height: ceiling });
+      const doc = withCommands(drawing(), { type: "setCeiling", height: ceiling });
       const shape = (style: PlanStyle) => [kinds(near(objects(doc, style), 3.7, 4.3, 0.1, 0.45)), kinds(near(walls(doc, style), 1.8, 3.7, 1.8, 2.2))];
       expect(shape(PRESENTATION_STYLE)).toEqual(shape(CANVAS_STYLE));
       expect(shape(LOOK_STYLE)).toEqual(shape(CANVAS_STYLE));

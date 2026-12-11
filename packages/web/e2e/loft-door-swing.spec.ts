@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext } from "@playwright/test";
 import { startMcp } from "./support/mcp-stdio";
 import { SERVER } from "./support/server";
 import { deleteProjects } from "./support/stored";
+import { list } from "./support/mcp-listing";
 
 // A door on a loft's wall has a checked swing (cycle home, spec: levels, AC-04): a stool standing on the loft in the swing
 // gives a warning at the loft's level and none at the floor, in a real browser, and get_drawing lists it.
@@ -17,7 +18,6 @@ test.afterEach(async () => {
 });
 
 const record = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null ? Object.fromEntries(Object.entries(v)) : {});
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 test("a loft door's blocked swing warns at the loft and not at the floor", async ({ browser }) => {
   const project = `zz-loft-swing-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;

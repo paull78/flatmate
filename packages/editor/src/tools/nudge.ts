@@ -1,5 +1,6 @@
 import { wallGroup } from "./wall-group";
-import { columnOf, deckView, execute, holeView, placementCentre, roofWindowView, roundMm, type Document } from "@fm/domain";
+import { columnOf, deckView, dormerView, execute, holeView, placementCentre, roofWindowView, roundMm, type Document } from "@fm/domain";
+import { alongX } from "./dormer-edit";
 import { assertNever, type Point } from "@fm/protocol";
 import { blockedMessage, runCommand } from "../commit";
 import { canCommit, visibleDoc } from "../document/open-document";
@@ -156,6 +157,7 @@ function newRun(state: EditorState): Nudging | null {
   const centre = target.kind === "column" ? (columnOf(baseDoc, target.wallId)?.centre ?? null)
     : target.kind === "hole" ? (holeView(baseDoc, target.holeId)?.hole.at ?? null)
     : target.kind === "roofWindow" ? (roofWindowView(baseDoc, target.roofWindowId)?.at ?? null)
+    : target.kind === "dormer" ? (dormerView(baseDoc, target.dormerId)?.front[0] ?? null)
     : target.kind === "deck" ? (deckView(baseDoc, target.deckId)?.at ?? null)
     : first ? placementCentre(baseDoc, first) : null;
   if (!centre) return null;
@@ -169,6 +171,7 @@ function nudgeTarget(state: EditorState, doc: Document): DragTarget | null {
   if (only?.table === "walls" && more.length === 0) return doc.walls[only.id]?.column ? { kind: "column", wallId: only.id } : null;
   if (only?.table === "deckHoles" && more.length === 0) return { kind: "hole", holeId: only.id };
   if (only?.table === "roofWindows" && more.length === 0) return { kind: "roofWindow", roofWindowId: only.id };
+  if (only?.table === "dormers" && more.length === 0) return { kind: "dormer", dormerId: only.id };
   if (only?.table === "decks" && more.length === 0) return { kind: "deck", deckId: only.id };
   const ids = selectedPlacements(state);
   const [first] = ids;
@@ -216,9 +219,15 @@ function nudgeTry(doc: Document, target: DragTarget, offset: Point): DragTry {
       const deck = deckView(doc, target.deckId);
       return deck ? { kind: "deckMove", at: moved(deck.at) } : NOTHING; // carries its pieces and holes (decks.13, stairwell.34)
     }
+    case "dormer": { // along its eave only: the cross arrows do nothing (dormers.12)
+      const v = dormerView(doc, target.dormerId);
+      const by = v ? (alongX(v) ? offset.x : offset.y) / 100 : 0;
+      return v && by !== 0 ? { kind: "dormerMove", at: roundMm(v.at + by) } : NOTHING;
+    }
     case "joint":
     case "walls":
     case "opening":
+    case "openingEnd":
     case "resize":
     case "rotate":
     case "armGrip":
@@ -228,6 +237,7 @@ function nudgeTry(doc: Document, target: DragTarget, offset: Point): DragTry {
     case "deckSide":
     case "holeSide":
     case "roofWindowSide":
+    case "dormerSide":
     case "area": // arrows leave named areas alone (areas.07)
     case "areaSide":
     case "sectionEnd":

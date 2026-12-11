@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type LookReply, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson, listed } from "./harness";
 
 // The corner desk for Claude (catalog AC-03, AC-08): place_object places it, get_drawing lists its arms (an `L`
 // object's only), and look draws it in 3D. A 4 × 5 room with the desk in its top-left corner.
@@ -13,10 +13,7 @@ afterEach(() => {
 });
 
 type Edited = DrawingSummary & { result: { object?: string } };
-function summary(r: Reply): Edited {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Edited => replyJson(r);
 
 function png(r: LookReply): Uint8Array {
   if (!("png" in r)) throw new Error(`look refused: ${r.text}`);
@@ -32,8 +29,6 @@ async function room(): Promise<DrawingTools> {
   summary(await tools.drawRoom({ corner: { x: 0, y: 0 }, width: 4, depth: 5 }));
   return tools;
 }
-
-const listed = (s: DrawingSummary, id: string) => s.objects.find((o) => o.id === id);
 
 describe("the corner desk for Claude", () => {
   it("place_object places a corner desk at its default size, and get_drawing lists its arms; a plain desk has none", async () => {

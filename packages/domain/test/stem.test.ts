@@ -1,21 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { ceilingAtPoint, emptyDocument, execute, rectangleRoom, type Command, type Document } from "../src";
+import { ceilingAtPoint, execute, rectangleRoom, type Command, type Document } from "../src";
 import { stemTopOver } from "../src/queries/vertical";
+import { build } from "./helpers";
 
 // Where a stem from a piece's top ends (lights.16, beamlights.07, chimney.16; AC-05): a hung light's rod, up to the
 // lowest of the ceiling or roof over its centre, a deck's underside over it above its top and a beam's underside over
 // its centre; a smoke way (a stove's flue, a fireplace's stack), through them to the ceiling or roof. A 4 × 3 m room of 0.20 m walls on centrelines (inner faces x 0.1 / 3.9,
 // y 0.1 / 2.9) under a flat 2.50 m ceiling; a Beam (2.40 × 0.15, 0.20 deep) at x 0.8–3.2, y 1.45–1.60: 2.30–2.50.
 
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) {
-    const r = execute(doc, c);
-    if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-    doc = r.value.doc;
-  }
-  return doc;
-};
 const room = (...more: Command[]): Document => build(...rectangleRoom({ x: 0, y: 0 }, 4, 3, "c"), ...more);
 const beam: Command = { type: "placeObject", opId: "b", state: "", object: { kind: "beam" }, at: { x: 2, y: 1.6 }, deck: null };
 /** The beam command in the drawing's one layout state. */

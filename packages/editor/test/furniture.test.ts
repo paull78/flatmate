@@ -7,6 +7,7 @@ import { PALETTE } from "../src/view/palette";
 import type { Primitive } from "../src/view/scene-types";
 import { withCommands, roomDoc } from "./builders";
 import { insideRing, reach } from "./object-look-helpers";
+import { near } from "./numbers";
 
 const TOL = 0.001; // 1 mm
 
@@ -84,11 +85,9 @@ describe("furniture symbols (AC-07)", () => {
   });
 });
 
-
 // The segments of a symbol, with their ends sorted so that a.y <= b.y.
 const segments = (symbol: readonly Primitive[]) =>
   symbol.flatMap((p) => (p.kind === "segment" ? [p.a.y <= p.b.y ? { a: p.a, b: p.b } : { a: p.b, b: p.a }] : []));
-const near = (u: number, v: number) => Math.abs(u - v) < 1e-9;
 
 describe("the new kinds' symbols (smart.15, AC-09)", () => {
   it("sofa seats follow one rule (smart.15, seating.03, AC-09)", () => {

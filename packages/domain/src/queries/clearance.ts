@@ -3,19 +3,24 @@ import { add, boxOf, convexOverlap, overlappingPairs, scale } from "../geometry"
 import { sortedIds } from "../graph";
 import { OPENING_KINDS, kindOf, type ObjectKind, type OpeningClearance, type Side } from "../kinds";
 import { memo } from "../memo";
-import { EPS, type Deck, type Document } from "../model";
+import { CEILING_ID, EPS, type Deck, type Document } from "../model";
 import { deckRefs } from "../wall-ranges";
 import { clippedToDeck, fitParts, footprints, openingKey, placementKey, placementRug, useZones, wallBodies, wallKey, type Item, type Quads } from "./footprints";
+import { balconyZones } from "./balcony-window";
 import { geometryOf } from "./openings";
+import { isFloor, levelOf } from "./levels";
+import { sitUpArea, sitUpHeadroom, underRoof, zoneHeadroom } from "./zone-headroom";
 import { ZONE_CLEAR_ABOVE, placementRange, surfaceTop, wallRange, type Range } from "./vertical";
 
 // Clearance (spec: layouts, openings): door swing zones and use zones that overlap furniture or walls, as warnings.
 
-/** A blocked zone: one side's use zone of a placement, or a door's swing. */
-export type ZoneRef = { table: "placements"; id: string; side: Side } | { table: "openings"; id: string };
+/** A placement's zone: a side's use zone, or a bed's sit-up area over its head (headuse.03). */
+export type ZoneSide = Side | "sitUp";
+/** A blocked zone: one side's use zone of a placement or its sit-up area, a door's swing, or a balcony roof window's zone (balconywin.02). */
+export type ZoneRef = { table: "placements"; id: string; side: ZoneSide } | { table: "openings"; id: string } | { table: "roofWindows"; id: string };
 export type ClearanceWarning = { zone: ZoneRef; against: EntityKey };
-/** What blocks a zone: a piece with both IDs (the level's rule reads the placement's, MCP prints the object's), a column, or a wall. */
-export type Blocker = { kind: "piece"; placement: string; object: string; name: string } | { kind: "wall" } | { kind: "column"; id: string };
+/** What blocks a zone: a piece with both IDs (the level's rule reads the placement's, MCP prints the object's), a column, a wall, or the roof over a zone with too little headroom (headuse.02). */
+export type Blocker = { kind: "piece"; placement: string; object: string; name: string } | { kind: "wall" } | { kind: "column"; id: string } | { kind: "roof" };
 export type ZoneBlock = { zone: ZoneRef; blockers: Blocker[] };
 
 /** How deep a folding door's strip is on its opening side: its folded leaves' depth (openkinds.03, .08). */
@@ -52,6 +57,17 @@ function swingDeck(doc: Document, wallId: string): Deck | null {
   return base !== null && Object.hasOwn(doc.decks, base) ? (doc.decks[base] ?? null) : null;
 }
 
+/**
+ * The height a door's swing needs under the roof (sweep.03): its head over the surface its wall stands on. Floor and
+ * platforms only, like a piece's use zones (headuse.02); a door on a loft's wall is not checked.
+ */
+function swingHeadroom(doc: Document, openingId: string): number | null {
+  const o = doc.openings[openingId];
+  const deck = o ? swingDeck(doc, o.wall) : null;
+  if (!o || typeof o.head !== "number" || !isFloor(levelOf(doc, deck?.id ?? null))) return null;
+  return (deck?.top ?? 0) + o.head;
+}
+
 const swingZones = memo((doc: Document): Quads => {
   const out = new Map<string, readonly Point[]>();
   for (const id of sortedIds(doc.openings)) {
@@ -82,16 +98,25 @@ const swingZones = memo((doc: Document): Quads => {
  */
 export function clearanceWarnings(doc: Document, stateId: string): ClearanceWarning[] {
   const inState = (id: string): boolean => doc.placements[id]?.state === stateId;
-  type Zone = { ref: ZoneRef; quad: readonly Point[]; own: EntityKey; sitAt: boolean; surface: number };
+  type Zone = { ref: ZoneRef; quad: readonly Point[]; own: EntityKey; sitAt: boolean; surface: number; headroom: number | null };
   const zoneList: Zone[] = [
     ...[...useZones(doc)].filter(([id]) => inState(id) && !raised(doc, id)).flatMap(([id, sides]) => {
       const sitAt = kindOfPlacement(doc, id)?.sitAt ?? false;
       const surface = surfaceTop(doc, doc.placements[id]?.deck ?? null);
-      return sides.map((z): Zone => ({ ref: { table: "placements", id, side: z.side }, quad: z.quad, own: placementKey(id), sitAt, surface }));
+      const headroom = zoneHeadroom(doc, id);
+      return sides.map((z): Zone => ({ ref: { table: "placements", id, side: z.side }, quad: z.quad, own: placementKey(id), sitAt, surface, headroom }));
     }),
-    ...[...swingZones(doc)].map(([id, quad]): Zone => ({ ref: { table: "openings", id }, quad, own: wallKey(doc.openings[id]?.wall ?? ""), sitAt: false, surface: swingDeck(doc, doc.openings[id]?.wall ?? "")?.top ?? 0 })),
+    ...[...swingZones(doc)].map(([id, quad]): Zone => ({ ref: { table: "openings", id }, quad, own: wallKey(doc.openings[id]?.wall ?? ""), sitAt: false, surface: swingDeck(doc, doc.openings[id]?.wall ?? "")?.top ?? 0, headroom: swingHeadroom(doc, id) })),
+    // A balcony window's zone lies on the floor, whatever is under the window (balconywin.08).
+    ...[...balconyZones(doc)].map(([id, quad]): Zone => ({ ref: { table: "roofWindows", id }, quad, own: roofWindowKey(id), sitAt: false, surface: 0, headroom: null })),
   ];
-  if (zoneList.length === 0) return [];
+  // A bed's sit-up area: only the roof blocks it (headuse.03). A mattress has no use zone, so this comes first.
+  const sitUps = sortedIds(doc.placements).flatMap((id): ClearanceWarning[] => {
+    const area = inState(id) ? sitUpArea(doc, id) : null;
+    const need = area ? sitUpHeadroom(doc, id) : null;
+    return area && need !== null && underRoof(doc, area, need) ? [{ zone: { table: "placements", id, side: "sitUp" }, against: ROOF_KEY }] : [];
+  });
+  if (zoneList.length === 0 && sitUps.length === 0) return [];
   // An `L` piece blocks by its arms, so its empty quarter stays free (catalog.16); the others by their rectangles.
   const parts = fitParts(doc);
   const feet = [...footprints(doc)].filter(([id]) => inState(id) && !placementRug(doc, id)).flatMap(([id, quad]): [string, readonly Point[]][] =>
@@ -113,6 +138,11 @@ export function clearanceWarnings(doc: Document, stateId: string): ClearanceWarn
     if (range !== null && !inBand(range, zone.surface)) continue;
     if (convexOverlap(zone.quad, other.quad)) out.push({ zone: zone.ref, against: other.key });
   }
+  // The roof blocks a use zone or a door's swing it leaves too little headroom over (headuse.02, sweep.03): the ceiling's row is the blocker.
+  for (const z of zoneList) {
+    if (z.headroom !== null && underRoof(doc, z.quad, z.headroom)) out.push({ zone: z.ref, against: ROOF_KEY });
+  }
+  out.push(...sitUps);
   const order = (w: ClearanceWarning): string => `${zoneOrder(w.zone)}|${w.against.table}|${w.against.id}`;
   // Once per zone and what it overlaps: an `L` front's two strips, or an `L` piece's two arms, may both overlap.
   const unique = [...new Map(out.map((w) => [order(w), w])).values()];
@@ -136,6 +166,7 @@ export function zoneBlocks(doc: Document, stateId: string): ZoneBlock[] {
 }
 
 function blockerOf(doc: Document, key: EntityKey): Blocker | null {
+  if (key.table === "ceilings") return { kind: "roof" };
   if (key.table === "walls") {
     const wall = doc.walls[key.id];
     return wall ? (wall.column ? { kind: "column", id: key.id } : { kind: "wall" }) : null;
@@ -153,9 +184,14 @@ function zoneKey(ref: ZoneRef): EntityKey {
   switch (ref.table) {
     case "placements": return placementKey(ref.id);
     case "openings": return openingKey(ref.id);
+    case "roofWindows": return roofWindowKey(ref.id);
     default: return assertNever(ref);
   }
 }
+
+const roofWindowKey = (id: string): EntityKey => ({ table: "roofWindows", id });
+/** The roof as a zone's blocker: the ceiling's row. */
+const ROOF_KEY: EntityKey = { table: "ceilings", id: CEILING_ID };
 
 /** The kind of a placement's object, read through the kinds table (arch-review.26), or null. */
 function kindOfPlacement(doc: Document, placementId: string): ObjectKind | null {

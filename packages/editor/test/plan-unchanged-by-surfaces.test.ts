@@ -23,7 +23,7 @@ function finished(doc: Document): Document {
   return withCommands(doc, ...cmds);
 }
 
-describe("the plan is unchanged by wall and roof finishes (step 16, AC-08)", () => {
+describe("the plan is unchanged by wall and roof finishes (AC-08)", () => {
   it("on screen and on paper, with floor finishes on and off", () => {
     const before = withCommands(labelledDoc(), { type: "setCeiling", shape: "gable" });
     const after = finished(before);

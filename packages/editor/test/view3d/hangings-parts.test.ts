@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import { appearanceOf } from "../../src/view3d/parts";
 import type { Part } from "../../src/view3d/parts/types";
 
-// The hung pieces' and the coat stand's 3D bodies (hangings step 03, AC-03): what makes each read as itself; the
+// The hung pieces' and the coat stand's 3D bodies (AC-03): what makes each read as itself; the
 // every-kind rules (inside the shape, fill, no overlap, face cap) are parts-properties.test.ts's.
 
 const parts = (kind: string, w: number, d: number, h: number): readonly Part[] => appearanceOf(kind)("standard", w, d, h);
 const boxes = (ps: readonly Part[]) => ps.flatMap((p) => (p.shape === "box" || p.shape === "cylinder" ? [p] : []));
 const panels = (ps: readonly Part[]) => ps.flatMap((p) => p.panels ?? []);
 
-describe("the hung pieces in 3D (step 03)", () => {
+describe("the hung pieces in 3D", () => {
   it("a picture: a frame in front of a backing, its print a part set back inside the frame, with no panel to tie with the frame's depth", () => {
     const ps = parts("picture", 0.53, 0.03, 0.73);
     expect(panels(ps)).toEqual([]); // a panel 0.5 mm off the dark frame showed through as dark triangles from afar (the user's review)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, levels, rectangleRoom, reachesLevel, unwrap, type Command, type Document, type Level } from "@fm/domain";
+import { emptyDocument, execute, rectangleRoom, reachesLevel, unwrap, type Command, type Document } from "@fm/domain";
 import { objectsLayer } from "../src/view/objects-layer";
 import { CANVAS_STYLE } from "../src/view/plan-style";
 import { floorView, viewAt } from "../src/view/plan-view";
@@ -9,6 +9,9 @@ import { view3dItems } from "../src/view3d/items";
 import type { Face3d, PieceItem } from "../src/view3d/types";
 import { FakeShell } from "./fake-shell";
 import { visibleFrom } from "./view3d/visible";
+import { segments, texts } from "./scene-readers";
+import { close } from "./numbers";
+import { loftLevel } from "./kit";
 
 // The L on the plan and in 3D (AC-07, stairs.49). A 4.8 × 2.3 room (inner faces x 0.1–4.9, y 0.1–2.4) under a 3.20
 // ceiling, so the floor's cut is 1.20; the loft (loft/k0, hollow, top 2.15) over x 3.0–4.9; the landing (plat/k0, a
@@ -34,23 +37,15 @@ function theL(kind = "stair"): Document {
   return { ...doc, objects: { ...doc.objects, "f2/o0": { ...f2, startsAt: "plat/k0" } } };
 }
 
-const loftLevel = (doc: Document): Level => {
-  const level = levels(doc).find((l) => l.deckIds.includes(LOFT));
-  if (!level) throw new Error("no loft level");
-  return level;
-};
-const near = (a: number, b: number, tol = 1e-6): boolean => Math.abs(a - b) <= tol;
-const segments = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
-const texts = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "text" ? [p.text] : []));
 /** Flight 1's nosings: horizontal, 0.90 long, strictly between its front (y 0.15) and back (y 1.5) edges. */
 const treads1 = (ps: readonly Primitive[]) =>
-  segments(ps).filter((s) => near(s.a.y, s.b.y) && near(Math.abs(s.a.x - s.b.x), 0.9) && near(Math.min(s.a.x, s.b.x), 0.73) && s.a.y > 0.15 + 1e-6 && s.a.y < 1.5 - 1e-6);
+  segments(ps).filter((s) => close(s.a.y, s.b.y) && close(Math.abs(s.a.x - s.b.x), 0.9) && close(Math.min(s.a.x, s.b.x), 0.73) && s.a.y > 0.15 + 1e-6 && s.a.y < 1.5 - 1e-6);
 /** Flight 2's nosings: vertical, 0.90 long, strictly between its front (x 1.63) and back (x 3.0) edges. */
 const treads2 = (ps: readonly Primitive[]) =>
-  segments(ps).filter((s) => near(s.a.x, s.b.x) && near(Math.abs(s.a.y - s.b.y), 0.9) && near(Math.min(s.a.y, s.b.y), 1.5) && s.a.x > 1.63 + 1e-6 && s.a.x < 3 - 1e-6);
+  segments(ps).filter((s) => close(s.a.x, s.b.x) && close(Math.abs(s.a.y - s.b.y), 0.9) && close(Math.min(s.a.y, s.b.y), 1.5) && s.a.x > 1.63 + 1e-6 && s.a.x < 3 - 1e-6);
 /** Segments within flight 2's box (with the break line's overshoot), neither horizontal nor vertical: the break line. */
 const slanted2 = (ps: readonly Primitive[]) =>
-  segments(ps).filter((s) => !near(s.a.x, s.b.x) && !near(s.a.y, s.b.y) && [s.a, s.b].every((q) => q.x > 1.5 && q.x < 3.1 && q.y > 1.3 && q.y < 2.6));
+  segments(ps).filter((s) => !close(s.a.x, s.b.x) && !close(s.a.y, s.b.y) && [s.a, s.b].every((q) => q.x > 1.5 && q.x < 3.1 && q.y > 1.3 && q.y < 2.6));
 
 describe("the L at the floor (AC-07)", () => {
   const doc = theL();
@@ -124,7 +119,7 @@ describe("the L in 3D", () => {
   const TO_CAMERA = { x: 0.6, y: -0.8 };
   /** Its body alone: its handrails have their own tests (handrail-faces.test.ts). */
   const pieceOf = (doc: Document, placement: string): PieceItem => {
-    const item = view3dItems(doc, "s0", null, new Set(), false).find((i): i is PieceItem => i.item === "piece" && i.placement === placement);
+    const item = view3dItems(doc, "s0").find((i): i is PieceItem => i.item === "piece" && i.placement === placement);
     if (!item) throw new Error("no piece");
     const body = { ...item };
     delete body.handrails;

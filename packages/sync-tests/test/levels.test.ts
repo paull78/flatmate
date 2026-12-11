@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Command } from "@fm/domain";
 import { hasPendingEdit } from "@fm/editor";
-import { Net, sharedRoom, type Client } from "./net";
+import { Net, sharedRoom, type Client, run } from "./net";
 
 // Presence carries each viewer's level (AC-10, levels.11, .16): two editors and the real server app. The shared room
 // is 6 × 4 m under a 2.50 ceiling; Loft (x 0.5–2.5) and Bunk (x 3.5–5.5) are lofts at 2.15, one level. Every edit
@@ -9,8 +9,6 @@ import { Net, sharedRoom, type Client } from "./net";
 
 const LOFT = "loft/k0";
 const BUNK = "bunk/k0";
-
-const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
 
 /** The labels next to the remote cursors in this client's scene. */
 function cursorLabels(c: Client): string[] {

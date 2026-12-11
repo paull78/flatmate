@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { COLORS } from "@fm/editor";
 import { clickAt, dragFromTo, moveTo, type WorldPoint } from "./support/canvas";
-import { canvasOf, waitSaved } from "./support/app-driver";
+import { canvasOf, waitSaved, frames } from "./support/app-driver";
 import { startMcp } from "./support/mcp-stdio";
 import { pickCard } from "./support/palette";
 import { pieces } from "./support/pieces";
@@ -100,7 +100,8 @@ for (const { renderer, label } of RENDERERS) {
       await expect(canvasOf(page)).toHaveCSS("cursor", "pointer");
       // The ring would overlap the fern's: its centre 0.5 m from the fern's, under their radii 0.45 + 0.30.
       await dragFromTo(page, canvasOf(page), BETWEEN, { x: BETWEEN.x + (FERN.x - 0.5 - PALM.x), y: BETWEEN.y });
-      await page.waitForTimeout(300);
+      await frames(page);
+      await waitSaved(page); // a move it took would be unsaved by now, and saved before this returns
       expect((await pieces(project)).find((p) => p.kind === "palm")?.at).toEqual(before.find((p) => p.kind === "palm")?.at);
     });
   });

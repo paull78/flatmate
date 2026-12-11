@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { clickAt, drawRectRoom, moveTo } from "./support/canvas";
-import { canvasOf, helperLabelPage } from "./support/app-driver";
+import { canvasOf, helperLabelPage, field } from "./support/app-driver";
 import { toast } from "./support/toasts";
 
 // Typed values on the real keyboard path (spec typed-input): physical keys through the input adapter to the hint line.
@@ -12,7 +12,6 @@ async function openLocal(page: Page): Promise<void> {
 
 const hint = (page: Page) => page.getByTestId("command-value");
 const unit = (page: Page) => page.locator(".command-unit");
-const field = (page: Page, id: string) => page.locator(`[data-field-id="${id}"]`);
 
 async function startWall(page: Page): Promise<void> {
   const canvas = canvasOf(page);

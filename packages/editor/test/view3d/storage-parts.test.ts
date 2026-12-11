@@ -2,17 +2,16 @@ import { describe, expect, it } from "vitest";
 import { partSolids } from "../../src/view3d/parts/solids";
 import type { Box3, Panel, Part } from "../../src/view3d/parts/types";
 import { STYLE_3D } from "../../src/view3d/style";
-import { PARTS_KINDS, kind, namedSizes, partsOf, pieceOf, type Size } from "./parts-fixtures";
+import { PARTS_KINDS, kind, namedSizes, partsOf, pieceOf, type Size, size } from "./parts-fixtures";
+import { near } from "../numbers";
 
 // Storage and living in parts (clarity.05, AC-10, AC-11). The every-kind rules (inside the box, filling it, no overlaps,
 // the face cap) run on these kinds through PARTS_KINDS; here is what each kind must show.
 // Local frame: y from the front (−d/2) to the back (d/2), z up from the bottom.
 
 const FACE_CAP = 150;
-const size = (w: number, d: number, h: number): Size => ({ config: "standard", w, d, h, label: `${w}×${d}×${h}` });
 type BoxPart = { at: Box3; slot: Part["slot"]; panels: readonly Panel[] };
 const boxes = (parts: readonly Part[]): BoxPart[] => parts.flatMap((p) => (p.shape === "box" ? [{ at: p.at, slot: p.slot, panels: p.panels ?? [] }] : []));
-const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 const faces = (id: string, s: Size) => partSolids("o", pieceOf(id, s.config, s.w, s.d, s.h), STYLE_3D).flatMap((p) => p.faces).length;
 
 describe("the kinds of this step", () => {

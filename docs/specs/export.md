@@ -4,7 +4,7 @@ How a drawing leaves Flatmate: a PNG or SVG of the plan in view, or a PDF built 
 
 ## Pictures, PNG and SVG
 
-Every export draws through `planPicture(doc, view, style, zoom, finishes)`, the canvas's own layer builders, so canvas and paper cannot drift. The style is `presentationStyle(doc)` (`packages/editor/src/view/plan-style.ts`): black on white, Helvetica, no room fills. Room tags, dimensions, deck labels and section marks take the project's accent, brick red `#b3261e` unless set. `zoom` is paper millimetres per metre (1000 / scale), so widths and text sizes read as millimetres. Exports are metric only, and placed dimensions print on every page and image.
+Every export draws through `planPicture(doc, view, style, zoom, finishes)`, the canvas's own layer builders, so canvas and paper cannot drift. The style is `presentationStyle(doc)` (`packages/editor/src/view/plan-style.ts`): black on white, Helvetica, no room fills. Room tags, dimensions, deck labels and section marks take the project's accent, brick red `#b3261e` unless set. `zoom` is paper millimetres per metre (1000 / scale), so widths and text sizes read as millimetres. Exports are metric only, and placed dimensions print on every page and image. So do the headroom lines under a sloped roof, "1.50" and "2.00" each in its own dash and in the walls' ink ([roofs.md](headroom.md)): in PNG and SVG and on every plan, compare and cover page, measured from the level each plan draws.
 
 `download` (`packages/editor/src/export/panel.ts`) saves PNG and SVG of `planView(state)`, the active layout at the viewed level:
 - SVG: `toSvg` at 1:100 (`SVG_ZOOM` 10 units per metre, a unit a paper millimetre).
@@ -109,7 +109,7 @@ Titles: a plan's is `drawingTitle` ("Day", "Day · Loft"), a compare's lists its
 
 ## The rooms table
 
-`roomsTable(doc, layout)` (`packages/editor/src/export/rooms-table.ts`): one row per labelled room by name, with a detail line (a rectangle's clear size, "4.20 × 3.10 m", and the floor's motif), its clear area, and free floor in the layout for a furnished room. Named areas follow their room, indented, with m² and no free floor; an unnamed room holding areas gets "Unnamed room". The total sums the rooms only. A plan uses its drawing's layout; a report has none, so no Free column (it prints only when a row has a figure). Compare, cover and section pages carry no table. Properties shows the same table with nothing selected.
+`roomsTable(doc, layout)` (`packages/editor/src/export/rooms-table.ts`): one row per labelled room by name, with a detail line (a rectangle's clear size, "4.20 × 3.10 m", the floor's motif and, for a room with part of its floor under a ceiling lower than 1.50 m, its area above 1.50 m last: "4.20 × 3.10 m · Planks · 9.20 m² above 1.50 m"), its clear area, and free floor in the layout for a furnished room. Named areas follow their room, indented, with m² and no free floor; an unnamed room holding areas gets "Unnamed room". The area above 1.50 m is left out when it rounds to the room's clear area ([roofs.md](headroom.md)). The total sums the rooms only. A plan uses its drawing's layout; a report has none, so no Free column (it prints only when a row has a figure). Compare, cover and section pages carry no table. Properties shows the same table with nothing selected.
 
 ## Project fields and the logo
 
@@ -150,5 +150,5 @@ To check a PDF: unit tests read bytes with `packages/export/test/pdf-reader.ts`;
 - PNG and SVG draw the viewed level, framed as the floor is, so a loft image keeps a blank margin ([levels.md](levels.md)).
 - Each plan on a PDF sheet names its own level by its deck and draws through `paperView(layout, level)`; the viewed level never changes the PDF. A loft sheet centres on the floor's drawing.
 - The automatic list prints a loft for a layout only with pieces of its own there; a compare can mix levels, a cover can show a loft.
-- Rooms, the rooms table and free floor are floor only ([levels.md](levels.md)): a loft sheet's table lists its layout's floor rooms.
+- Rooms, the rooms table and free floor are floor only ([levels.md](levels.md)): a loft sheet's table lists its layout's floor rooms, each area above 1.50 m measured from the floor. A loft's plan draws the headroom lines measured from the loft's top.
 - Labels and dimensions count toward fit only at the floor, where they draw.

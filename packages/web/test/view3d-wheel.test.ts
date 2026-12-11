@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { view3dWheel } from "../src/panels/view3d-wheel";
 
-// The 3D panel's wheel (camera3d step 07, AC-02, AC-04): Ctrl or ⌘ with the wheel, or a pinch, zooms at the cursor's
+// The 3D panel's wheel (AC-02, AC-04): Ctrl or ⌘ with the wheel, or a pinch, zooms at the cursor's
 // place in the picture's centred square; any other wheel pans, the content moving as the plan's does.
 
 const wheel = (clientX: number, clientY: number, deltaX: number, deltaY: number, mods: { ctrl?: boolean; meta?: boolean } = {}, deltaMode = 0) => ({

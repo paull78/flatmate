@@ -49,7 +49,8 @@ export type Outline = "rect" | "round" | "quarter" | "corner" | "ell" | "soft" |
  * a stair is, free to overlap walls, and coverable by a taller piece that encloses it. `beam` is a beam's (beams.02): in
  * every layout, its ends free to run into walls, its centre in a room, meeting pieces and decks by range. `light` is a
  * light's family (lights.14), null for every other kind: the plan symbol above the cut, the 3D stem and the fan rule
- * read it, and a light switches kind only within its family.
+ * read it, and a light switches kind only within its family. `fromBelow` is a stair from below's tread going (atticstair.07):
+ * a hole in the floor with its guard, on the floor only, never a stair to the stair rules; null for every other kind.
  */
 export type ObjectKind = {
   id: string;
@@ -74,10 +75,18 @@ export type ObjectKind = {
   front: boolean;
   flue: FlueKind | null;
   well: boolean;
+  fromBelow: number | null;
   beam: boolean;
   light: LightFamily | null;
+  material: Material | null;
 };
 export type Family = "builtIn";
+/**
+ * A kind's main material (colours.11, .12): a piece of the kind takes one colour, drawn on its parts of that material, and
+ * Properties offers the material's swatches. Null: the kind takes no colour (bathroom ceramics, plants, lights, stairs).
+ */
+export const MATERIALS = ["fabric", "wood", "painted", "metal"] as const;
+export type Material = (typeof MATERIALS)[number];
 /** A light's family (lights.14): hung from what is over it ("ceiling", "fan"), on a wall, or standing on the floor. */
 /** A kind's smoke way (chimney.09): a stove's pipe or a fireplace's masonry stack. */
 export type FlueKind = "pipe" | "stack";
@@ -105,6 +114,6 @@ export const FULL_SIDES: Readonly<Record<Side, ZoneDefault>> = { front: FULL, ba
  * A kind's columns with these default sides (a copy), a rectangle outline, full-side zones and none of the flags,
  * presets or family.
  */
-export const plain = (sides: Sides): Pick<ObjectKind, "sides" | "sitAt" | "seat" | "presets" | "family" | "opensInto" | "outline" | "retired" | "zoneDefaults" | "stair" | "seatsUnder" | "aggregate" | "options" | "arms" | "rug" | "front" | "flue" | "well" | "beam" | "light"> => ({
-  sides: { ...sides }, sitAt: false, seat: null, presets: [], family: null, opensInto: null, outline: "rect", retired: false, zoneDefaults: FULL_SIDES, stair: null, seatsUnder: [], aggregate: null, options: [], arms: null, rug: false, front: true, flue: null, well: false, beam: false, light: null,
+export const plain = (sides: Sides): Pick<ObjectKind, "sides" | "sitAt" | "seat" | "presets" | "family" | "opensInto" | "outline" | "retired" | "zoneDefaults" | "stair" | "seatsUnder" | "aggregate" | "options" | "arms" | "rug" | "front" | "flue" | "well" | "fromBelow" | "beam" | "light" | "material"> => ({
+  sides: { ...sides }, sitAt: false, seat: null, presets: [], family: null, opensInto: null, outline: "rect", retired: false, zoneDefaults: FULL_SIDES, stair: null, seatsUnder: [], aggregate: null, options: [], arms: null, rug: false, front: true, flue: null, well: false, fromBelow: null, beam: false, light: null, material: null,
 });

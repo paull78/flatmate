@@ -1,8 +1,8 @@
-import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { COLORS, OBJECT_KINDS } from "@fm/editor";
 import { clickAt, moveTo, toScreen, type WorldPoint } from "./support/canvas";
-import { waitSaved } from "./support/app-driver";
-import { placeIn } from "./support/mcp-listing";
+import { waitSaved, canvasOf } from "./support/app-driver";
+import { placeIn, list, jsonField } from "./support/mcp-listing";
 import { startMcp, type McpClient } from "./support/mcp-stdio";
 import { pickCard } from "./support/palette";
 import { pieces, type Piece } from "./support/pieces";
@@ -10,8 +10,9 @@ import { distance, pixelAt } from "./support/pixels";
 import { SERVER } from "./support/server";
 import { deleteProjects, storedDocument } from "./support/stored";
 import { expectNoToast, toast } from "./support/toasts";
+import { hex } from "./support/probe3d";
 
-// The catalog cycle in a real browser (step 15), in Canvas2D and in WebGL: a corner desk placed from its card into a
+// The catalog cycle in a real browser, in Canvas2D and in WebGL: a corner desk placed from its card into a
 // room corner, its arm grip, its zone's depth handle, a chair in its empty quarter (AC-01 to AC-04), a sofa on a rug
 // (AC-07), a hob's six rings and a fridge's Under-counter preset (AC-06). Each test seeds a 6 × 4 room over MCP (inner
 // faces x 0.1 / 5.9, y 0.1 / 3.9), labelled so its floor is blue, with its tag at LABEL, far from every probe. Floor
@@ -45,12 +46,6 @@ test.afterEach(async () => {
   projects = [];
   contexts = [];
 });
-
-const canvasOf = (page: Page): Locator => page.getByTestId("canvas");
-
-/** A JSON field read without casts (the e2e package has no MCP types). */
-const field = (v: unknown, key: string): unknown => (typeof v === "object" && v !== null ? Reflect.get(v, key) : undefined);
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 /** A fresh project seeded over MCP (the labelled room, then `seed`), opened by Alice in `renderer`. */
 async function seeded(browser: Browser, { renderer, label }: Renderer, seed: (claude: McpClient) => Promise<void> = async () => {}): Promise<{ page: Page; project: string }> {
@@ -126,8 +121,6 @@ async function expectFill(page: Page, p: WorldPoint, hex: string, what: string):
   await expect.poll(async () => distance(await pixelAt(page, canvasOf(page), p), hex), { message: `${what} at (${p.x}, ${p.y}) ≈ ${hex}` }).toBeLessThanOrEqual(FILL);
 }
 
-const hex = (rgb: number[]): string => `#${rgb.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
-
 /** The composited colours of every page pixel in the world box spanned by `a` and `b`, as [r, g, b]. */
 async function region(page: Page, a: WorldPoint, b: WorldPoint): Promise<number[][]> {
   const canvas = canvasOf(page);
@@ -165,9 +158,9 @@ function onePiece(all: Piece[], kind: string): Piece {
 async function drawn(project: string, kind: string): Promise<unknown> {
   const claude = await startMcp(SERVER);
   try {
-    const id = field(list(field(await claude.call("list_projects"), "projects")).find((p) => field(p, "name") === project), "id");
+    const id = jsonField(list(jsonField(await claude.call("list_projects"), "projects")).find((p) => jsonField(p, "name") === project), "id");
     if (typeof id !== "string") throw new Error(`no project ${project}`);
-    const found = list(field(await claude.call("open_project", { id }), "objects")).filter((o) => field(o, "kind") === kind);
+    const found = list(jsonField(await claude.call("open_project", { id }), "objects")).filter((o) => jsonField(o, "kind") === kind);
     expect(found, kind).toHaveLength(1);
     return found[0];
   } finally {
@@ -176,7 +169,7 @@ async function drawn(project: string, kind: string): Promise<unknown> {
 }
 
 /** An arm's stored depth on the project's one object, a corner desk. */
-const storedArm = async (project: string, arm: "back" | "left"): Promise<unknown> => field(field(Object.values((await storedDocument(project)).objects)[0], "arms"), arm);
+const storedArm = async (project: string, arm: "back" | "left"): Promise<unknown> => jsonField(jsonField(Object.values((await storedDocument(project)).objects)[0], "arms"), arm);
 
 for (const look of RENDERERS) {
   test.describe(look.label, () => {
@@ -215,13 +208,13 @@ for (const look of RENDERERS) {
 
     test("the zone's depth handle: a drag outward changes the stored front depth, as get_drawing lists it (AC-04)", async ({ browser }) => {
       const { page, project } = await seeded(browser, look, seedDesk);
-      const frontZone = async (): Promise<unknown> => field(field(placeIn(await drawn(project, "cornerDesk"), "s0"), "zones"), "front");
-      expect(field(await frontZone(), "depth")).toBeCloseTo(0.8, 6);
+      const frontZone = async (): Promise<unknown> => jsonField(jsonField(placeIn(await drawn(project, "cornerDesk"), "s0"), "zones"), "front");
+      expect(jsonField(await frontZone(), "depth")).toBeCloseTo(0.8, 6);
       await select(page, BACK_ARM);
       // At a depth of 0.80 the left strip (0.60 long) lies inside the back strip: one depth handle, on the back strip's
       // outer line: x the middle of the inner edge 0.7–1.7, y the inner corner's 3.3 less the depth.
       await drag(page, { x: 1.2, y: 2.5 }, { x: 1.2, y: 2.3 });
-      await expect.poll(async () => field(await frontZone(), "depth")).toBeCloseTo(1, 6);
+      await expect.poll(async () => jsonField(await frontZone(), "depth")).toBeCloseTo(1, 6);
       expect(await frontZone()).toMatchObject({ start: 0, end: 0 });
     });
 
@@ -295,7 +288,7 @@ for (const look of RENDERERS) {
       await page.getByTestId("size-picker-select").selectOption({ label: option ?? "" });
       await place(page, project, AT, 1);
       await settle(page);
-      const size = field(field(await drawn(project, "fridge"), "sizes"), "standard");
+      const size = jsonField(jsonField(await drawn(project, "fridge"), "sizes"), "standard");
       expect(size).toMatchObject({ width: 0.6, depth: 0.6, height: 0.85 });
       await select(page, AT);
       await expect(page.locator('[data-field-id="height.standard"]')).toHaveValue("0.85");

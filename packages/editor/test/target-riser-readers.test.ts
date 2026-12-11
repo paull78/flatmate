@@ -21,7 +21,7 @@ const label = (doc: Document): string =>
   objectsLayer(doc, floorView(doc, "s0"), CANVAS_STYLE, "", 80).flatMap((p) => (p.kind === "text" ? [p.text] : [])).find((t) => t.startsWith("UP")) ?? "";
 
 function treads3d(doc: Document): number {
-  const item = view3dItems(doc, "s0", null, new Set(), false).find((i) => i.item === "piece" && i.objectKind === "stair");
+  const item = view3dItems(doc, "s0").find((i) => i.item === "piece" && i.objectKind === "stair");
   if (!item || item.item !== "piece") throw new Error("no stair item");
   return stairFaces("o", item, { top: "#000000", lit: "#000000", shaded: "#000000" }, "#000000")?.length ?? 0;
 }
@@ -37,7 +37,7 @@ describe("a target riser reaches every reader", () => {
   });
 
   it("the 3D item carries it only when there is one", () => {
-    const item = (d: Document) => view3dItems(d, "s0", null, new Set(), false).find((i) => i.item === "piece");
+    const item = (d: Document) => view3dItems(d, "s0").find((i) => i.item === "piece");
     expect(item(stairDoc())).not.toHaveProperty("riser");
     expect(item(stairDoc(0.16))).toHaveProperty("riser", 0.16);
   });

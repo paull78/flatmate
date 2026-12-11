@@ -1,20 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { CEILING_ID, motifDefaults, sidesOf, type Document } from "@fm/domain";
-import { Net, sharedRoom } from "./net";
+import { Net, sharedRoom, sage, bottomWall } from "./net";
 
-// Wall and roof finishes through the real server (surfaces step 15, AC-10): a side's finish is a wall edit, a room's
+// Wall and roof finishes through the real server (AC-10): a side's finish is a wall edit, a room's
 // walls default a label edit (inherit.01), the covering a ceiling edit; each travels, is undone and conflicts like any.
 
 const CONFLICT = "Someone else changed this first";
-const sage = { ...motifDefaults("plain"), colour: "#a8b59a" };
 const tiles = motifDefaults("squareTiles");
 
 /** The bottom wall of the shared room (y 0). */
-const bottomWall = (doc: Document): string => {
-  const id = Object.values(doc.walls).find((w) => doc.joints[w.a]?.y === 0 && doc.joints[w.b]?.y === 0)?.id;
-  if (!id) throw new Error("no bottom wall");
-  return id;
-};
 const sides = (doc: Document, wall: string) => {
   const w = doc.walls[wall];
   return w ? sidesOf(w) : undefined;

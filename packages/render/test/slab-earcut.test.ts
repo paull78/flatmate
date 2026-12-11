@@ -73,7 +73,7 @@ describe.each(NOTCHES)("a loft with a flush notch on the $name, at every turn", 
     const wrong: number[] = [];
     for (const rotation of TURNS) {
       const doc = withCommands(base, { type: "setDeck", deckId: "k/k0", rotation });
-      const items = view3dItems(doc, "s0", null, new Set(), false).filter((i) => i.item === "deck");
+      const items = view3dItems(doc, "s0").filter((i) => i.item === "deck");
       const { fill } = triangles3d(sceneFaces({ items, hidden: new Set() }), "#000000");
       if (Math.abs(topArea(fill, TOP) - slab) > 0.01) wrong.push(rotation);
     }

@@ -7,7 +7,7 @@ import type { Region } from "../src/drawing";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type LookReply } from "../src/tools";
 import { TestServer } from "./harness";
-import { mulberry32, noisyJpeg, pngPixels, pngSize, QUADRANTS, quadrantJpeg, rgb } from "./pictures";
+import { mulberry32, noisyJpeg, pngPixels, pngSize, QUADRANTS, rgb, QUADRANT_DATA } from "./pictures";
 
 // Claude's look (import.08, .12; AC-08, AC-14): every expectation is computed here, independently of underlayRect.
 
@@ -18,14 +18,13 @@ afterEach(() => {
 
 /**
  * The PNG budget for the worst-case noisy underlay: the spike's 1100 px, fade 0.5 look over a worst-case underlay at
- * the cap, which showed inline in Claude Code with no token error (import.22, gate M1 import.28).
+ * the cap, which showed inline in Claude Code with no token error (import.22, .28).
  */
 const LOOK_PNG_BUDGET_BYTES = 999_285;
 
 type RGB = [number, number, number];
 type Image = { width: number; height: number; pixels: Uint8Array };
 
-const DATA = Buffer.from(quadrantJpeg(400, 300, QUADRANTS, 90)).toString("base64");
 const AT = { x: -2.37, y: 5.81 };
 /** The picture's rect at the provisional 0.01 m/px, worked out here: 400 × 300 px from its top-left corner AT. */
 const RECT = { minX: -2.37, maxY: 5.81, maxX: 1.63, minY: 2.81 };
@@ -48,7 +47,7 @@ async function setup(): Promise<{ server: TestServer; tools: DrawingTools; claud
 /** Alice drops the quadrant picture; Claude sees it once the server has delivered. */
 async function withPicture(): Promise<Awaited<ReturnType<typeof setup>>> {
   const s = await setup();
-  expect((await s.alice.edit(place(DATA, 400, 300, AT))).ok).toBe(true);
+  expect((await s.alice.edit(place(QUADRANT_DATA, 400, 300, AT))).ok).toBe(true);
   await s.server.settle();
   return s;
 }
@@ -299,6 +298,24 @@ describe("decks in look's SVG (decks.07, AC-08)", () => {
     expect(dashed).toEqual(Array(4).fill(LOOK_STYLE.deck.line.color));
     expect(svg).toContain(">Loft +2.15</text>");
     expect(svg).toContain(">Platform +0.45</text>");
+  });
+});
+
+describe("headroom lines in look's SVG (attic AC-05)", () => {
+  it("AC-05 look writes the 1.50 and 2.00 lines", () => {
+    const cmds: Command[] = [
+      ...rectangleRoom({ x: 0.1, y: 0.1 }, 7.8, 5.8),
+      { type: "labelZone", id: "L1", at: { x: 4, y: 3 }, name: "Attic", finish: null },
+      { type: "setCeiling", shape: "gable", height: 0, pitch: 45, falls: "-y" },
+    ];
+    const doc = cmds.reduce((d: Document, c) => unwrap(execute(d, c)).doc, emptyDocument());
+    const picture = lookPicture(doc, null);
+    if ("refused" in picture) throw new Error(picture.refused);
+    const svg = toSvg(picture.primitives, picture.frame);
+    // Only text in the headroom's ink, so the ruler's labels (LOOK_RULER.ink) never count.
+    const inked = [...svg.matchAll(/<text [^>]*fill="([^"]*)"[^>]*>[^<]*<\/text>/g)].filter((m) => m[1] === LOOK_STYLE.headroom.ink).map((m) => m[0]);
+    expect(inked.filter((t) => t.endsWith(">1.50</text>")).length).toBe(2);
+    expect(inked.filter((t) => t.endsWith(">2.00</text>")).length).toBe(2);
   });
 });
 

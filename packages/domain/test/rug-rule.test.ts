@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { unwrap, type Point } from "@fm/protocol";
+import { type Point } from "@fm/protocol";
 import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import { OBJECT_KINDS, isRug, kindConfigs, kindOf, type ObjectConfig, type ObjectKind } from "../src/kinds";
@@ -13,7 +13,7 @@ import { levelOf } from "../src/queries/levels";
 import { nearestObstacles } from "../src/queries/nearest";
 import { pickOrder, placementRange, rangeOf, stackOrder, type Stacked } from "../src/queries/vertical";
 import { validateDocument } from "../src/validate";
-import { rectDoc } from "./helpers";
+import { rectDoc, run } from "./helpers";
 
 // The rug rule (spec "The rug rule"; catalog.08, .15, .24): one predicate, `isRug`, asked by fit, zones and door swings,
 // free floor, and the draw and pick orders. Every test holds a fixture that changes the answer: the same footprint,
@@ -23,7 +23,6 @@ const ROOM = (): Document => rectDoc(0, 0, 14, 14); // inner faces 0.1 and 13.9
 const CARPET = { w: 5, d: 5 }; // wider than any kind, so an open flight's foot lies over it; x and y 4.5–9.5
 const CENTRE: Point = { x: 7, y: 7 };
 
-const run = (doc: Document, ...commands: Command[]): Document => commands.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 /** The anchor (the back edge's middle) of a w × d footprint centred on `c`. */
 const backOf = (c: Point, d: number): Point => ({ x: c.x, y: c.y + d / 2 });
 

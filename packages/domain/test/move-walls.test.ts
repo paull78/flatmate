@@ -89,7 +89,7 @@ describe("moveWalls", () => {
   });
 });
 
-// Walls and pieces in one move (straight.09, step 27). Three 4 × 4 rooms in a row (x 0..4, 4..8, 8..12), Day (s0) and
+// Walls and pieces in one move (straight.09). Three 4 × 4 rooms in a row (x 0..4, 4..8, 8..12), Day (s0) and
 // Night. Moving the right room's walls and pieces 0.5 m left shortens the middle room; its bottom and top walls stretch.
 function threeRooms(): Document {
   const doc = docOf({

@@ -16,8 +16,8 @@ export function finishShades(colour: string): Shades {
 
 export type Shades = { top: string; lit: string; shaded: string };
 /** A furniture part's material (parts.05): each slot is three shades under the one light. */
-export type Slot = "wood" | "dark" | "fabric" | "linen" | "laminate" | "metal" | "ceramic" | "plain" | "flame";
-export const SLOTS: readonly Slot[] = ["wood", "dark", "fabric", "linen", "laminate", "metal", "ceramic", "plain", "flame"];
+export type Slot = "wood" | "dark" | "fabric" | "linen" | "laminate" | "metal" | "ceramic" | "plain" | "flame" | "well";
+export const SLOTS: readonly Slot[] = ["wood", "dark", "fabric", "linen", "laminate", "metal", "ceramic", "plain", "flame", "well"];
 /** `stair` is the stairs' shades (they keep today's grey-white); furniture takes `slots`. */
 export type Style3d = { floor: string; patternLift: number; wall: Shades; roof: Shades; stair: Shades; slots: Readonly<Record<Slot, Shades>>; deck: Shades; selected: Shades; joinery: Shades; glass: string; roofWindowFrame: string; fabric: Shades; rod: Shades; sheer: Shades; leaf: Shades; edge: string; edgePx: number; background: string };
 
@@ -41,6 +41,7 @@ export const STYLE_3D: Style3d = {
     ceramic: { top: "#f5f5f2", lit: "#dadad7", shaded: "#bebebc" },
     plain: GREY_WHITE, // the custom boxes keep today's grey-white
     flame: { top: "#f2a33a", lit: "#e8892a", shaded: "#cf7622" }, // an electric fireplace's flame tongues (pieces.20)
+    well: { top: "#1d1c1b", lit: "#1a1918", shaded: "#161615" }, // a stair from below's dark well (atticstair.05)
   },
   deck: { top: "#c49a6c", lit: "#ae8960", shaded: "#98774f" }, // a mid oak, so a platform reads as built-in, not floor (studio.04)
   selected: { top: COLORS.objectSelected, lit: "#9fb8ec", shaded: COLORS.wallSelected },

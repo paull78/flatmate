@@ -150,7 +150,7 @@ describe("helper dimension editing (spec: tools, F5)", () => {
     wallBetween(shell.doc(), { x: 3, y: 0 }, { x: 3, y: -2.5 });
   });
 
-  it("ends editing when the wall vanished (in phase 7, a remote delete)", () => {
+  it("ends editing when the wall vanished (a remote delete)", () => {
     const { shell, right } = editRightWall();
     shell.type("3");
     const gone = unwrap(execute(shell.doc(), { type: "deleteEntities", ids: [{ table: "walls", id: right }] })).doc;

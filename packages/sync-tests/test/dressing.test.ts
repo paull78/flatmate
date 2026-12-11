@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Net, sharedRoom } from "./net";
 
-// A window's dressing over the wire (hangings step 04, AC-05): the two optional opening fields are a stored-shape
+// A window's dressing over the wire (AC-05): the two optional opening fields are a stored-shape
 // change, so a sheer and a shutter box Alice sets must reach Bob as stored, and the server accept them.
 
 describe("a window's dressing between two clients", () => {

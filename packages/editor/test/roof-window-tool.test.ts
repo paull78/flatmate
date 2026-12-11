@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { execute, unwrap, type Command, type Document } from "@fm/domain";
 import { roofWindowReason } from "../src/tools/roof-window-tool";
-import type { LayerName, Primitive } from "../src/view/scene-types";
 import { roomDoc, wallBetween } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { shellLayer } from "./scene-readers";
+import { shed } from "./kit";
 
 // Placing a roof window with the Opening tool (roofwin.02, .17, AC-01): "Roof window" is a choice in the picker's
 // Windows group under a shed or a gable only; armed, a Large window follows the pointer over the roof, red with the
@@ -11,9 +12,7 @@ import { FakeShell } from "./fake-shell";
 // roomDoc's outer box is −0.1…6.1 × −0.1…4.1.
 
 const run = (doc: Document, cmd: Command): Document => unwrap(execute(doc, cmd)).doc;
-const shed = (): Document => run(roomDoc(), { type: "setCeiling", shape: "shed", pitch: 30, falls: "-y", height: 2.5 });
 const gable = (): Document => run(roomDoc(), { type: "setCeiling", shape: "gable", pitch: 35, falls: "-y", height: 2.3 });
-const layer = (shell: FakeShell, name: LayerName): readonly Primitive[] => shell.scene().layers.find((l) => l.name === name)?.primitives ?? [];
 const armed = (doc: Document): FakeShell => {
   const shell = FakeShell.withDocument(doc);
   shell.ui({ type: "pickOpeningKind", kind: "roofWindow" });
@@ -48,7 +47,7 @@ describe("armed", () => {
     const shell = armed(shed());
     shell.moveTo({ x: 2, y: 2 });
     expect(preview(shell)).toMatchObject({ ok: true, view: { at: { x: 2, y: 2 }, w: 0.78, l: 1.18 } });
-    expect(layer(shell, "overlays").length).toBeGreaterThan(0);
+    expect(shellLayer(shell, "overlays").length).toBeGreaterThan(0);
   });
 
   it("off the roof there is no preview, and walls are not hovered", () => {
@@ -73,7 +72,7 @@ describe("armed", () => {
   it("over the overhang, across the ridge, over another window: red with the reason, and a click adds nothing", () => {
     const cases: [Document, { x: number; y: number }, string][] = [
       [shed(), { x: 2, y: -0.2 }, "A roof window lies inside the walls' box"],
-      [gable(), { x: 2, y: 2 }, "A roof window lies within one slope"],
+      [gable(), { x: 2, y: 2 }, "A roof window lies within one slope and keeps it"],
       [run(shed(), { type: "addRoofWindow", opId: "w", at: { x: 2, y: 2 }, w: 0.78, l: 1.18 }), { x: 2.3, y: 2 }, "Two roof windows overlap"],
     ];
     for (const [doc, at, reason] of cases) {

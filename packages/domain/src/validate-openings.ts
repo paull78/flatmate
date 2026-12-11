@@ -1,9 +1,12 @@
 import type { EntityKey } from "@fm/protocol";
-import type { Violation } from "./errors";
+import { MESSAGES, type Violation } from "./errors";
+import { crossesCheek } from "./dormers";
+import { wallFrame } from "./graph";
 import { shown, toMm } from "./format";
 import { distance } from "./geometry";
-import { OPENING_KINDS, SHUTTER_BOX, dressingRefusal } from "./kinds";
+import { OPENING_KINDS, SHUTTER_BOX, TO_CEILING_DRESSING, TO_CEILING_FULL_WALL, dressingRefusal, toCeilingRefusal } from "./kinds";
 import { openingLabel, type Document, type Opening } from "./model";
+import { openingOutline, outlineTops } from "./queries/opening-outline";
 import { wallReach, type Reach } from "./queries/openings";
 import { HEAD_CLEAR, MIN_OPENING_HEIGHT, wallRange, wallTopOver } from "./queries/vertical";
 
@@ -40,8 +43,9 @@ export function openingViolations(doc: Document): Violation[] {
     if (!a || !b) continue; // I1 reports the wall
     const range = wallRange(doc, wall.id);
     const top = wallTopOver(doc, wall.id, o.offset, o.offset + o.width); // under a slope, over its own span (roofs.17)
-    const fit = range && top !== null ? fitError(o, top - range.bottom, wall.id) : null;
+    const fit = range && top !== null ? fitError(doc, o, top - range.bottom, wall.id) : null;
     if (fit) out.push({ invariant: "I12", ...fit, entities: [key(id), wallKey(wall.id)] });
+    else if (o.head === "ceiling" && acrossDormerSide(doc, wall.id, o)) v(MESSAGES.openingDormerSide, [key(id), wallKey(wall.id)]); // dormers.21
     const length = distance(a, b);
     const reach = wallReach(o);
     if (!within({ from: o.offset, to: o.offset + o.width }, length)) {
@@ -57,8 +61,9 @@ export function openingViolations(doc: Document): Violation[] {
     sorted.forEach((p, i) => {
       for (const q of sorted.slice(i + 1)) {
         if (wallReach(p).to <= wallReach(q).from + OPENING_TOLERANCE) break; // sorted by start: no later one reaches back
-        const gap = toMm(Math.max(p.sill, q.sill) - Math.min(p.head, q.head)); // mm of wall between them, negative when they overlap
-        const lower = p.head <= q.head ? p : q;
+        const [ph, qh] = [headOf(doc, p), headOf(doc, q)];
+        const gap = toMm(Math.max(p.sill, q.sill) - Math.min(ph, qh)); // mm of wall between them, negative when they overlap
+        const lower = ph <= qh ? p : q;
         const clear = lower.shutterBox ? SHUTTER_BOX.height : HEAD_CLEAR; // a lower window's shutter box fills its height (hangings.04)
         if (gap < 0) out.push({ invariant: "I12", ...overlapMessage(p, q, wallId), entities: [key(p.id), key(q.id)] });
         else if (gap < toMm(clear)) out.push({ invariant: "I12", ...stackMessage(p, q, wallId, gap, clear), entities: [key(p.id), key(q.id)] });
@@ -68,6 +73,9 @@ export function openingViolations(doc: Document): Violation[] {
   return out;
 }
 
+/** An opening's head for stacking: a To ceiling window's is its outline's highest point (gablewin.07). */
+const headOf = (doc: Document, o: Opening): number => (o.head === "ceiling" ? outlineTops(openingOutline(doc, o.id) ?? []).highest : o.head);
+
 /** "A door's", "A window's", "An opening's": the noun a plain sentence starts with. */
 function possessive(o: Opening): string {
   const noun = openingLabel(o.kind).toLowerCase();
@@ -75,12 +83,13 @@ function possessive(o: Opening): string {
 }
 
 /** Why `o` doesn't fit a wall `height` tall (sills.02), or null when it does; to the millimetre. */
-function fitError(o: Opening, height: number, wallId: string): Pick<Violation, "message" | "plain"> | null {
+function fitError(doc: Document, o: Opening, height: number, wallId: string): Pick<Violation, "message" | "plain"> | null {
   const name = `${openingLabel(o.kind)} ${o.id}`;
   if (OPENING_KINDS[o.kind].fromFloor && toMm(o.sill) !== 0) {
     return { message: `${name} has a sill of ${shown(o.sill)} m; a door or doorway starts at its wall's bottom`, plain: "A door or doorway starts at its wall's bottom" };
   }
   if (toMm(o.sill) < 0) return { message: `${name}'s sill is below wall ${wallId}'s bottom`, plain: `${possessive(o)} sill can't be below its wall's bottom` };
+  if (o.head === "ceiling") return ceilingFitError(doc, o, wallId);
   if (toMm(o.head) - toMm(o.sill) < toMm(MIN_OPENING_HEIGHT)) {
     return { message: `${name} is ${shown(o.head - o.sill)} m tall; an opening must be at least ${shown(MIN_OPENING_HEIGHT)} m tall`, plain: `An opening must be at least ${shown(MIN_OPENING_HEIGHT)} m tall` };
   }
@@ -95,6 +104,31 @@ function fitError(o: Opening, height: number, wallId: string): Pick<Violation, "
       message: `${name}'s head at ${shown(o.head)} m is less than ${shown(HEAD_CLEAR)} m under wall ${wallId}'s top at ${shown(height)} m`,
       plain: `${possessive(o)} head must be at least ${shown(HEAD_CLEAR)} m under its wall's top, at ${shown(height)} m`,
     };
+  }
+  return null;
+}
+
+/**
+ * Why a To ceiling window doesn't fit (gablewin.03, .05, .06, .12), or null when it does, to the millimetre: a kind
+ * that may, on a full wall, with no dressing, its top at or above its sill at both ends of its span (a side 0 tall is
+ * a triangle's corner) and at least MIN_OPENING_HEIGHT over it at its highest.
+ */
+function ceilingFitError(doc: Document, o: Opening, wallId: string): Pick<Violation, "message" | "plain"> | null {
+  const name = `${openingLabel(o.kind)} ${o.id}`;
+  if (!OPENING_KINDS[o.kind].toCeiling) return { message: `${name} can't follow the ceiling`, plain: toCeilingRefusal(o.kind) };
+  if (doc.walls[wallId]?.top !== "ceiling") return { message: `${name} follows the ceiling on wall ${wallId}, which doesn't reach it`, plain: TO_CEILING_FULL_WALL };
+  if (o.sheer !== undefined || o.shutterBox !== undefined) return { message: `${name} follows the ceiling and takes no sheer curtain or shutter box`, plain: TO_CEILING_DRESSING };
+  const outline = openingOutline(doc, o.id);
+  if (!outline) return null;
+  const [start, end, ...top] = outline;
+  const ends = [top[0]?.t === end?.t ? top[0]?.h : o.sill, top[top.length - 1]?.t === start?.t ? top[top.length - 1]?.h : o.sill];
+  const low = Math.min(...ends.map((h) => h ?? o.sill));
+  if (toMm(low) < toMm(o.sill)) {
+    return { message: `${name}'s top under the ceiling comes down to ${shown(low)} m at one end, below its sill at ${shown(o.sill)} m`, plain: "The ceiling comes down below the window's sill at one end" };
+  }
+  const tall = outlineTops(outline).highest;
+  if (toMm(tall) - toMm(o.sill) < toMm(MIN_OPENING_HEIGHT)) {
+    return { message: `${name} is ${shown(tall - o.sill)} m tall at its highest; an opening must be at least ${shown(MIN_OPENING_HEIGHT)} m tall`, plain: `An opening must be at least ${shown(MIN_OPENING_HEIGHT)} m tall` };
   }
   return null;
 }
@@ -125,4 +159,12 @@ function overlapMessage(p: Opening, q: Opening, wallId: string): Pick<Violation,
     message: `${openingLabel(other.kind)} ${other.id} overlaps ${door} ${pocket.id}'s pocket on wall ${wallId}`,
     plain: `A ${door}'s pocket would overlap a ${openingLabel(other.kind).toLowerCase()}`, // reads right from either side
   };
+}
+
+/** Whether either face of an opening's span on its wall crosses a dormer's cheek (dormers.21). */
+function acrossDormerSide(doc: Document, wallId: string, o: Opening): boolean {
+  const f = wallFrame(doc, wallId);
+  if (!f) return false;
+  const at = (t: number, side: number) => ({ x: f.a.x + f.dir.x * t + f.left.x * f.half * side, y: f.a.y + f.dir.y * t + f.left.y * f.half * side });
+  return [-1, 1].some((side) => crossesCheek(doc, at(o.offset, side), at(o.offset + o.width, side)));
 }

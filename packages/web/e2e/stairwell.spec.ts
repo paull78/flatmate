@@ -1,8 +1,8 @@
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { isRecord } from "@fm/protocol";
 import { toScreen, type WorldPoint } from "./support/canvas";
-import { canvasOf, waitSaved } from "./support/app-driver";
-import { anyPlace } from "./support/mcp-listing";
+import { canvasOf, waitSaved, frames } from "./support/app-driver";
+import { anyPlace, list } from "./support/mcp-listing";
 import { startMcp, type McpClient } from "./support/mcp-stdio";
 import { SERVER } from "./support/server";
 import { deleteProjects } from "./support/stored";
@@ -24,7 +24,6 @@ test.afterEach(async () => {
 
 type Deck = { id: string; holes: { id: string; centre: number[]; width: number; depth: number; corners: number[][] }[] };
 type Placed = { id: string; kind: string; at: number[] | null };
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const num = (v: unknown): number => (typeof v === "number" ? v : Number.NaN);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
@@ -108,7 +107,7 @@ test("the stairwell sample scene on the cabin: the ladder refused, the notch cut
     await showGroup(page, "Stairs");
     await page.getByTestId("palette").locator(".palette-card", { has: page.getByText("Ship's ladder", { exact: true }) }).click();
     await glide(page, canvas, { x: 3.2, y: 2.7 }, { x: 1.7, y: 2.8 });
-    await page.waitForTimeout(50);
+    await frames(page); // the ghost at the pointer is drawn
     await page.mouse.down();
     await page.mouse.up();
     let ladder: Awaited<ReturnType<typeof drawing>>["objects"][number] | undefined;
@@ -128,7 +127,7 @@ test("the stairwell sample scene on the cabin: the ladder refused, the notch cut
     await page.getByTestId("open3d").click();
     await expect(page.getByTestId("view3d-panel")).toBeVisible();
     await page.keyboard.press("]");
-    await page.waitForTimeout(300);
+    await frames(page);
     await shot(page, info, "step-6-3d", shots);
     console.log(`\nstairwell sample scene screenshots:\n${shots.join("\n")}\n`);
   } finally {

@@ -1,5 +1,5 @@
 // The oracle for the encoder (AC-06): a verbatim copy of `buildLayer` from packages/web/src/adapters/webgl/instances.ts
-// as of commit f77d4a0, captured before step 05 deletes it. Standalone on purpose: its own strides and codes, so a
+// as of commit f77d4a0, captured before it was deleted. Standalone on purpose: its own strides and codes, so a
 // change to the layout table or the encoder can't change the answer it is checked against. Do not edit to make a
 // test pass.
 import earcut from "earcut";

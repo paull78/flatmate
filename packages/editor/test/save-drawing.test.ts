@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { toStored } from "@fm/domain";
-import type { Command } from "@fm/domain";
 import { isDirty, status, visibleDoc } from "../src/document/open-document";
 import type { Event } from "../src/ports/events";
 import type { EditorState } from "../src/state";
@@ -9,15 +8,15 @@ import { buildViewModel } from "../src/view/view-model";
 import { localState, roomDoc, serverState } from "./builders";
 import { FakeHost } from "./fake-shell";
 import { shared } from "./shared-builders";
+import { wallAtY } from "./kit";
+import { metaKey } from "./scene-readers";
 
 // Saving the drawing to a file (spec demo, local mode): Save or Cmd+S downloads `<name>.flatmate.json` holding the name
 // and the stored document, and the drawing counts as saved until its next edit. Server mode saves through the server.
 
 const host = new FakeHost();
 const SAVE: Event = { type: "ui", action: { type: "saveDrawing" } };
-const cmd = (key: string): Event => ({ type: "key", key, mods: { shift: false, ctrl: false, alt: false, meta: true } });
 /** A free-standing wall far from the room, `y` metres up, so each edit adds a new one. */
-const addWall = (y: number): Command => ({ type: "addWall", opId: `w${y}`, from: { at: { x: 20, y } }, to: { at: { x: 22, y } } });
 
 function named(name: string): EditorState {
   const s = localState(host, roomDoc());
@@ -25,7 +24,7 @@ function named(name: string): EditorState {
   return { ...s, document: { ...s.document, project: { ...s.document.project, name } } };
 }
 
-const edit = (s: EditorState, y = 0): EditorState => update(s, { type: "command", command: addWall(y) }, host).state;
+const edit = (s: EditorState, y = 0): EditorState => update(s, { type: "command", command: wallAtY(y) }, host).state;
 const saveEffects = (effects: readonly { type: string }[]) => effects.filter((e) => e.type === "saveFile");
 
 describe("saveDrawing", () => {
@@ -68,13 +67,13 @@ describe("saveDrawing", () => {
   });
 
   it("Cmd+S saves in local mode", () => {
-    const r = update(named("Studio"), cmd("s"), host);
+    const r = update(named("Studio"), metaKey("s"), host);
     expect(saveEffects(r.effects)).toMatchObject([{ name: "Studio.flatmate.json" }]);
   });
 
   it("nothing in server mode: no file, and the head offers none", () => {
     const s: EditorState = { ...serverState(host), document: shared() };
-    for (const event of [SAVE, cmd("s")]) {
+    for (const event of [SAVE, metaKey("s")]) {
       const r = update(s, event, host);
       expect(saveEffects(r.effects)).toEqual([]);
       expect(r.state.document).toBe(s.document);

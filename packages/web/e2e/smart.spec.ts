@@ -3,11 +3,11 @@ import { COLORS } from "@fm/editor";
 import { clickAt, drawRectRoom, moveTo } from "./support/canvas";
 import { distance, expectPixel, pixelAt } from "./support/pixels";
 import { pickCard } from "./support/palette";
+import { canvasOf } from "./support/app-driver";
 
 // Smart furniture in the browser (spec: layouts): a built-in unit open in one layout and closed in another (AC-01), size
 // presets in Properties (AC-08) and the use-zone chips (AC-14). Local mode: no server.
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 const AWAY = { x: 7, y: -1 }; // keeps the cursor and its hover away from the probes
 
 /** A 6 × 4 room (inner faces 0.1 and 5.9 / 3.9, 22.04 m²), labelled so free floor shows and the floor is filled. */

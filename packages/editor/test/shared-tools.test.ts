@@ -137,7 +137,7 @@ describe("wall chain on a shared document (spec: wall-editing pause and resume)"
     expect(r.submits()).toHaveLength(4);
   });
 
-  // Carried over from phase 3 wave 6: a refused undo keeps the gesture; an applied one drops it.
+  // A refused undo keeps the gesture; an applied one drops it.
   it("Cmd+Z while the segment is pending shows Waiting for server and keeps the chain paused", () => {
     const r = pausedChain();
     r.shell.key("z", { meta: true });

@@ -2,14 +2,14 @@ import { expect, test, type Page } from "@playwright/test";
 import type { Bounds3, Point3 } from "@fm/editor";
 import { isRecord } from "@fm/protocol";
 import { clickAt, toScreen } from "./support/canvas";
-import { canvasOf, waitSaved } from "./support/app-driver";
+import { canvasOf, waitSaved, frames } from "./support/app-driver";
 import { startMcp } from "./support/mcp-stdio";
 import { screenPixel } from "./support/pixels";
 import { angles3d, panelPixels, projector3d } from "./support/probe3d";
 import { SERVER } from "./support/server";
 import { deleteProjects } from "./support/stored";
 
-// Openings at any height in the browser (sills step 11, AC-06, AC-08, AC-10). Claude draws a 7 × 2.5 shell under
+// Openings at any height in the browser (AC-06, AC-08, AC-10). Claude draws a 7 × 2.5 shell under
 // 3.05 with a door at x 3.0–3.8 on its south wall and a window 2.40–2.90 over it, and a window 2.40–2.90 alone on the
 // north wall at x 5.0–6.0. In the WebGL panel from the north-east the strip between the stacked two reads wall, the
 // window glass, the door what lies beyond; on the floor's plan (cut 1.20) the lone high window draws dashed across its
@@ -66,7 +66,7 @@ test("in 3D the window stands over the door with wall between them (AC-10)", asy
   await page.keyboard.press("]");
   await page.keyboard.press("]");
   await expect.poll(async () => (await angles3d(page)).yaw).toBe(45); // from the north-east: the south wall's inside shows
-  await page.waitForTimeout(200);
+  await frames(page);
 
   const { x, y, rgb, width } = await panelPixels(page);
   const { at } = await projector3d(page, BOUNDS);

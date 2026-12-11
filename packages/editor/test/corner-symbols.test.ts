@@ -3,17 +3,16 @@ import { OBJECT_KINDS, pieceShape, type Arms } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { objectLook } from "../src/view/furniture";
 import type { Primitive } from "../src/view/scene-types";
-import { insideRing, reach } from "./object-look-helpers";
+import { insideRing, reach, LOOK } from "./object-look-helpers";
+import { segments } from "./scene-readers";
+import { near } from "./numbers";
 
 // The corner symbols (catalog.14, AC-03): every `L` kind's symbol stays inside its six-corner outline (point in
 // polygon, segments sampled along their length so none crosses the empty quarter) at its default size, its presets and
 // the extreme sizes, with default, thinnest and deepest arms; the wardrobe and the counter draw the mockup's lines.
 
 const TOL = 0.001;
-const LOOK = { fill: "F", line: "L", frontPx: 3, linePx: 1, detail: "D" };
 const ELL = OBJECT_KINDS.filter((k) => k.outline === "ell");
-const near = (u: number, v: number) => Math.abs(u - v) < 1e-9;
-const segments = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
 const joins = (s: { a: Point; b: Point }, a: Point, b: Point) =>
   (near(s.a.x, a.x) && near(s.a.y, a.y) && near(s.b.x, b.x) && near(s.b.y, b.y)) || (near(s.a.x, b.x) && near(s.a.y, b.y) && near(s.b.x, a.x) && near(s.b.y, a.y));
 

@@ -6,7 +6,7 @@ import { MAX_DECK_TOP, MIN_DECK_SIZE, MIN_DECK_TOP, ROOF_WINDOW_SIZES } from "./
 import { metres, shown } from "./format";
 import { MIN_ARM } from "./arms";
 
-export type InvariantId = "I1" | "I2" | "I3" | "I4" | "I5" | "I6" | "I7" | "I8" | "I9" | "I10" | "I11" | "I12" | "I13" | "I14" | "I15" | "I16" | "I17" | "I18" | "I19" | "I20" | "I21" | "I22" | "I23" | "I24" | "I25" | "I26" | "I27" | "I28";
+export type InvariantId = "I1" | "I2" | "I3" | "I4" | "I5" | "I6" | "I7" | "I8" | "I9" | "I10" | "I11" | "I12" | "I13" | "I14" | "I15" | "I16" | "I17" | "I18" | "I19" | "I20" | "I21" | "I22" | "I23" | "I24" | "I25" | "I26" | "I27" | "I28" | "I29";
 /** `plain`: the same refusal in plain words for people, where `message` names IDs for Claude (pillars.39, ux-polish.36). */
 export type Violation = { invariant: InvariantId; message: string; entities: EntityKey[]; plain?: string };
 type DomainErrorKind =
@@ -21,7 +21,7 @@ export const MESSAGES = {
   overlap: "Walls can't overlap",
   jointsMerge: "Joints can't overlap",
   splitTooShort: "Intersection would create a wall shorter than 1 cm",
-  splitShort: "Split would leave a wall shorter than 1 cm", // splitWall (straight step 12)
+  splitShort: "Split would leave a wall shorter than 1 cm", // splitWall
   notInRoom: "The point is in no room", // the Room tool never sends one (it does nothing outside a room); MCP reads this
   invalid: "Invalid drawing",
   removed: "This edit needs something that was just removed", // I9: a row naming one that is gone, after a race (decks.52)
@@ -30,6 +30,7 @@ export const MESSAGES = {
   objectSize: `Size must be between ${metres(MIN_OBJECT_SIZE)} and ${metres(MAX_OBJECT_SIZE)} m`,
   objectHeight: `Height must be between ${metres(MIN_HEIGHT)} and ${metres(MAX_OBJECT_SIZE)} m`, // catalog.22
   fixedHeight: "This kind can't be placed at another height", // placeObject's `h` (clarity.11)
+  fixedElevation: "This kind can't be placed at another elevation", // placeObject's `z` (fitlower.02)
   elevation: `Elevation must be 0 to ${metres(MAX_OBJECT_SIZE)} m, or the ceiling`,
   noArms: "Only a corner piece has arms",
   arms: `An arm must be ${metres(MIN_ARM)} m or more and ${metres(MIN_ARM)} m shallower than the side it runs across`, // an `L` piece's (catalog.12)
@@ -51,6 +52,7 @@ export const MESSAGES = {
   sectionLetter: "A section's letter is one capital, A to Z",
   sectionsFull: "Every letter from A to Z has a section",
   heights: "Heights must fit under the ceiling",
+  belowFloor: (piece: string): string => `${piece} would hang below the floor here`, // a piece hung from the ceiling, on the floor (I17, attic.27)
   // Decks (I18, spec "The deck").
   deck: "A deck would not fit", // a server rejection carries no names
   deckSizes: `Deck sizes must be at least ${metres(MIN_DECK_SIZE)} m, tops ${metres(MIN_DECK_TOP)} to ${metres(MAX_DECK_TOP)} m`,
@@ -76,8 +78,18 @@ export const MESSAGES = {
   roofWindowFlat: "A roof window sits in a sloped roof",
   roofWindowSizes: `A roof window is ${metres(ROOF_WINDOW_SIZES.w.min)} to ${metres(ROOF_WINDOW_SIZES.w.max)} m across and ${metres(ROOF_WINDOW_SIZES.l.min)} to ${metres(ROOF_WINDOW_SIZES.l.max)} m along its slope`,
   roofWindowBox: "A roof window lies inside the walls' box",
-  roofWindowSlope: "A roof window lies within one slope",
+  roofWindowSlope: "A roof window lies within one slope and keeps it",
   roofWindowsOverlap: "Two roof windows overlap",
+  dormer: "A dormer would not fit", // a server rejection carries no names
+  dormerFlat: "A dormer sits in a sloped roof",
+  dormerWidth: "A dormer is at least 0.60 m wide",
+  dormerFront: "A dormer's front is at least 0.30 m above the eaves",
+  dormerPitch: "A dormer's roof is flatter than its slope",
+  dormerWalls: "A dormer stands on outside walls to the ceiling",
+  dormerSlope: "A dormer lies within one slope and keeps it",
+  dormersOverlap: "Two dormers overlap",
+  dormerRoofWindow: "A dormer overlaps a roof window",
+  openingDormerSide: "A window to the ceiling can't cross a dormer's side",
   // Columns (I20, pillars.04, .21).
   column: `A column stands free or in a wall's line, ${sizeRange(SIZE_LIMITS.column.width)} m wide and deep`,
   columnInRoom: "A column stands inside a room",
@@ -151,7 +163,7 @@ export function topologyMessage(violations: Violation[]): string {
  * I26, I27, I28), or null.
  */
 export function namedViolation(violations: readonly Violation[]): Violation | null {
-  const named: readonly InvariantId[] = ["I10", "I11", "I12", "I14", "I17", "I18", "I19", "I20", "I21", "I22", "I25", "I26", "I27", "I28"];
+  const named: readonly InvariantId[] = ["I10", "I11", "I12", "I14", "I17", "I18", "I19", "I20", "I21", "I22", "I25", "I26", "I27", "I28", "I29"];
   return violations.find((v) => named.includes(v.invariant)) ?? null;
 }
 
@@ -179,6 +191,7 @@ export function invariantsMessage(ids: ReadonlySet<string>): string | null {
   if (ids.has("I21")) return MESSAGES.rows;
   if (ids.has("I22")) return MESSAGES.hole;
   if (ids.has("I28")) return MESSAGES.roofWindow;
+  if (ids.has("I29")) return MESSAGES.dormer;
   // Last: a named invariant explains more when both are broken. Commands refuse a sheet in its own words, so only a race
   // gets one this far: a layout or deck gone under it (sheetset.02).
   if (ids.has("I9") || ids.has("I23")) return MESSAGES.removed;

@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { Command } from "@fm/domain";
-import { Net, sharedRoom, type Client } from "./net";
+import { Net, sharedRoom, type Client, run, firstState } from "./net";
 
 // Object options with two editors and the real server (spec "Round chairs", AC-05; library.10): "With computer" and
 // "Round chairs" are object edits through `setOption`, so each travels as one changed object row and is undone through
 // the editor's history.
 
-const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
-const firstState = (c: Client): string => Object.values(c.shell.doc().states)[0]?.id ?? "";
 const optionsOf = (c: Client, id: string) => c.shell.doc().objects[id]?.options;
 
 describe("object options with two editors", () => {

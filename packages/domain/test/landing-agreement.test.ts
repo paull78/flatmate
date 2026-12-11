@@ -147,7 +147,7 @@ describe("the landing agreement fuzz (decks.11)", () => {
         const tuck = tuckRole({ kind: o.kind, config: p.config, at, rotation, w, d }); // a chair may tuck under the desk (seating.14)
         const { outline, parts } = placedPiece(o.kind, at, w, d, rotation, o.arms);
         const c: LandingCandidate = { state: p.state, kind: o.kind, ring: outline, parts, heights, current: p.deck, ignore: [p.id], centre: quadCentre(footprintQuad(at, w, d, rotation)), tuck };
-        // A piece is dragged where it shows: at the floor level, or at its own deck's level (step 07's selectableAt).
+        // A piece is dragged where it shows: at the floor level, or at its own deck's level (selectableAt).
         const moved = check(`${n} move ${p.id}`, c, random() < 0.5 ? null : p.deck, (deck) => ({ type: "movePlacement", placementId: p.id, at, rotation, deck }));
         if (moved) doc = moved;
       } else {

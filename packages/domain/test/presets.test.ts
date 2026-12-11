@@ -64,6 +64,7 @@ const DEFAULT_PRESETS: Readonly<Record<string, string>> = {
   electricFireplace: "100",
   wallUnit: "Mini-split head",
   wheelWell: "Tandem",
+  stairFromBelow: "Standard",
   beam: "Beam",
   woodStove: "Small",
   towelRail: "Medium",
@@ -97,6 +98,9 @@ describe("size presets (spec Size presets, AC-08)", () => {
     expect(list.map((p) => p.d["standard"])).toEqual([1.95, 2.05, 2.1, 2.1, 2.1, 2.1, 2.1, 2.13, 2.13]);
     expect(list.map((p) => p.label)).toContain("King 170 × 210");
     expect(list.map((p) => p.label)).toContain("US Queen 162 × 213");
+    expect(list.slice(0, 3).map((p) => p.label)).toEqual(["Small single 85 × 195", "Narrow single 95 × 205", "Single 100 × 210"]);
+    expect(presetOf(bed(0.85, 1.95))?.id).toBe("Small single");
+    expect(presetOf(bed(0.95, 2.05))?.id).toBe("Narrow single");
     expect(presetOf({ kind: "bed", ...(defaultSize("bed") ?? { w: {}, d: {} }) })?.id).toBe("King");
   });
 
@@ -124,7 +128,6 @@ describe("size presets (spec Size presets, AC-08)", () => {
         if (second && differs) expect(p.label, `${kind.id} ${p.id}`).toContain(`(${second.label.toLowerCase()} ${cm(p.d[second.id] ?? 0)})`);
         if (second && !differs) expect(p.label, `${kind.id} ${p.id}`).not.toContain("(");
       }
-      expect(new Set(kind.presets.map((p) => p.id)).size, kind.id).toBe(kind.presets.length);
     }
   });
 
@@ -136,6 +139,8 @@ describe("size presets (spec Size presets, AC-08)", () => {
       "alternatingTread", "armchair", "bathroomBlock", "bidet", "block", "chair", "cornerBasin", "cornerBlock", "cot", "foldingTable", "kitchenBlock",
       "nightstand", "openStair", "ovenColumn", "roundBlock", "rungLadder", "shipsLadder", "spiralStair", "stair", "storageStair", "storageSteps", "winderStair",
     ]);
+    // Every kind is in one list or the other, so a new kind with presets must name its default here.
+    expect([...Object.keys(DEFAULT_PRESETS), ...without].sort()).toEqual(OBJECT_KINDS.map((k) => k.id).sort());
   });
 
   it("the mattress's presets are the bed's less the 10 cm frame, preset by preset, labelled with their own size (cleanup.07)", () => {

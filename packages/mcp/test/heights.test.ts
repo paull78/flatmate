@@ -5,7 +5,7 @@ import type { Listing as DrawingSummary } from "./harness";
 import { SCHEMAS } from "../src/schemas";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 import { pngSize } from "./pictures";
 
 // Heights in Claude's tools (heights.20, AC-08, AC-16, AC-19): set_size with height and elevation, set_wall_top,
@@ -17,10 +17,7 @@ afterEach(() => {
 });
 
 type Edited = DrawingSummary & { result: { object?: string } };
-function summary(r: Reply): Edited {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Edited => replyJson(r);
 
 /** Claude and Alice on one project with a 4 × 5 room at (0, 0): inner faces at x 0.1 and 3.9, y 0.1 and 4.9. */
 async function room(): Promise<{ server: TestServer; tools: DrawingTools; alice: EditorSession; walls: Record<"bottom" | "top", string> }> {
@@ -236,8 +233,8 @@ describe("look in 3D (AC-16, heights.32)", () => {
   it("view 3d returns a PNG of the look size, by default from yaw 225 and tilt 35; other angles and Night differ (AC-07)", async () => {
     const { tools } = await room();
     const bed = summary(await tools.placeObject({ layout: "s0", kind: "liftBed", centre: { x: 2, y: 3.85 } })).result.object ?? "";
-    const night = summary(await tools.copyLayout({ from: "s0", name: "Night" })) as Edited & { result: { layout?: { id: string } } };
-    const nightId = night.result.layout?.id ?? "";
+    const night = summary(await tools.copyLayout({ layout: "s0", name: "Night" })) as Edited & { result: { layout?: string } };
+    const nightId = night.result.layout ?? "";
     summary(await tools.setConfiguration({ layout: nightId, object: bed, config: "down" }));
     const r = await tools.look({ view: "3d" });
     expect("png" in r && r.text).toMatch(/^3D view of Layout, yaw 225°, tilt 35°/);
@@ -252,7 +249,7 @@ describe("look in 3D (AC-16, heights.32)", () => {
     expect("png" in turned && turned.text).toMatch(/^3D view of Layout, yaw 300.5°, tilt 62°/);
   }); // slow under load: the shared 30 s default covers it (snags.20)
 
-  it("roof under a flat ceiling shows every wall from outside, no roof, and says so (inherit step 07, AC-09)", async () => {
+  it("roof under a flat ceiling shows every wall from outside, no roof, and says so (AC-09)", async () => {
     const { tools } = await room();
     const open = await tools.look({ view: "3d" });
     const outside = await tools.look({ view: "3d", roof: true });
@@ -277,7 +274,7 @@ describe("look in 3D (AC-16, heights.32)", () => {
   });
 });
 
-describe("place_object's width and depth (sizing step 05, AC-15)", () => {
+describe("place_object's width and depth (AC-15)", () => {
   const AT = { x: 2, y: 2.5 };
   const created = (s: Edited) => s.objects.find((o) => o.id === s.result.object);
 
@@ -291,10 +288,10 @@ describe("place_object's width and depth (sizing step 05, AC-15)", () => {
     expect(read?.sizes["standard"]).toMatchObject({ width: 0.83, depth: 0.55 });
   });
 
-  it("only one of the two is refused, each with its own words", async () => {
+  it("only one of the two is refused, in set_size's words (toolsreview AC-04)", async () => {
     const { tools } = await room();
-    expect(await tools.placeObject({ layout: "s0", kind: "wardrobe", centre: AT, width: 0.83 })).toEqual({ text: "Give depth with width", isError: true });
-    expect(await tools.placeObject({ layout: "s0", kind: "wardrobe", centre: AT, depth: 0.55 })).toEqual({ text: "Give width with depth", isError: true });
+    expect(await tools.placeObject({ layout: "s0", kind: "wardrobe", centre: AT, width: 0.83 })).toEqual({ text: "Pass both width and depth", isError: true });
+    expect(await tools.placeObject({ layout: "s0", kind: "wardrobe", centre: AT, depth: 0.55 })).toEqual({ text: "Pass both width and depth", isError: true });
   });
 
   it("with a preset, the size wins and the preset's height and elevation stay", async () => {

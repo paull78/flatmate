@@ -2,28 +2,17 @@ import { describe, expect, it } from "vitest";
 import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import { motifDefaults, type Finish } from "../src/finishes";
-import type { Document, Wall, WallSides } from "../src/model";
+import type { Document, WallSides } from "../src/model";
 import { hasSides, sidesOf, withSides } from "../src/wall-sides";
-
-const wallSidesOf = (w: Wall | undefined): WallSides | undefined => (w ? sidesOf(w) : undefined);
 import { deserialize, serialize } from "../src/serialize";
 import { parseWall } from "../src/shape";
 import { validateDocument } from "../src/validate";
-import { docOf, rectDoc } from "./helpers";
+import { docOf, rectDoc, refusal, run } from "./helpers";
+import { white, wallSidesOf } from "./finishes-kit";
 
-// A wall side's finish and lower band (surfaces.03, .04; step 02, AC-01).
+// A wall side's finish and lower band (surfaces.03, .04; AC-01).
 
-const white = { ...motifDefaults("plain"), colour: "#f2f0eb" };
 const tiles = motifDefaults("squareTiles");
-const run = (doc: Document, cmd: Command): Document => {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-};
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 const set = (side: "left" | "right", part: "finish" | "lower", finish: Finish | null, height?: number): Command =>
   height === undefined ? { type: "setWallFinish", wallId: "W1", side, part, finish } : { type: "setWallFinish", wallId: "W1", side, part, finish, height };
 

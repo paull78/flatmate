@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson, PLATFORM, LOFT } from "./harness";
 import { SCHEMAS } from "../src/schemas";
 
 // Decks in Claude's tools (spec "MCP", decks.08, .11, .16; AC-12, AC-04 and AC-03 through MCP): add_deck, set_deck,
@@ -15,10 +15,7 @@ afterEach(() => {
 });
 
 type Edited = DrawingSummary & { result: { object?: string; deck?: string } };
-function summary(r: Reply): Edited {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Edited => replyJson(r);
 
 /**
  * Claude and Alice on one project with a 4 × 5 room at (0, 0): inner faces at x 0.1 and 3.9, y 0.1 and 4.9; the
@@ -38,10 +35,7 @@ async function room(): Promise<{ server: TestServer; tools: DrawingTools; alice:
 }
 
 /** A 2.40 × 1.40 platform flush with the bottom wall's inner face: x 0.8 to 3.2, y 0.1 to 1.5. */
-const PLATFORM = { preset: "platform", centre: { x: 2, y: 0.8 }, width: 2.4, depth: 1.4 } as const;
 /** A loft over the top of the room, flush with three inner faces: x 0.1 to 3.9, y 2.8 to 4.9. */
-const LOFT = { preset: "loft", centre: { x: 2, y: 3.85 }, width: 3.8, depth: 2.1 } as const;
-
 
 const G = (kind: string, height = 1) => ({ kind, height });
 const deckOf = (s: DrawingSummary, id: string) => s.decks.find((d) => d.id === id);

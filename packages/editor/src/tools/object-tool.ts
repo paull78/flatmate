@@ -82,8 +82,8 @@ function placeCommand(state: EditorState, ghost: ObjectGhost, layout: string, dr
   if (set) return { type: "placePieces", opId, pieces: setPieces(set, ghost.at, ghost.rotation, layout, ghost.surface) };
   const armed = armedPreset(state);
   const h = ghost.lowered?.h ?? typedHeight(state); // a shortened height, else a typed one (sizing.15)
-  const lowered = h === null ? {} : { h };
-  const sized = drawn || ghost.lowered !== undefined || armedTyped(state); // a typed size travels as a drawn one does (sizing.06)
+  const lowered = { ...(h === null ? {} : { h }), ...(ghost.dropped ? { z: ghost.dropped.z } : {}) }; // a dropped elevation (fitlower.02)
+  const sized = drawn || ghost.lowered !== undefined || ghost.dropped !== undefined || armedTyped(state); // a typed size travels as a drawn one does (sizing.06)
   const object = { kind: ghost.kind, ...(armed ? { preset: armed.id } : {}), ...(sized ? { size: { w: ghost.w, d: ghost.d, ...lowered } } : {}) };
   return { type: "placeObject", opId, state: layout, object, at: ghost.at, rotation: ghost.rotation, deck: ghost.surface };
 }

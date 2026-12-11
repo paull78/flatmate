@@ -1,4 +1,4 @@
-import { footprints, quadCentre, type Command, type Document, type LayoutObject, type Placement } from "@fm/domain";
+import { deckView, footprints, quadCentre, type Command, type Document, type LayoutObject, type Placement } from "@fm/domain";
 import { err, ok, type Patch, type Point, type Result, type TableName } from "@fm/protocol";
 import { summarize, warningsOf, xy, type Region, type StateSummary, type XY } from "./drawing";
 import { NO_DRAWING, type EditorSession, type OpenProject } from "./session";
@@ -9,7 +9,7 @@ import type { Reply } from "./tool-types";
 
 /** What a layout or opening edit touched, at the head of its reply. */
 export type EditResult = {
-  object?: string; objects?: string[]; layout?: StateSummary; note?: string; label?: string; opening?: string; wall?: string; dimension?: string; deck?: string; column?: string; hole?: string; roofWindow?: string; area?: string; sheet?: string; section?: string;
+  object?: string; objects?: string[]; layout?: string; note?: string; label?: string; opening?: string; wall?: string; walls?: string[]; dimension?: string; deck?: string; column?: string; hole?: string; roofWindow?: string; dormer?: string; area?: string; sheet?: string; section?: string;
 };
 
 export type ToolKit = {
@@ -45,6 +45,24 @@ export function allCreatedIn(patch: Patch | null, table: TableName): string[] {
 export const noLayout = (id: string): string => `No layout has the id ${id}`;
 export const noObject = (id: string): string => `No object has the id ${id}`;
 export const noDeck = (id: string): string => `No deck has the id ${id}`;
+/** "A desk", "An open stair": a kind's label in a sentence's opening, lower-cased after its article. */
+export function withArticle(label: string): string {
+  const word = label.toLowerCase();
+  return `${/^[aeiou]/.test(word) ? "An" : "A"} ${word}`;
+}
+export const noWall = (id: string): string => `No wall has the id ${id}`;
+
+/**
+ * A missing id among these, as "No X has the id Y" (toolsreview AC-04), or null: checked by the tool before the
+ * domain, whose own "Wall not found" never reaches Claude. A deck reference may also be "floor" or "ceiling", or a
+ * number (a top), which are not ids.
+ */
+export function missingId(doc: Document, refs: { walls?: readonly string[]; joints?: readonly string[]; decks?: readonly unknown[] }): string | null {
+  for (const w of refs.walls ?? []) if (!Object.hasOwn(doc.walls, w)) return noWall(w);
+  for (const j of refs.joints ?? []) if (!Object.hasOwn(doc.joints, j)) return `No joint has the id ${j}`;
+  for (const d of refs.decks ?? []) if (typeof d === "string" && d !== "floor" && d !== "ceiling" && deckView(doc, d) === null) return noDeck(d);
+  return null;
+}
 
 export function stateRef(doc: Document, id: string): StateSummary | null {
   const s = Object.hasOwn(doc.states, id) ? doc.states[id] : undefined;
@@ -143,7 +161,7 @@ export type Changed = { created: ChangedKinds; updated: ChangedKinds; deleted: C
 const KIND: Record<TableName, string> = {
   joints: "joints", walls: "walls", zoneLabels: "labels", decks: "decks", deckHoles: "holes", states: "layouts", objects: "objects", placements: "placements",
   openings: "openings", dimensions: "dimensions", projectFields: "fields", underlays: "underlay", logos: "logos", ceilings: "ceiling", sheets: "sheets",
-  sections: "sections", areas: "areas", roofWindows: "roofWindows",
+  sections: "sections", areas: "areas", roofWindows: "roofWindows", dormers: "dormers",
 };
 
 /**

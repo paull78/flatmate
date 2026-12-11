@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseArea } from "../src/shape-areas";
 
-// The area row's shape (I8, areas step 01): flat fields for the wire (library.17).
+// The area row's shape (I8): flat fields for the wire (library.17).
 
 const good = { id: "nook/a0", name: "Kitchen", at: { x: 1, y: 2 }, w: 2, d: 1.5 };
 

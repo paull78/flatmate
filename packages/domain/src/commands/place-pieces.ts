@@ -4,6 +4,7 @@ import { domainError } from "../errors";
 import { configsOf, defaultSides, defaultSize, isObjectHeight, isObjectSize, kindConfigs, kindOf, type ObjectSizes } from "../kinds";
 import type { Document, LayoutObject, Placement } from "../model";
 import { parseOptions } from "../options";
+import { colourRefusal } from "../colours";
 import { isFiniteNumber, isValidId, isValidName } from "../shape";
 import { nullZones } from "../use-zone";
 import { finish, givenSurface, key, normaliseRotation, placementsOf, validPoint } from "./object-helpers";
@@ -90,5 +91,7 @@ function buildObject(piece: NewPiece, id: string): LayoutObject | string {
   if (!sizes || !validSizes(kind.id, sizes)) return "Invalid size";
   const options = piece.options === undefined ? undefined : parseOptions(piece.options, kind.options);
   if (options === null) return "Invalid options";
-  return { id, kind: kind.id, name, w: { ...sizes.w }, d: { ...sizes.d }, h: { ...sizes.h }, z: { ...sizes.z }, ...(kind.arms === null ? {} : { arms: { ...kind.arms } }), ...(options === undefined ? {} : { options }) };
+  const refused = piece.colour === undefined ? null : colourRefusal(kind.id, piece.colour);
+  if (refused !== null) return refused;
+  return { ...(piece.colour === undefined ? {} : { colour: piece.colour }), id, kind: kind.id, name, w: { ...sizes.w }, d: { ...sizes.d }, h: { ...sizes.h }, z: { ...sizes.z }, ...(kind.arms === null ? {} : { arms: { ...kind.arms } }), ...(options === undefined ? {} : { options }) };
 }

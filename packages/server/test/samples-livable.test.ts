@@ -16,8 +16,8 @@ afterEach(async () => { await rm(dir, { recursive: true, force: true }); });
 
 
 describe("the samples", () => {
-  it("are the five houses of the spec, in order (AC-01)", () => {
-    expect(SAMPLES.map((s) => s.name)).toEqual(["20 ft studio", "28 ft two lofts", "30 ft gooseneck", "Notched cottage", "Tokyo loft"].slice(0, Math.max(1, SAMPLES.length)));
+  it("are the houses of the spec, in order (AC-01, houses AC-01)", () => {
+    expect(SAMPLES.map((s) => s.name)).toEqual(["20 ft studio", "28 ft two lofts", "30 ft gooseneck", "Notched cottage", "Tokyo loft", "Attic home", "Tree house"]);
   });
 });
 

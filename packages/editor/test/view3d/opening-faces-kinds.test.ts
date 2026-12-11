@@ -1,25 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { execute, unwrap, type Command, type Document, type OpeningKind } from "@fm/domain";
+import type { Command, Document, OpeningKind } from "@fm/domain";
 import { REBATE_M, CURTAIN_OFF } from "../../src/view/opening-parts";
 import { FRAME_M } from "../../src/view/openings-layer";
 import { view3dItems } from "../../src/view3d/items";
 import { openingFaces } from "../../src/view3d/opening-faces";
 import { STYLE_3D } from "../../src/view3d/style";
 import type { Face3d, WallItem } from "../../src/view3d/types";
-import { roomDoc, wallBetween } from "../builders";
+import { roomDoc, wallBetween, withCommands } from "../builders";
 
 // The new kinds in 3D (openkinds.04, AC-04): doors open, windows closed, each kind's parts. The fixtures sit on the
 // 6 × 4 room's north wall (y = 4, faces 3.9 and 4.1).
-
-const ok = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 
 /** `kind` at x0–x1 on the north wall, opening to `side` (left is the room's side when the wall runs west), whichever way the wall runs. */
 export function northOpening(kind: OpeningKind, x0: number, x1: number, fields: Partial<Pick<Extract<Command, { type: "addOpening" }>, "side" | "hinge" | "glazed">> = {}): { doc: Document; faces: Face3d[] } {
   const base = roomDoc();
   const wall = wallBetween(base, { x: 0, y: 4 }, { x: 6, y: 4 });
   const ax = base.joints[base.walls[wall]?.a ?? ""]?.x ?? 0;
-  const doc = ok(base, { type: "addOpening", opId: "o", wall, kind, offset: ax === 0 ? x0 : ax - x1, width: x1 - x0, ...fields });
-  const item = view3dItems(doc, "s0", null, new Set(), false).find((i): i is WallItem => i.item === "wall" && i.wall === wall);
+  const doc = withCommands(base, { type: "addOpening", opId: "o", wall, kind, offset: ax === 0 ? x0 : ax - x1, width: x1 - x0, ...fields });
+  const item = view3dItems(doc, "s0").find((i): i is WallItem => i.item === "wall" && i.wall === wall);
   if (!item) throw new Error("no north wall");
   return { doc, faces: openingFaces(`wall/${wall}`, item, STYLE_3D) };
 }

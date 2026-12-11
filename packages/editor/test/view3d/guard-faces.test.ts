@@ -11,7 +11,7 @@ import { cabinDoc, withCommands } from "../builders";
 // rail. The cabin's loft has one open edge, x 2.10, y 0.10–2.90, from 2.15 up to the 3.05 ceiling.
 
 const LOFT = "loft/k0";
-const items = (doc: Document): Item3d[] => view3dItems(doc, "s0", null, new Set(), false);
+const items = (doc: Document): Item3d[] => view3dItems(doc, "s0");
 const guards = (doc: Document): Item3d[] => items(doc).filter((i) => i.item === "guard");
 const facesOf = (doc: Document): Face3d[] => guards(doc).flatMap((i) => faces3d(i));
 const zs = (fs: readonly Face3d[]): number[] => fs.flatMap((f) => f.points.map((p) => p.z));
@@ -93,7 +93,7 @@ describe("the items", () => {
 
   it("every layout has them, a deck being shared", () => {
     const doc = withCommands(cabinDoc(), { type: "addState", opId: "n", name: "Night" });
-    expect(view3dItems(doc, "n/s0", null, new Set(), false).filter((i) => i.item === "guard")).toHaveLength(1);
+    expect(view3dItems(doc, "n/s0").filter((i) => i.item === "guard")).toHaveLength(1);
   });
 });
 

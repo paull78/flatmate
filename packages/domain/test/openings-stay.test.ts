@@ -1,20 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
-import type { Document } from "../src/model";
 import { openingGeometry } from "../src/queries/openings";
-import { docOf, rectDoc, withOpening } from "./helpers";
+import { docOf, rectDoc, withOpening, run } from "./helpers";
 
 // straight.15, .23: when a wall stretches (its direction unchanged, its two ends moved by different amounts), its
 // openings keep their place in the world; a wall carried whole keeps its offsets, so its doors travel with it.
 
 const move = (moves: [string, number, number][]): Command => ({ type: "moveJoints", moves: moves.map(([jointId, x, y]) => ({ jointId, to: { x, y } })) });
-
-function run(doc: Document, cmd: Command): Document {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-}
 
 describe("openings stay put when their wall only stretches", () => {
   it("a corner dragged along a leg leaves the leg's window where it was", () => {

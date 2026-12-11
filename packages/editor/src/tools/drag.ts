@@ -1,5 +1,5 @@
 import {
-  FLOOR_BASE, add, anchorFor, boxOf, columnOf, deckView, dimensionPoints, holeView, distance, dot, footprints, heightsOf, incidentWalls, openingGeometry, placementCentre,
+  FLOOR_BASE, add, anchorFor, boxOf, columnOf, deckView, dimensionPoints, holeView, distance, dot, footprints, heightsOf, incidentWalls, placementCentre,
   roundMm, shownAt, sub,
   type Document, type Landed, rotateAbout } from "@fm/domain";
 import { assertNever, type Point } from "@fm/protocol";
@@ -8,7 +8,7 @@ import { DIMENSION_POLICIES } from "../snapping/dimension-policies";
 import { nearWalls, wallSeenAt } from "../snapping/near-walls";
 import { roundTo } from "../snapping/policies";
 import { landsOn, type Piece } from "../snapping/piece";
-import { placeFootprint, slideOpening } from "../snapping/placement";
+import { placeFootprint } from "../snapping/placement";
 import { armSpot, armTo, ellOutline } from "../snapping/arm-drag";
 import { resizeTo, sideOf } from "../snapping/resize";
 import { alignAfterContact } from "../snapping/settle";
@@ -23,6 +23,8 @@ import { deckResize, snapDeckAt } from "./deck-edit";
 import { areaResize, snapAreaAt } from "./area-edit";
 import { GAP_SIDES, holeResize, holeSnapMark, snapHoleAt } from "./hole-edit";
 import { roofWindowMoveTry, roofWindowSizeTry } from "./roof-window-edit";
+import { dormerMoveTry, dormerSizeTry } from "./dormer-edit";
+import { openingDrag } from "./opening-end";
 import { sectionDepthAt } from "./section-edit";
 import { mmPoint, wallsTry } from "./run-drag";
 import { slideLine, slidePoint } from "./joint-slide";
@@ -125,14 +127,9 @@ export function dragTry(state: EditorState, baseDoc: Document, target: DragTarge
       if (places === null) return { tried: NOTHING, snap: null };
       return { tried: places.length > 0 ? { kind: "places", places } : NOTHING, snap: null };
     }
-    case "opening": {
-      // Only the part of the drag along the wall counts; the offset is kept to the centimetre.
-      const o = doc.openings[target.openingId];
-      const g = openingGeometry(doc, target.openingId);
-      if (!o || !g) return { tried: NOTHING, snap: null };
-      const along = dot(sub(world, pressWorld), g.along);
-      return { tried: { kind: "slide", offset: slideOpening(o.offset, along, snapStep(state), mods.ctrl) }, snap: null };
-    }
+    case "opening": // a slide along the wall, or an end grip's resize (opendrag.02)
+    case "openingEnd":
+      return { tried: openingDrag(doc, target, sub(world, pressWorld), { step: snapStep(state), tolerance: mods.ctrl ? 0 : state.snapSettings.tolerancePx / state.camera.zoom, free: mods.ctrl }) ?? NOTHING, snap: null };
     case "resize": {
       const quad = footprints(doc).get(target.placementId);
       const side = quad ? sideOf(quad, target.side) : null;
@@ -221,6 +218,10 @@ export function dragTry(state: EditorState, baseDoc: Document, target: DragTarge
       return { tried: roofWindowMoveTry(doc, target.roofWindowId, gridDelta(sub(world, pressWorld), snapStep(state), mods), (mods.ctrl ? 0 : state.snapSettings.tolerancePx / state.camera.zoom)) ?? NOTHING, snap: null };
     case "roofWindowSide":
       return { tried: roofWindowSizeTry(doc, target.roofWindowId, target.side, sub(world, pressWorld), (mods.ctrl ? 0 : state.snapSettings.tolerancePx / state.camera.zoom)) ?? NOTHING, snap: null };
+    case "dormer": // along its eave only, by the grid-rounded delta (dormers.12)
+      return { tried: dormerMoveTry(doc, target.dormerId, gridDelta(sub(world, pressWorld), snapStep(state), mods)) ?? NOTHING, snap: null };
+    case "dormerSide":
+      return { tried: dormerSizeTry(doc, target.dormerId, target.end, sub(world, pressWorld)) ?? NOTHING, snap: null };
     case "area": { // as a deck: by the grid-rounded delta, then a side near a wall face or another area's side (areas.29)
       const a = Object.hasOwn(doc.areas, target.areaId) ? doc.areas[target.areaId] : undefined;
       const tol = mods.ctrl ? 0 : state.snapSettings.tolerancePx / state.camera.zoom;

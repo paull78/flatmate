@@ -7,6 +7,8 @@ import { PRESENTATION_STYLE } from "../src/view/plan-style";
 import type { Primitive } from "../src/view/scene-types";
 import { clearRoomDoc, roomDoc, withCommands } from "./builders";
 import { FakeHost, FakeShell } from "./fake-shell";
+import { exportOpened, pageTexts } from "./scene-readers";
+import { projectField } from "./kit";
 
 // The cover (sheetset.06; AC-08), as on the mockup the user iterated:
 //
@@ -25,12 +27,11 @@ import { FakeHost, FakeShell } from "./fake-shell";
 const COVER = "c/t0";
 const addCover = (fields: Partial<Extract<Command, { type: "addSheet" }>> = {}): Command => ({ type: "addSheet", opId: "c", after: null, kind: "cover", title: "Ground floor", drawings: [{ layout: "s0", deck: null }], ...fields });
 const addPlan = (id: string, title: string, fields: Partial<Extract<Command, { type: "addSheet" }>> = {}): Command => ({ type: "addSheet", opId: id, after: null, kind: "plan", title, drawings: [{ layout: "s0", deck: null }], ...fields });
-const field = (key: string, value: string): Command => ({ type: "setProjectField", key, value });
-const STUDIO: Command[] = [field("studioName", "Atelier Bruni"), field("studioAddress", "Via Roma 1, Milano"), field("studioContact", "ciao@bruni.example")];
+const STUDIO: Command[] = [projectField("studioName", "Atelier Bruni"), projectField("studioAddress", "Via Roma 1, Milano"), projectField("studioContact", "ciao@bruni.example")];
 const LONG_STUDIO: Command[] = [
-  field("studioName", "Atelier Bruni & Associati, architettura e interni per la casa piccola, Milano"),
-  field("studioAddress", "Via Alessandro Manzoni 142, scala B, quarto piano, 20121 Milano, Italia, sede"),
-  field("studioContact", "studio@atelier-bruni.example · +39 02 5555 0142 · www.atelier-bruni.example"),
+  projectField("studioName", "Atelier Bruni & Associati, architettura e interni per la casa piccola, Milano"),
+  projectField("studioAddress", "Via Alessandro Manzoni 142, scala B, quarto piano, 20121 Milano, Italia, sede"),
+  projectField("studioContact", "studio@atelier-bruni.example · +39 02 5555 0142 · www.atelier-bruni.example"),
 ];
 
 function host(): FakeHost {
@@ -63,16 +64,15 @@ function crowded(): Document {
   let doc = withCommands(emptyDocument(), ...rectangleRoom({ x: 0, y: 0 }, rooms, 1, "row"));
   for (let i = 1; i < rooms; i++) doc = withCommands(doc, { type: "addWall", opId: `d${i}`, from: { at: { x: i, y: 0 } }, to: { at: { x: i, y: 1 } } });
   for (let i = 0; i < rooms; i++) doc = withCommands(doc, { type: "labelZone", id: `L${i}`, at: { x: i + 0.5, y: 0.5 }, name: `R${i}`, finish: null });
-  return coverOn(withCommands(doc, ...PROJECT_FIELDS.map((f) => field(f.key, "Field value long enough to wrap ".repeat(3).slice(0, f.maxLength)))));
+  return coverOn(withCommands(doc, ...PROJECT_FIELDS.map((f) => projectField(f.key, "Field value long enough to wrap ".repeat(3).slice(0, f.maxLength)))));
 }
 const manySheets = (n: number): Command[] => Array.from({ length: n }, (_, i) => addPlan(`p${i}`, `Sheet number ${i + 1}`));
 
 type Text = Extract<Primitive, { kind: "text" }>;
 type Polygon = Extract<Primitive, { kind: "polygon" }>;
-const texts = (page: SheetPage): Text[] => page.primitives.flatMap((p) => (p.kind === "text" ? [p] : []));
-const words = (page: SheetPage): string[] => texts(page).map((t) => t.text);
+const words = (page: SheetPage): string[] => pageTexts(page).map((t) => t.text);
 function textOf(page: SheetPage, text: string): Text {
-  const found = texts(page).find((t) => t.text === text);
+  const found = pageTexts(page).find((t) => t.text === text);
   if (!found) throw new Error(`no "${text}" in ${words(page).join(" | ")}`);
   return found;
 }
@@ -102,7 +102,7 @@ function reach(t: Text): { x0: number; x1: number } {
   const x0 = t.align === "left" ? t.at.x : t.align === "right" ? t.at.x - w : t.at.x - w / 2;
   return { x0, x1: x0 + w };
 }
-const inTint = (page: SheetPage): Text[] => texts(page).filter((t) => t.at.x >= tintOf(page).x0);
+const inTint = (page: SheetPage): Text[] => pageTexts(page).filter((t) => t.at.x >= tintOf(page).x0);
 function expectAllInTint(page: SheetPage, atLeast: number): void {
   const tint = tintOf(page);
   const all = inTint(page);
@@ -115,11 +115,6 @@ function expectAllInTint(page: SheetPage, atLeast: number): void {
     expect(t.at.y + t.size / 2, t.text).toBeLessThanOrEqual(tint.y1);
   }
 }
-const opened = (doc: Document): FakeShell => {
-  const shell = FakeShell.withDocument(doc);
-  shell.ui({ type: "openExport" });
-  return shell;
-};
 function rowOf(shell: FakeShell) {
   const row = shell.view().sheetsView?.sheets.find((s) => s.id === COVER);
   if (!row) throw new Error("no row");
@@ -161,7 +156,7 @@ describe("the cover's drawing (AC-08)", () => {
   it("a long sheet title is cut before it reaches the column, and is never drawn inside the clip", () => {
     const page = coverOf(coverOn(roomDoc(), { title: "Una pianta del piano terra con un titolo molto lungo davvero" }), { paper: "A4" });
     const { rect, to } = clipOf(page);
-    const tag = texts(page).find((t) => t.text.startsWith("UNA PIANTA"));
+    const tag = pageTexts(page).find((t) => t.text.startsWith("UNA PIANTA"));
     if (!tag) throw new Error("no tag");
     expect(reach(tag).x1).toBeLessThanOrEqual(rect.x + rect.w);
     expect(page.primitives.indexOf(tag)).toBeGreaterThanOrEqual(to);
@@ -169,7 +164,7 @@ describe("the cover's drawing (AC-08)", () => {
 
   it("the fit test measures against its own, narrower frame: dots, note, chip and shortcuts follow", () => {
     // 7.2 m at 1:50 is 144 mm: inside a plan sheet's 217 mm on A4 landscape, not inside a cover's 5 mm inset of 149 mm.
-    const shell = opened(coverOn(clearRoomDoc(7, 2.5, "r")));
+    const shell = exportOpened(coverOn(clearRoomDoc(7, 2.5, "r")));
     shell.ui({ type: "setSheetSetting", key: "paper", value: "A4" });
     shell.ui({ type: "setSheetSetting", key: "generalScale", value: "50" });
     const row = rowOf(shell);
@@ -180,7 +175,7 @@ describe("the cover's drawing (AC-08)", () => {
   });
 
   it("a framing drag moves the plan in its clip, and undoes as one step", () => {
-    const shell = opened(covered());
+    const shell = exportOpened(covered());
     const before = span(wallPoints(coverOf(shell.doc())).map((p) => p.x));
     const left = Math.min(...wallPoints(coverOf(shell.doc())).map((p) => p.x));
     shell.ui({ type: "frameSheet", id: COVER, dxMm: 10, dyMm: 0 });
@@ -208,7 +203,7 @@ describe("the cover's drawing (AC-08)", () => {
 describe("the cover's column (AC-08)", () => {
   it("the column holds the title, date, index, studio details, north and scale, in that order down the page", () => {
     // A4 portrait is the narrowest column, so the foot stacks there: studio details, then north beside the scale.
-    const page = coverOf(tall(addPlan("p", "Day"), ...STUDIO, field("north", "0")), { paper: "A4", scale: 50 });
+    const page = coverOf(tall(addPlan("p", "Day"), ...STUDIO, projectField("north", "0")), { paper: "A4", scale: 50 });
     expect(page.heightMm).toBeGreaterThan(page.widthMm);
     const at = (text: string): number => textOf(page, text).at.y;
     const order = [at("DRAWINGS"), at("Studio"), at("2 November 2026"), at("SHEET INDEX"), at("01"), at("Atelier Bruni"), at("Via Roma 1, Milano"), at("ciao@bruni.example"), at("SCALE"), at("1:50")];
@@ -218,7 +213,7 @@ describe("the cover's column (AC-08)", () => {
   });
 
   it("with room, the foot lies across as on the mockup: studio details, north, scale", () => {
-    const page = coverOf(covered(...STUDIO, addPlan("p", "Day"), field("north", "0")), { paper: "A3" });
+    const page = coverOf(covered(...STUDIO, addPlan("p", "Day"), projectField("north", "0")), { paper: "A3" });
     expect(page.widthMm).toBeGreaterThan(page.heightMm);
     const studio = textOf(page, "Atelier Bruni");
     const north = textOf(page, "N");
@@ -245,9 +240,9 @@ describe("the cover's column (AC-08)", () => {
   it("the bar's length is true to the scale, and it stays in the column at every scale", () => {
     for (const scale of [20, 25, 50, 100, 200]) {
       for (const paper of ["A4", "A3", "Letter"] as const) {
-        const doc = withCommands(coverOn(roomDoc(), { scale }), ...STUDIO, field("north", "45"));
+        const doc = withCommands(coverOn(roomDoc(), { scale }), ...STUDIO, projectField("north", "45"));
         const page = coverOf(doc, { paper });
-        const label = texts(page).find((t) => /^0 — [\d.]+ m$/.test(t.text));
+        const label = pageTexts(page).find((t) => /^0 — [\d.]+ m$/.test(t.text));
         if (!label) throw new Error("no bar label");
         const metres = Number(label.text.slice(4, -2));
         const cells = polygons(page).filter((p) => (p.color === "#000000" || p.color === "#ffffff") && Math.abs(span(ys(p)) - 1.5) < 1e-9).map(box);
@@ -291,7 +286,7 @@ describe("the cover's column (AC-08)", () => {
 
   it("long studio details, a long date and north stay in the column, cut as a title block cuts them", () => {
     for (const paper of ["A4", "A3", "Letter"] as const) {
-      const page = coverOf(covered(...LONG_STUDIO, field("north", "45"), field("issueDate", "il quattordicesimo giorno di settembre dell'anno duemilaventisei, revisione B"), addPlan("p", "Day")), { paper });
+      const page = coverOf(covered(...LONG_STUDIO, projectField("north", "45"), projectField("issueDate", "il quattordicesimo giorno di settembre dell'anno duemilaventisei, revisione B"), addPlan("p", "Day")), { paper });
       expectAllInTint(page, 10);
       if (paper === "A4") expect(words(page).some((w) => w.endsWith("…"))).toBe(true);
     }
@@ -299,11 +294,11 @@ describe("the cover's column (AC-08)", () => {
 
   it("the date prints as typed, and blank prints today's", () => {
     expect(words(coverOf(covered()))).toContain("2 November 2026");
-    expect(words(coverOf(covered(field("issueDate", "settembre 2026"))))).toContain("settembre 2026");
+    expect(words(coverOf(covered(projectField("issueDate", "settembre 2026"))))).toContain("settembre 2026");
   });
 
   it("the north arrow draws at the set's angle; unset, nothing", () => {
-    const page = coverOf(covered(field("north", "90")));
+    const page = coverOf(covered(projectField("north", "90")));
     const ring = page.primitives.filter((p) => p.kind === "arc" && p.from === 0 && p.to === 2 * Math.PI && p.radius === 3.94);
     expect(ring).toHaveLength(1);
     const n = textOf(page, "N");
@@ -323,7 +318,7 @@ describe("the cover's column (AC-08)", () => {
   });
 
   it("the band takes the accent, along the page's left edge", () => {
-    const page = coverOf(covered(field("accent", "#0a7d55")));
+    const page = coverOf(covered(projectField("accent", "#0a7d55")));
     const [band, ...rest] = polygons(page).filter((p) => p.color === "#0a7d55" && span(ys(p)) === page.heightMm);
     if (!band) throw new Error("no band");
     expect(rest).toEqual([]);
@@ -332,7 +327,7 @@ describe("the cover's column (AC-08)", () => {
   });
 
   it("the date's tick and the studio's name take the accent too", () => {
-    const page = coverOf(covered(field("accent", "#0a7d55"), ...STUDIO));
+    const page = coverOf(covered(projectField("accent", "#0a7d55"), ...STUDIO));
     expect(textOf(page, "Atelier Bruni").color).toBe("#0a7d55");
     expect(polygons(page).filter((p) => p.color === "#0a7d55")).toHaveLength(2);
   });
@@ -341,7 +336,7 @@ describe("the cover's column (AC-08)", () => {
 describe("the sheet index (AC-08)", () => {
   /** A row: its number's text, with the title beside it. */
   const row = (page: SheetPage, number: string): { number: Text; title: Text } => {
-    const n = texts(page).find((t) => t.text === number);
+    const n = pageTexts(page).find((t) => t.text === number);
     if (!n) throw new Error(`no ${number} in ${words(page).join(" | ")}`);
     const title = inTint(page).find((t) => t !== n && t.at.y === n.at.y && t.at.x > n.at.x);
     if (!title) throw new Error(`no title for ${number}`);
@@ -384,7 +379,7 @@ describe("the sheet index (AC-08)", () => {
     const text = Array.from({ length: 80 }, (_, i) => `${i} A paragraph long enough to fill some lines of a column on this paper, and then some more of them.`).join("\n\n");
     const doc = withCommands(roomDoc(), addCover(), { type: "addSheet", opId: "r", after: COVER, kind: "report", title: "Long report", drawings: [], text }, addPlan("p", "After"));
     const sheets = sheetsOf(doc);
-    const onCover = texts(coverOf(doc, { paper: "A4" }));
+    const onCover = pageTexts(coverOf(doc, { paper: "A4" }));
     const set = setOf(doc, { paper: "A4" });
     const report = sheets.find((s) => s.id === "r/t0");
     if (!report) throw new Error("no report");
@@ -406,7 +401,7 @@ describe("the sheet index (AC-08)", () => {
 
   it("the title, the tag's title and the scale print bold, and a bold title still stays on the tint", () => {
     const page = coverOf(withCommands(roomDoc(), addCover()));
-    const printed = texts(page);
+    const printed = pageTexts(page);
     expect(printed.find((t) => t.text === "GROUND FLOOR")?.style).toBe("bold");
     expect(printed.find((t) => t.text === "1:50")?.style).toBe("bold");
     // Words of each length, on the letter bold widens most: some one of them fits regular widths and not bold's.
@@ -416,7 +411,7 @@ describe("the sheet index (AC-08)", () => {
       const tint = cover.primitives.find((p) => p.kind === "polygon" && p.color === COVER_TINT);
       if (tint?.kind !== "polygon") throw new Error("no tint");
       const [left, right] = [Math.min(...tint.points.map((q) => q.x)), Math.max(...tint.points.map((q) => q.x))];
-      const titled = texts(cover).filter((t) => t.text.startsWith("AA"));
+      const titled = pageTexts(cover).filter((t) => t.text.startsWith("AA"));
       expect(titled.length).toBeGreaterThan(0);
       for (const t of titled) {
         expect(t.style).toBe("bold");
@@ -428,7 +423,7 @@ describe("the sheet index (AC-08)", () => {
 
   it("the tag's plate covers its bold title", () => {
     const page = coverOf(withCommands(roomDoc(), addCover({ title: "Aaaaaaaaaaaa Bbbbbbbbbbbb" })));
-    const title = texts(page).find((t) => t.text === "AAAAAAAAAAAA BBBBBBBBBBBB");
+    const title = pageTexts(page).find((t) => t.text === "AAAAAAAAAAAA BBBBBBBBBBBB");
     if (!title) throw new Error("no title");
     const plate = page.primitives.find((p) => p.kind === "polygon" && p.color === "#ffffff" && p.points.some((q) => Math.abs(q.x - title.at.x) < 1));
     if (plate?.kind !== "polygon") throw new Error("no plate");
@@ -437,14 +432,14 @@ describe("the sheet index (AC-08)", () => {
 
   it("a long index stays inside the column, dropping none: 30 sheets on A4, either way up", () => {
     for (const [name, doc] of [
-      ["landscape", covered(...LONG_STUDIO, field("north", "45"), ...manySheets(29))],
-      ["portrait", tall(...LONG_STUDIO, field("north", "45"), ...Array.from({ length: 29 }, (_, i) => addPlan(`p${i}`, `Sheet number ${i + 1}`)))],
+      ["landscape", covered(...LONG_STUDIO, projectField("north", "45"), ...manySheets(29))],
+      ["portrait", tall(...LONG_STUDIO, projectField("north", "45"), ...Array.from({ length: 29 }, (_, i) => addPlan(`p${i}`, `Sheet number ${i + 1}`)))],
     ] as const) {
       const page = coverOf(doc, { paper: "A4", scale: 100 });
       expect(page.heightMm > page.widthMm, name).toBe(name === "portrait");
       expectAllInTint(page, 60);
       const rows = Array.from({ length: 30 }, (_, i) => row(page, String(i + 1).padStart(2, "0")));
-      const foot = Math.max(textOf(page, "SCALE").at.y, ...texts(page).filter((t) => t.text.startsWith("Atelier")).map((t) => t.at.y));
+      const foot = Math.max(textOf(page, "SCALE").at.y, ...pageTexts(page).filter((t) => t.text.startsWith("Atelier")).map((t) => t.at.y));
       for (const r of rows) expect(r.number.at.y, r.title.text).toBeGreaterThan(foot);
       expect(new Set(rows.map((r) => r.title.text)).size).toBe(30); // cut or not, each its own
     }
@@ -453,7 +448,7 @@ describe("the sheet index (AC-08)", () => {
   it("measured: a few sheets keep the largest type, more than the column holds a smaller one or a third column", () => {
     const opts = { paper: "A4", scale: 100 } as const;
     expect(row(coverOf(covered(...manySheets(4)), opts), "01").number.size).toBe(4);
-    const page = coverOf(covered(...LONG_STUDIO, field("north", "45"), ...manySheets(39)), opts);
+    const page = coverOf(covered(...LONG_STUDIO, projectField("north", "45"), ...manySheets(39)), opts);
     const across = new Set(Array.from({ length: 40 }, (_, i) => row(page, String(i + 1).padStart(2, "0")).number.at.x)).size;
     expect(row(page, "01").number.size < 4 || across > 2).toBe(true);
   });
@@ -480,7 +475,7 @@ describe("a cover's number (AC-08)", () => {
     const doc = covered(addPlan("a", "Day"), addPlan("b", "Night"));
     const set = setOf(doc);
     expect(set.numbers.get(COVER)).toBe(1);
-    expect(texts(coverOf(doc)).find((t) => t.text === "01")).toBeDefined();
+    expect(pageTexts(coverOf(doc)).find((t) => t.text === "01")).toBeDefined();
     const plan = sheetsOf(doc)[1];
     if (!plan) throw new Error("no plan");
     const [next] = pagesOf(doc, plan, set);

@@ -13,7 +13,7 @@ type StairTools = Pick<DrawingTools, "addStair">;
 
 export function stairTools({ session, edit }: ToolKit): StairTools {
   return {
-    async addStair({ layout: state, kind, deck, at, shape = "straight", handrail }) {
+    async addStair({ layout: state, kind, reaches: deck, at, shape = "straight", handrail }) {
       const doc = session.drawing();
       if (doc === null) return fail(NO_DRAWING);
       const ref = stateRef(doc, state);
@@ -32,9 +32,9 @@ export function stairTools({ session, edit }: ToolKit): StairTools {
       return edit(command, (patch) => near(createdIn(patch, "decks"), createdIn(patch, "objects")), (patch): EditResult => {
         const objects = allCreatedIn(patch, "objects");
         const [object] = objects;
-        if (object === undefined) return { layout: ref };
+        if (object === undefined) return { layout: ref.id };
         const landing = createdIn(patch, "decks");
-        return landing === undefined ? { object, layout: ref } : { object, objects, deck: landing, layout: ref };
+        return landing === undefined ? { object, layout: ref.id } : { object, objects, deck: landing, layout: ref.id };
       });
     },
   };

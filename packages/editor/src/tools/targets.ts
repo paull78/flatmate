@@ -17,6 +17,7 @@ export function draggedJoints(doc: Document, target: DragTarget): string[] {
     case "placement":
     case "placements":
     case "opening":
+    case "openingEnd":
     case "resize":
     case "rotate":
     case "armGrip":
@@ -29,6 +30,8 @@ export function draggedJoints(doc: Document, target: DragTarget): string[] {
     case "holeSide":
     case "roofWindow":
     case "roofWindowSide":
+    case "dormer":
+    case "dormerSide":
     case "area":
     case "areaSide":
     case "sectionEnd":
@@ -57,6 +60,7 @@ export function targetRefs(target: DragTarget): EntityRef[] {
     case "placements":
       return target.placementIds.map((id) => ({ table: "placements", id }));
     case "opening":
+    case "openingEnd":
       return [{ table: "openings", id: target.openingId }];
     case "dimension":
       return [{ table: "dimensions", id: target.dimensionId }];
@@ -69,6 +73,9 @@ export function targetRefs(target: DragTarget): EntityRef[] {
     case "roofWindow":
     case "roofWindowSide":
       return [{ table: "roofWindows", id: target.roofWindowId }];
+    case "dormer":
+    case "dormerSide":
+      return [{ table: "dormers", id: target.dormerId }];
     case "area":
     case "areaSide":
       return [{ table: "areas", id: target.areaId }];
@@ -95,6 +102,7 @@ export function draggedPlacements(target: DragTarget): string[] {
       return [...target.placementIds];
     case "joint":
     case "opening":
+    case "openingEnd":
     case "dimension":
     case "zoneDepth":
     case "zoneEnd":
@@ -104,6 +112,8 @@ export function draggedPlacements(target: DragTarget): string[] {
     case "holeSide":
     case "roofWindow":
     case "roofWindowSide":
+    case "dormer":
+    case "dormerSide":
     case "area":
     case "areaSide":
     case "sectionEnd":

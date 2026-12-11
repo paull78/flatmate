@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { emptyDocument, rectangleRoom, type Command, type Document } from "@fm/domain";
-import type { Field, ViewModel } from "../src/view/view-model-types";
+import type { Field } from "../src/view/view-model-types";
 import type { Primitive } from "../src/view/scene-types";
 import { COLORS } from "../src/view/colors";
 import { withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { fields } from "./scene-readers";
 
 // Reaching a hole a stair fills (riser.20, AC-13). An 8 × 3 room under 5.40; the slab over all of it, its hole h/h0 at
 // x 2.8–6, y 1–2; the flight from its back at x 6 to its foot at x 2.22, y 1.05–1.95.
@@ -21,7 +22,6 @@ const buildingOf = (kind: string, ...more: Command[]): Document => withCommands(
   { type: "placeObject", opId: "st", state: "s0", object: { kind, size: { w: 0.9, d: 3.78 } }, at: { x: 6, y: 1.5 }, rotation: 270, deck: null, reaches: FLOOR },
   ...more,
 );
-const fields = (vm: ViewModel): Field[] => ("fields" in vm.properties ? vm.properties.fields : []);
 const links = (shell: FakeShell): Field[] => fields(shell.view()).filter((f) => f.link !== undefined);
 const selected = (shell: FakeShell) => shell.state.selection.map((r) => r.table);
 

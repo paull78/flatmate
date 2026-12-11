@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, rectangleRoom, unwrap, type Command, type Document } from "@fm/domain";
+import { emptyDocument, rectangleRoom, type Document } from "@fm/domain";
 import { camera3d, lookScene3d, STYLE_3D, type Angles3d, type Point3 } from "@fm/editor";
 import { look3dPixels } from "../src/look3d-png";
+import { run } from "./harness";
 
 // Seams on 3D walls in `look` (snags.10, AC-05): the studio's T-joint, a 2.03 partition across a 7 × 2.5 shell under
 // 3.05. Above the partition the south wall's inside reads as one flat wall, with no line at x 1.4 or 1.6; below it the
 // partition's corner keeps its line. Seen from the north-east, so the south wall is shown and the partition's east side
 // faces the camera.
 
-const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 function partitioned(): Document {
   const shell = run(emptyDocument(), ...rectangleRoom({ x: 0, y: 0 }, 7, 2.5, "s"), { type: "setCeiling", height: 3.05 });
   const doc = run(shell, { type: "addWall", opId: "part", from: { at: { x: 1.5, y: 0 } }, to: { at: { x: 1.5, y: 2.5 } } });
@@ -21,7 +21,7 @@ function partitioned(): Document {
 const EDGE = [1, 3, 5].map((k) => parseInt(STYLE_3D.edge.slice(k, k + 2), 16));
 const NEAR_EDGE = 30; // per channel: an edge pixel, against walls 70 and more lighter
 
-describe("look on the studio's T-joint (snags step 05, AC-05)", () => {
+describe("look on the studio's T-joint (AC-05)", () => {
   const view: Angles3d = { yaw: 45, tilt: 35 };
   const scene = lookScene3d(partitioned(), "s0", view);
   if ("refused" in scene) throw new Error(scene.refused);

@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { clickAt } from "./support/canvas";
-import { waitSaved } from "./support/app-driver";
+import { waitSaved, canvasOf, field, frames } from "./support/app-driver";
 import { startMcp } from "./support/mcp-stdio";
 import { SERVER } from "./support/server";
 
@@ -9,9 +9,8 @@ import { SERVER } from "./support/server";
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const SHOTS = process.env.RISER_SHOTS;
+const PAST_DOUBLE_CLICK_MS = 500; // the browser's double-click gap (the OS's, about 500 ms); the editor has none of its own
 const shot = (page: Page, name: string): Promise<void> => page.screenshot().then((png) => { if (SHOTS) writeFileSync(`${SHOTS}/${name}.png`, png); });
-const canvasOf = (page: Page) => page.getByTestId("canvas");
-const field = (page: Page, id: string) => page.locator(`[data-field-id="${id}"]`);
 const type = async (page: Page, id: string, value: string): Promise<void> => {
   await field(page, id).fill(value);
   await field(page, id).press("Enter");
@@ -121,10 +120,11 @@ test("a short hole: the stair is accepted with a warning, the loft shows only wh
   await page.keyboard.press("Escape");
   await page.getByTestId("level-strip").locator("button").first().click();
   await page.mouse.move(1, 1);
-  await page.waitForTimeout(300);
+  await frames(page);
   await shot(page, "m2-2-loft");
   await page.keyboard.press("3");
-  await page.waitForTimeout(800);
+  await expect(page.locator('[data-testid="view3d"] canvas')).toHaveCount(1);
+  await frames(page);
   await shot(page, "m2-3-loft-3d");
 });
 
@@ -148,7 +148,7 @@ test("a hole under its stair is reached from the stair's row and by clicking aga
   const row = page.locator('[data-field-id^="hole."]');
   await expect(row).toHaveText("Hole 3.20 × 1.00");
   await row.hover();
-  await page.waitForTimeout(200);
+  await frames(page);
   await shot(page, "m3-1-hole-row-hover");
   await row.click();
   await expect(field(page, "width")).toHaveValue("3.20");
@@ -158,7 +158,7 @@ test("a hole under its stair is reached from the stair's row and by clicking aga
   await page.keyboard.press("Escape");
   await clickAt(page, canvas, { x: 4.5, y: 1.5 });
   await expect(row).toHaveCount(1);
-  await page.waitForTimeout(500); // past a double-click
+  await page.waitForTimeout(PAST_DOUBLE_CLICK_MS); // two clicks, not a double-click
   await clickAt(page, canvas, { x: 4.5, y: 1.5 });
   await expect(field(page, "width")).toHaveValue("3.20");
 });

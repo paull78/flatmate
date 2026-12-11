@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "@fm/protocol";
-import { rotateAbout } from "../src/geometry";
+import { rotateAbout, signedArea } from "../src/geometry";
 import type { Outline } from "../src/kinds";
 import type { Document } from "../src/model";
 import { placementFit } from "../src/queries/fit";
@@ -13,13 +13,6 @@ import { docOf, place, rectDoc, rectLoop } from "./helpers";
 
 // Fit by shape (shapefit.01): a shaped piece (round, quarter, corner) occupies its drawn ring in I10, I11,
 // placementFit and free floor; a rectangle kind is unchanged.
-
-/** The shoelace area: positive for a counter-clockwise ring. */
-const signedArea = (ring: readonly Point[]): number =>
-  ring.reduce((t, a, i) => {
-    const b = ring[(i + 1) % ring.length] ?? a;
-    return t + (a.x * b.y - b.x * a.y) / 2;
-  }, 0);
 
 const SQRT1_2 = Math.SQRT1_2;
 const CHAIR = 0.45;
@@ -75,9 +68,9 @@ describe("the shape ring in the world (shapefit.01)", () => {
   });
 
   it("shapeArea matches the ring's polygon area", () => {
-    const outlines: readonly Outline[] = ["rect", "round", "quarter", "corner"];
+    const outlines: readonly Outline[] = ["rect", "round", "quarter", "corner", "soft", "pan"];
     for (const o of outlines) {
-      for (const [w, d] of [[0.9, 0.9], [1.2, 0.6], [0.1, 3], [2.5, 0.45]] as const) {
+      for (const [w, d] of [[0.9, 0.9], [1.2, 0.6], [0.1, 3], [2.5, 0.45], [0.1, 0.1], [10, 0.1], [0.36, 0.54], [0.45, 0.4], [10, 10]] as const) {
         expect(shapeArea(o, w, d), `${o} ${w}×${d}`).toBeCloseTo(signedArea(shapeRing(o, w, d)), 12);
       }
     }

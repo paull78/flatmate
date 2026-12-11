@@ -33,5 +33,6 @@ function rowLabel(doc: Document, ref: EntityRef): string {
   if (ref.table === "zoneLabels") return doc.zoneLabels[ref.id]?.name ?? "Room";
   if (ref.table === "areas") return `Area · ${areaName(doc.areas[ref.id] ?? { name: "" })}`;
   if (ref.table === "roofWindows") return "Roof window";
+  if (ref.table === "dormers") return "Dormer";
   return ref.table === "deckHoles" ? "Hole" : "Dimension"; // the only other tables everythingAt lists
 }

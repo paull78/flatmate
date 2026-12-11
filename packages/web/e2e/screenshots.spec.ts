@@ -3,7 +3,9 @@ import { expect, test } from "@playwright/test";
 import { clickAt, moveTo } from "./support/canvas";
 import { canvasOf, drawSampleApartment, helperLabelPage, openProject, waitSaved, worldToPage } from "./support/app-driver";
 
-// Reference images of Try it steps 4–7 (restored phase 8 Task 8.6, S1.0). Runs only with FM_SCREENSHOTS=1 against a
+const PRESENCE_MS = 50; // adapters/ws-server.ts PRESENCE_INTERVAL_MS
+
+// Reference images of Try it steps 4–7. Runs only with FM_SCREENSHOTS=1 against a
 // running `pnpm start`, so `pnpm e2e` never overwrites the committed images. FM_RENDERER=webgl draws with WebGL.
 const RENDERER = process.env.FM_RENDERER === "webgl" ? "webgl" : "canvas2d";
 const OUT = fileURLToPath(new URL(`../../../docs/reports/screenshots/${RENDERER}/`, import.meta.url));
@@ -54,7 +56,7 @@ test("README screenshots: zones, helper editing, invalid drag, two windows", asy
   await openProject(bob, project);
   await moveTo(bob, canvasOf(bob), { x: 4.5, y: 1 });
   await expect(alice.getByTestId("collaborators")).toContainText("Bob");
-  await alice.waitForTimeout(300); // Bob's last position leaves after the 50 ms presence throttle; canvas text is not in the DOM
+  await alice.waitForTimeout(PRESENCE_MS * 6); // Bob's last position leaves after the 50 ms presence throttle; canvas text is not in the DOM
   await alice.screenshot({ path: `${OUT}two-windows-alice.png` });
   await bob.screenshot({ path: `${OUT}two-windows-bob.png` });
 

@@ -1,18 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import { kindOf, STAIR_RULES, stairChecks, stairRuleChecks, stairRuleOf, type StairCheck, type StairCheckId } from "../src";
 import type { Document } from "../src/model";
-import { place, tinyHouse, withDeck } from "./helpers";
+import { place, tinyHouse, withDeck, run } from "./helpers";
 
 // A stair's warnings (stairs.03, .05, .12, .19, AC-04, AC-14): the rules of thumb of the spec's table, headroom over the
 // flight against its pitch line, and "doesn't reach" when it no longer touches the deck it reaches. Never refusals.
 
-const run = (doc: Document, cmd: Command): Document => {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-};
 const byId = (checks: readonly StairCheck[], id: StairCheckId): StairCheck | undefined => checks.find((c) => c.id === id);
 const failing = (checks: readonly StairCheck[]): StairCheckId[] => checks.filter((c) => !c.ok).map((c) => c.id);
 
@@ -80,7 +74,7 @@ describe("stairChecks on a drawing", () => {
     expect(byId(stairChecks(doc, "st/o0"), "reach")).toEqual({ id: "reach", ok: false, deck: "L" });
   });
 
-  it("the ship's ladder, the alternating tread and the rung ladder pass their size checks at their default sizes (stairs step 12)", () => {
+  it("the ship's ladder, the alternating tread and the rung ladder pass their size checks at their default sizes", () => {
     for (const kind of ["shipsLadder", "alternatingTread", "rungLadder"]) {
       const rule = stairRuleOf(kind);
       const size = kindOf(kind)?.configs[0];

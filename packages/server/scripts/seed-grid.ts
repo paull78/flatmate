@@ -46,16 +46,24 @@ export async function seedGrid(repository: ProjectRepository, n: number): Promis
   const existing = (await repository.list()).find((p) => p.name === name);
   if (existing) return existing;
 
+  return seedDocument(repository, name, gridDocument(n));
+}
+
+/**
+ * A new project holding `doc`, written directly and accepted through the server's own submit decision as one changeset,
+ * so the domain validates it once: a large drawing in a moment, where building it edit by edit takes seconds or more.
+ */
+export async function seedDocument(repository: ProjectRepository, name: string, doc: Document): Promise<ProjectMeta> {
   const state = await repository.create(name);
-  const stored = toStored(gridDocument(n));
+  const stored = toStored(doc);
   const puts = TABLE_NAMES.flatMap((table) => Object.values(stored[table]).map((entity) => ({ table, entity })));
   const changeset: Changeset = {
-    id: "seed-grid",
+    id: "seed-document",
     patch: { puts, deletes: [] },
     expect: buildExpectations(state.versions, uniqueKeys(puts.map((p) => ({ table: p.table, id: p.entity.id })))),
   };
   const decision = decideSubmit(state, changeset, domainValidator);
-  if (decision.kind !== "accept") throw new Error(`the grid was not accepted: ${JSON.stringify(decision)}`);
+  if (decision.kind !== "accept") throw new Error(`${name} was not accepted: ${JSON.stringify(decision)}`);
   await repository.save(decision.next);
   return decision.next.meta;
 }

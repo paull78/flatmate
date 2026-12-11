@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { OBJECT_KINDS, type Document } from "@fm/domain";
+import { OBJECT_KINDS } from "@fm/domain";
 import { COLORS } from "../src/view/colors";
 import { flipObjectsLayer, ghostPrimitives, objectsLayer } from "../src/view/objects-layer";
 import { PALETTE, tileLook } from "../src/view/palette";
@@ -7,25 +7,17 @@ import { CANVAS_STYLE, PRESENTATION_STYLE, type PlanStyle } from "../src/view/pl
 import type { Primitive } from "../src/view/scene-types";
 import { place } from "./object-look-helpers";
 import { floorView } from "../src/view/plan-view";
+import { withSecondLayout } from "./kit";
 
 // The grey furniture restyle (smart AC-13): every symbol, fill, tile and ghost takes the picked mockup variant, on the
 // canvas and on paper, with a lighter detail line inside the outline.
 
-// The warm sand fill and brown line it replaces, as RGB so the repo grep for the old hex stays clean (step 02).
+// The warm sand fill and brown line it replaces, as RGB so the repo grep for the old hex stays clean.
 const OLD = [[0xe9, 0xe1, 0xd4], [0x7a, 0x6a, 0x55]].map((rgb) => `#${rgb.map((c) => c.toString(16).padStart(2, "0")).join("")}`);
 
 const configs = OBJECT_KINDS.flatMap((k) => k.configs.map((c) => ({ kind: k.id, config: c.id, w: c.w, d: c.d })));
 
 /** The helper's document plus a second layout s1 holding the same object, moved, as placement p1. */
-function withSecondLayout(doc: Document): Document {
-  const p = doc.placements["p"];
-  if (!p) throw new Error("no placement");
-  return {
-    ...doc,
-    states: { ...doc.states, s1: { id: "s1", name: "Night", order: 1 } },
-    placements: { ...doc.placements, p1: { ...p, id: "p1", state: "s1", at: { x: 1, y: 0.5 } } },
-  };
-}
 
 describe("grey furniture (AC-13)", () => {
   it.each(configs.map((c) => [`${c.kind}.${c.config}`, c] as const))("%s: no symbol, fill, tile or ghost uses the old beige or brown", (_key, c) => {

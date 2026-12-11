@@ -14,6 +14,7 @@ import { sectionMarksLayer } from "../src/view/section-marks-layer";
 import { LOFT_ROOM_LOFT, labelledDoc, loftRoomDoc, roomDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeHost, FakeShell } from "./fake-shell";
+import { widthPx } from "./scene-readers";
 
 // A section's marks on the plan (spec "The marks", section.12, AC-03). `side: 1` looks to the left of a → b.
 //
@@ -33,7 +34,6 @@ const marks = (doc: Document, style: PlanStyle = CANVAS_STYLE, zoom = ZOOM, sele
 const segments = (ps: readonly Primitive[]): Segment[] => ps.filter((p): p is Segment => p.kind === "segment");
 const polygons = (ps: readonly Primitive[]): Polygon[] => ps.filter((p): p is Polygon => p.kind === "polygon");
 const texts = (ps: readonly Primitive[]): Text[] => ps.filter((p): p is Text => p.kind === "text");
-const px = (s: Segment): number => ("px" in s.width ? s.width.px : NaN);
 const sceneLayer = (scene: Scene, name: LayerName): readonly Primitive[] => scene.layers.find((l) => l.name === name)?.primitives ?? [];
 
 /** A line's own measures: metres along a → b from a, and across it, positive on the left. */
@@ -91,7 +91,7 @@ describe("the marks (AC-03)", () => {
         expect(over[0]).toBeCloseTo(0, 9);
         expect(over[1]).toBeCloseTo(len, 9);
         for (const h of heads) for (const q of h.points) expect(across(q) * side).toBeGreaterThan(0);
-        const stems = segments(ps).filter((s) => px(s) === CANVAS_STYLE.mark.stemWidth);
+        const stems = segments(ps).filter((s) => widthPx(s) === CANVAS_STYLE.mark.stemWidth);
         expect(stems).toHaveLength(2);
         for (const s of stems) {
           expect(across(s.a)).toBeCloseTo(0, 9);
@@ -108,7 +108,7 @@ describe("the marks (AC-03)", () => {
     const sides = (d: Document): number[] => polygons(marks(d)).flatMap((h) => h.points.map((q) => Math.sign(across(q))));
     expect(new Set(sides(doc))).toEqual(new Set([1]));
     expect(new Set(sides(flipped))).toEqual(new Set([-1]));
-    const fixed = (d: Document) => [...segments(marks(d)).filter((s) => px(s) !== CANVAS_STYLE.mark.stemWidth), ...texts(marks(d))];
+    const fixed = (d: Document) => [...segments(marks(d)).filter((s) => widthPx(s) !== CANVAS_STYLE.mark.stemWidth), ...texts(marks(d))];
     expect(fixed(flipped)).toEqual(fixed(doc));
   });
 
@@ -121,7 +121,7 @@ describe("the marks (AC-03)", () => {
         const ps = marks(withCommands(roomDoc(), section(a, b)), style);
         const end = mark.end / ZOOM;
 
-        const thick = segments(ps).filter((s) => px(s) === mark.thick);
+        const thick = segments(ps).filter((s) => widthPx(s) === mark.thick);
         expect(thick).toHaveLength(2);
         const spans = thick.map((s) => [along(s.a), along(s.b)].sort((x, y) => x - y)).sort((x, y) => (x[0] ?? 0) - (y[0] ?? 0));
         expect(spans[0]?.[0]).toBeCloseTo(0, 9);
@@ -135,7 +135,7 @@ describe("the marks (AC-03)", () => {
         const [line] = thin;
         if (!line) throw new Error("no line");
         expect(line.dash).toEqual(mark.dash);
-        expect(px(line)).toBe(mark.line);
+        expect(widthPx(line)).toBe(mark.line);
         expect(along(line.a)).toBeCloseTo(end, 9);
         expect(along(line.b)).toBeCloseTo(len - end, 9);
         for (const s of [...thick, line]) {
@@ -169,7 +169,7 @@ describe("the marks (AC-03)", () => {
     expect(mark.end / zoom).toBeGreaterThan(0.25); // the fixture changes the answer
     const ps = marks(doc, CANVAS_STYLE, zoom);
     expect(segments(ps).filter((s) => s.dash !== undefined)).toEqual([]);
-    const thick = segments(ps).filter((s) => px(s) === mark.thick);
+    const thick = segments(ps).filter((s) => widthPx(s) === mark.thick);
     expect(thick).toHaveLength(2);
     for (const s of thick) expect(Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y)).toBeCloseTo(0.25, 9);
   });

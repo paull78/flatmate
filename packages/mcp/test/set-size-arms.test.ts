@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson, listed } from "./harness";
 
 // set_size takes an L piece's arms (catalog.09, .18): backArm and leftArm alone, or with width and depth in the same
 // size command, so a shrink with a thinner arm is one edit; not with a preset, and not on a piece without arms.
@@ -14,10 +14,7 @@ afterEach(() => {
 });
 
 type Edited = DrawingSummary & { result: { object?: string } };
-function summary(r: Reply): Edited {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Edited => replyJson(r);
 
 async function withDesk(): Promise<{ tools: DrawingTools; desk: string }> {
   const server = new TestServer();
@@ -29,8 +26,6 @@ async function withDesk(): Promise<{ tools: DrawingTools; desk: string }> {
   const placed = summary(await tools.placeObject({ layout: "s0", kind: "cornerDesk", centre: { x: 1, y: 4.3 } }));
   return { tools, desk: placed.result.object ?? "" };
 }
-
-const listed = (s: DrawingSummary, id: string) => s.objects.find((o) => o.id === id);
 
 describe("set_size with arms", () => {
   it("backArm alone sets the back arm, leftArm alone the left one, and get_drawing shows them", async () => {

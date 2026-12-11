@@ -5,14 +5,14 @@ import { hiddenWalls, LOOK_LONG_SIDE, STYLE_3D } from "@fm/editor";
 import { drawing, FIXTURE_DIR, index, yawOf } from "./fixture-pictures";
 import { pngPixels, rgb } from "./pictures";
 
-// The frozen painter pictures (real3d step 01, real3d.13, AC-16): what raster3d is held to once the painter is gone.
+// The frozen painter pictures (real3d.13, AC-16): what raster3d is held to once the painter is gone.
 
 describe("frozen painter fixtures", () => {
   it("cover the studio at every state and turn, the kinds sheet and three random drawings", () => {
     const studio = index.pictures.filter((p) => p.drawing === "studio");
     expect(studio.length).toBe(8);
     expect(new Set(index.pictures.map((p) => p.drawing))).toEqual(new Set(["studio", "kinds", "random1", "random2", "random3"]));
-    // Frozen before the seed went on wheels (surroundings step 13): the fixture keeps None, so its pictures stay as frozen.
+    // Frozen before the seed went on wheels: the fixture keeps None, so its pictures stay as frozen.
     expect(surroundingsOf(drawing("studio"))).toBeNull();
   });
 

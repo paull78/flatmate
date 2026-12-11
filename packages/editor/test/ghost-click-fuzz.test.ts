@@ -1,27 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { OBJECT_KINDS, lowerable, type Command, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
-import type { ObjectGhost } from "../src/tools/types";
 import { nichesDoc, roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { ghost } from "./scene-readers";
+import { rng } from "./numbers";
 
-// The ghost is the click (principle 1; sizing step 04, sizing.04): whatever way a new piece is sized, by a typed size
+// The ghost is the click (principle 1, sizing.04): whatever way a new piece is sized, by a typed size
 // or a drawn footprint, a green ghost is placed and a red one isn't. roomDoc is 6 × 4 (inner faces x 0.1–5.9,
 // y 0.1–3.9); nichesDoc has a wardrobe niche and a bed alcove. Zoom 80: 4 px is 0.05 m.
 
-const ghost = (shell: FakeShell): ObjectGhost | null => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
 const placedCount = (shell: FakeShell): number => Object.keys(shell.doc().placements).length;
-
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 describe("an `L` piece sized while placing (AC-14)", () => {
   it("AC-14: a Corner sofa drawn 0.80 × 0.80, and one typed 0.80 × 0.80: the ghost is green and the click places it", () => {
@@ -106,7 +95,7 @@ describe("fuzz: the ghost is the click, however a new piece is sized", () => {
   });
 });
 
-describe("fuzz: the ghost is the click with a typed height (sizing step 06)", () => {
+describe("fuzz: the ghost is the click with a typed height", () => {
   it("200 seeded cases over the kinds that may be lowered, under a loft or in the open, clicked or drawn", () => {
     const rand = rng(43);
     const pickOf = <T,>(xs: readonly T[]): T => {
@@ -158,7 +147,7 @@ describe("fuzz: the ghost is the click with a typed height (sizing step 06)", ()
   });
 });
 
-describe("fuzz: the ghost is the click with R turns while drawing (sizing step 10)", () => {
+describe("fuzz: the ghost is the click with R turns while drawing", () => {
   it("200 seeded drawn cases over every placeable kind but sets, with 0 to 3 turns, in two rooms", () => {
     const rand = rng(47);
     const pickOf = <T,>(xs: readonly T[]): T => {

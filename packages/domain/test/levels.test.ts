@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { shown } from "../src/format";
-import { CEILING_ID, type Document } from "../src/model";
+import { type Document } from "../src/model";
 import { deckUnder, deckView } from "../src/queries/decks";
 import { cutAt, deckRelationAt, hiddenAt, isFloor, levelDeckAt, levelHeight, levelOf, levels, relationAt, } from "../src/queries/levels";
 import { tinyHouse, withDeck } from "./helpers";
+import { withCeiling } from "./roof-kit";
 
 // Levels are the floor plus each distinct deck top at or above the floor's cut, grouped to the millimetre (levels.02);
 // the cut at a level is today's rule with the level as its base (levels.03).
 
-const withCeiling = (doc: Document, height: number): Document => ({ ...doc, ceilings: { [CEILING_ID]: { id: CEILING_ID, height } } });
 const house = tinyHouse();
 const platform = (doc: Document, top = 0.45): Document => withDeck(doc, { id: "D1", at: [1, 1], name: "Platform", top });
 const loft = (doc: Document, id: string, top = 2.15, name = "Loft"): Document =>
@@ -131,19 +130,13 @@ describe("levelDeckAt: the deck of a level under a point", () => {
   });
 });
 
-describe("shown and levelHeight", () => {
-  it("round halves away from zero after dropping float noise, where toFixed(2) rounds the float down", () => {
-    expect((2.675).toFixed(2)).toBe("2.67"); // the float is 2.67499…: the loft's cut under the studio's 3.20 ceiling
-    expect(shown(2.675)).toBe("2.68");
-    expect((2.15 + 0.175).toFixed(2)).toBe("2.32"); // an unrounded sum, 2.32499…
-    expect(shown(2.15 + 0.175)).toBe("2.33");
-    expect(shown(2.325)).toBe("2.33");
-    expect(shown(1.2)).toBe("1.20");
-    expect(shown(1.104)).toBe("1.10");
+describe("levelHeight", () => {
+  it("shows a level's height signed, rounded as shown() rounds (format.test.ts)", () => {
     const [floor, upper] = levels(loft(house, "D2"));
     expect(floor && levelHeight(floor)).toBe("0.00");
     expect(upper && levelHeight(upper)).toBe("+2.15");
-    // A strip row at a half reads as every number does (cleanup M3 review): toFixed gave "+2.67".
-    if (upper) expect(levelHeight({ ...upper, height: 2.675 })).toBe("+2.68");
+    // A strip row at a half reads as every number does (cleanup M3 review): toFixed gave "+2.67", the loft's cut under
+    // the studio's 3.20 ceiling.
+    expect(upper && levelHeight({ ...upper, height: 2.675 })).toBe("+2.68");
   });
 });

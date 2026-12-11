@@ -33,6 +33,7 @@ export type PieceItem = {
   riser?: number; // a stair's target riser, read by its treads (riser.01)
   options?: ObjectOptions;
   arms?: Arms;
+  colour?: string; // the object's colour, drawn on its material's parts (colours.02)
   handrails?: readonly Handrail[];
   spiralRails?: SpiralRails;
   stemCap?: true; // the stem rises through the roof and ends in a cap (chimney.05): a smoke way with the roof drawn
@@ -43,12 +44,13 @@ export type PieceItem = {
 export const stepsFrom = (item: PieceItem): number => item.base ?? item.bottom;
 /**
  * A door or window in a wall (heights.69): its span on the wall's centre line in a → b order, the wall's thickness, and
- * its range from the domain's `openingRange` (fixed heights until openings store a sill and a head). `glass` for a
+ * its range from the domain's `openingRange` (its sill and its highest point). `glass` for a
  * window, which a section draws in its own ink. `kind`, `glazed`, the domain's `hinge`, on the wall's face on the
  * opening side, and the plan's `parked` box say what stands in it (`opening-faces.ts`).
  */
 /** `floor`: a door's span floor (thresholds.01), its room's finish colour and pattern; null for a window or a plain floor. */
-export type Opening3d = { start: Point; end: Point; thickness: number; bottom: number; top: number; glass: boolean; floor: DeckFloor | null; kind: OpeningKind; glazed: boolean; hinge: Point; parked: readonly Point[]; dressing?: Dressing3d };
+/** `head`: a To ceiling window's top on the wall's centre line, start → end, absolute; absent when level (gablewin.15). */
+export type Opening3d = { start: Point; end: Point; thickness: number; bottom: number; top: number; glass: boolean; floor: DeckFloor | null; kind: OpeningKind; glazed: boolean; hinge: Point; parked: readonly Point[]; dressing?: Dressing3d; head?: readonly Point3[] };
 /**
  * A window's dressing (hangings.04), heights absolute: the shutter box's plan quad, and the sheer's line on the plan
  * (`out` its room side), each absent when the window has none.
@@ -68,7 +70,12 @@ export type WallCap = { ring: Ring; bottom: number };
  * A wall: its outline and range, openings, caps and the roof planes it is clipped under; `left`, the unit normal of its
  * left side seen from joint a, and `sides`, its finishes with the Finishes switch on, else null (surfaces step 03).
  */
-export type WallItem = { item: "wall"; wall: string; outline: Ring; bottom: number; top: number; full: boolean; openings: readonly Opening3d[]; caps: readonly WallCap[]; planes: readonly Plane[] | null; left: Point; sides: WallSides | null };
+export type WallItem = { item: "wall"; wall: string; outline: Ring; bottom: number; top: number; full: boolean; openings: readonly Opening3d[]; caps: readonly WallCap[]; planes: readonly Plane[] | null; left: Point; sides: WallSides | null; raised?: readonly Raised[] };
+/**
+ * A dormer's rectangle (a convex ring) and its plane, over which a full wall's ceiling is raised (dormers.12); `cheeks`
+ * when the roof is drawn, its cheeks standing where the wall's top steps up, so the wall draws no step there.
+ */
+export type Raised = { ring: readonly Point[]; plane: Plane; cheeks: boolean };
 /** A joint of a floor's pattern on the plan, in its own colour (finishes.12). */
 export type FloorLine = { a: Point; b: Point; color: string };
 /** A filled shape of a floor's pattern on the plan (cement tiles' centres and corners), in its own colour (shown.04). */
@@ -126,7 +133,7 @@ export type Bounds3 = { min: Point; max: Point; top: number; bottom?: number; pu
  * cleared to; both absent with none, and then the palette's background (STYLE_3D) clears it. `trailer`: the faces under
  * a house on wheels (`trailerFaces`), drawn with the house's; absent otherwise.
  */
-export type View3d = { items: readonly Item3d[]; bounds: Bounds3; hidden: ReadonlySet<string>; ground?: readonly Face3d[]; background?: string; trailer?: readonly Face3d[]; roof?: readonly Face3d[] };
+export type View3d = { items: readonly Item3d[]; bounds: Bounds3; hidden: ReadonlySet<string>; ground?: readonly Face3d[]; background?: string; trailer?: readonly Face3d[]; roof?: readonly Face3d[]; structure?: readonly Face3d[] };
 /**
  * What the shell's 3D panel draws: the scene, the camera's view and the panel's size (heights.18, camera3d.16). The scene
  * keeps its identity while only the view changes, so a renderer builds its triangles once per scene (real3d.11).

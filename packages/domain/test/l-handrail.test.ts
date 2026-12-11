@@ -1,26 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { unwrap } from "@fm/protocol";
-import { emptyDocument, execute, rectangleRoom, validateDocument, type Command, type Document } from "../src";
+import { execute, validateDocument, type Command, type Document } from "../src";
 import { applyPatch, invertPatch } from "../src/patch";
+import { room } from "./handrail-kit";
+import { LOFT } from "./helpers";
 
 // An L keeps one handrail value (AC-13, guards.33): setStair's handrail on either flight sets both, in one command, so
 // one undo restores both. The flights are found by the links that make the L: the lower one reaches its landing, the
 // upper one starts at it. The 8 × 6 room's loft is at x 0.1–2.1, y 1.5–4.5, top 2.15; the L's upper flight has its back
 // on the loft's edge at (2.1, 3).
 
-const LOFT = "l/k0";
 const UPPER = "ps/s0/o0";
 const LOWER = "ps/s1/o0";
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) doc = unwrap(execute(doc, c)).doc;
-  return doc;
-};
-const room = (...more: Command[]): Document => build(
-  ...rectangleRoom({ x: 0, y: 0 }, 8, 6, "c"), { type: "setCeiling", height: 3.05 },
-  { type: "addDeck", opId: "l", preset: "loft", at: { x: 1.1, y: 3 }, w: 2, d: 3 },
-  ...more,
-);
 const ell: Command = { type: "placeStair", opId: "ps", state: "s0", kind: "stair", surface: null, deck: LOFT, at: { x: 2.1, y: 3 }, shape: "l-right" };
 /** Each flight's rail when both its sides agree (edges.06), else both. */
 const handrails = (doc: Document, ...ids: string[]): unknown[] => ids.map((id) => {

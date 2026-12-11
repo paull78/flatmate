@@ -3,16 +3,13 @@ import { kindOf } from "@fm/domain";
 import { furnitureSymbol, objectLook } from "../src/view/furniture";
 import { vanityBasins } from "../src/view/piece-counts";
 import { PALETTE_KINDS } from "../src/view/palette";
-import type { Primitive } from "../src/view/scene-types";
 import { appearanceOf } from "../src/view3d/parts";
+import { arcs, fullCircle } from "./scene-readers";
 
 // The vanity unit (symbols AC-07, AC-08): a cabinet with one centred basin, or two from 1.40 m wide, the same count in 3D.
 
-type Arc = Extract<Primitive, { kind: "arc" }>;
-const arcs = (ps: readonly Primitive[]): Arc[] => ps.flatMap((p) => (p.kind === "arc" ? [p] : []));
-const full = (a: Arc) => Math.abs(a.to - a.from - 2 * Math.PI) < 1e-12;
 const detail = (w: number) => objectLook("vanityUnit", "standard", w, 0.5, { line: "L", frontPx: 1, detail: "D" }).filter((p) => p.color === "D");
-const drains = (w: number) => arcs(detail(w)).filter(full);
+const drains = (w: number) => arcs(detail(w)).filter(fullCircle);
 const bowls = (w: number) => appearanceOf("vanityUnit")("standard", w, 0.5, 1.05).flatMap((p) => p.panels ?? []).filter((q) => q.normal === "+z" && q.slot === "metal");
 
 describe("the vanity unit", () => {

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { placementCentre, type Command, type Document } from "@fm/domain";
-import { roomDoc, withCommands } from "./builders";
+import { roomDoc } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { shellWith } from "./kit";
 
 // `R` while dragging (AC-01): it turns what is being dragged 90° counter-clockwise, as it turns a ghost; the drop lands
 // turned, in one undo. A group turns about its box's centre. The room's faces are x 0.1–5.9, y 0.1–3.9.
 
 const box = (opId: string, x: number, y: number): Command => ({ type: "placeObject", opId, state: "s0", object: { kind: "block", size: { w: 1, d: 0.4 } }, at: { x, y }, rotation: 0, deck: null });
-const shellWith = (...cmds: Command[]): FakeShell => FakeShell.withDocument(withCommands(roomDoc(), ...cmds));
 const placement = (d: Document, op: string) => {
   const p = Object.values(d.placements).find((q) => q.object === `${op}/o0`);
   if (!p) throw new Error(`no ${op}`);

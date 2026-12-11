@@ -26,7 +26,7 @@ describe("Properties controls (ux-polish item 6)", () => {
     down(thickness);
     expect(stepped).toEqual(["1.61", "0.15"]);
     const number = renderToStaticMarkup(<NumberField field={width} disabled={false} onSet={() => {}} />);
-    expect(number).toMatch(/class="fm-control"[^>]*>.*<span class="fm-unit">m<\/span>/);
+    expect(number).toMatch(/class="fm-control"[^>]*>.*<span class="fm-unit" title="m">m<\/span>/);
   });
 
   it("Segmented shows its options' text (the opening kinds have their own picker, openkinds.07)", () => {

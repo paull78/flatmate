@@ -2,7 +2,7 @@ import { MAX_UNDERLAY_DATA_CHARS } from "@fm/protocol";
 import { encode } from "jpeg-js";
 import { svgToPixels } from "../src/rasterise";
 
-// Test pictures (import steps 01, 08): real JPEGs, because resvg does not sniff types and the drawing stores JPEG only.
+// Test pictures (08): real JPEGs, because resvg does not sniff types and the drawing stores JPEG only.
 
 /**
  * look's test quadrants (AC-08): TL black, TR red, BL green, BR light yellow, each pair at least 45 luma apart under
@@ -66,7 +66,7 @@ const noisy = new Map<number, Uint8Array>();
 
 /**
  * look's worst case (AC-14): a 2000 × 1500 JPEG of QUADRANTS under seeded grain at the largest amplitude, in steps of
- * 8, whose base64 fits MAX_UNDERLAY_DATA_CHARS at q60 (step 01's search). Cached per seed: each encode costs ~0.3 s.
+ * 8, whose base64 fits MAX_UNDERLAY_DATA_CHARS at q60 (found by search). Cached per seed: each encode costs ~0.3 s.
  */
 export function noisyJpeg(seed: number): Uint8Array {
   const cached = noisy.get(seed);
@@ -90,3 +90,6 @@ export function pngPixels(png: Uint8Array): { width: number; height: number; pix
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><image href="${href}" width="${w}" height="${h}"/></svg>`;
   return svgToPixels(svg, Math.max(w, h));
 }
+
+/** A 400 × 300 JPEG of QUADRANTS at quality 90, base64. */
+export const QUADRANT_DATA = Buffer.from(quadrantJpeg(400, 300, QUADRANTS, 90)).toString("base64");

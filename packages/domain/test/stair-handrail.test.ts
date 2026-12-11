@@ -1,38 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { isRecord, parseStoredDocument, unwrap } from "@fm/protocol";
-import {
-  emptyDocument, execute, flightHandrails, fromStored, rectangleRoom, spiralRails, toStored, type Command, type Document, type LayoutObject,
-} from "../src";
+import { execute, flightHandrails, fromStored, spiralRails, toStored, type Command, type Document, type LayoutObject } from "../src";
 import { deserialize, serialize, upgradeStored } from "../src/serialize";
 import { pitchLineOf } from "../src/queries/underside";
+import { LOFT } from "./helpers";
+import { STAIR, room, place, object, free } from "./handrail-kit";
 
 // A stair's handrail setting (AC-13, guards.28): Railing or Glass, stored on a stair that has rails, chosen once when it's
 // placed from the deck it reaches and kept. The 8 × 6 room's loft is at x 0.1–2.1, y 1.5–4.5, top 2.15; a stair's back
 // edge on its edge at (2.1, 3) runs +x.
 
-const LOFT = "l/k0";
-const STAIR = "ps/s0/o0";
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) {
-    const r = execute(doc, c);
-    if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-    doc = r.value.doc;
-  }
-  return doc;
-};
-const room = (...more: Command[]): Document => build(
-  ...rectangleRoom({ x: 0, y: 0 }, 8, 6, "c"), { type: "setCeiling", height: 3.05 },
-  { type: "addDeck", opId: "l", preset: "loft", at: { x: 1.1, y: 3 }, w: 2, d: 3 },
-  ...more,
-);
 const guard = (g: "railing" | "glass" | "none"): Command => ({ type: "setDeck", deckId: LOFT, guard: g });
-const place = (kind = "stair", shape: "straight" | "l-right" = "straight"): Command => ({ type: "placeStair", opId: "ps", state: "s0", kind, surface: null, deck: LOFT, at: { x: 2.1, y: 3 }, shape });
-const object = (doc: Document, id = STAIR): LayoutObject => {
-  const o = doc.objects[id];
-  if (!o) throw new Error(`no ${id}`);
-  return o;
-};
 /** A spiral's one rail; a flight's when both sides agree, else both (edges.06). */
 const handrailOf = (doc: Document, id = STAIR): unknown => {
   const o = object(doc, id);
@@ -44,7 +22,6 @@ const refusal = (doc: Document, cmd: Command): string => {
   return r.ok ? "" : r.error.message;
 };
 /** A free stair in the room's open floor, reaching nothing. */
-const free: Command = { type: "placeObject", opId: "f", state: "s0", object: { kind: "stair", size: { w: 0.9, d: 2 } }, at: { x: 6, y: 5.8 }, rotation: 0, deck: null };
 
 describe("chosen once when it's placed", () => {
   it.each([["glass", "glass"], ["railing", "railing"], ["none", "railing"]] as const)("on a %s loft a stair starts %s", (g, want) => {

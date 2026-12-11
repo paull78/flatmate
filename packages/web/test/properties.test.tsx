@@ -150,6 +150,22 @@ describe("PropertiesPanel sections and controls (ux-polish item 6)", () => {
     expect(sent).toEqual([{ type: "setField", fieldId: "glazed", value: "false" }]);
   });
 
+  it("a read-only switch renders as a disabled switch, its reason under it", () => {
+    const wall: ViewModel["properties"] = {
+      kind: "wall",
+      fields: [
+        { id: "toCeiling", label: "To ceiling", section: "Wall", value: "true", unit: null, readOnly: true, toggle: true },
+        { id: "toCeiling.reason", label: "", section: "Wall", value: "A half wall must be at least 0.10 m high", unit: null, readOnly: true, hint: true },
+      ],
+    };
+    const html = renderToStaticMarkup(<PropertiesPanel view={viewFixture({ properties: wall })} send={() => {}} />);
+    const tag = /<button[^>]*data-field-id="toCeiling"[^>]*>/.exec(html)?.[0] ?? "";
+    expect(tag).toContain('role="switch"');
+    expect(tag).toContain("disabled");
+    expect(html).toContain("A half wall must be at least 0.10 m high");
+    expect(html).not.toMatch(/<input[^>]*data-field-id="toCeiling"/);
+  });
+
   it("disables every control when the drawing cannot be edited", () => {
     const view = viewFixture({ properties: murphy, project: { name: "x", status: "saved", dirty: false, canEdit: false, canSaveFile: false } });
     const tree = render(view, []);
@@ -477,7 +493,7 @@ describe("Underlay section (import.06)", () => {
     expect(part(tree(none), "underlay-toggle")?.["disabled"]).toBe(true);
   });
 
-  it("the line shows only under a GPU renderer, WebGL or WebGPU (webgpu gate M2)", () => {
+  it("the line shows only under a GPU renderer, WebGL or WebGPU", () => {
     const line = "The underlay shows with Canvas2D";
     expect(markup(shown, { renderer: "webgl" })).toContain(line);
     expect(markup(shown, { renderer: "webgpu" })).toContain(line);

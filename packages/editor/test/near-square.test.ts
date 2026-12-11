@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, unwrap, type Command, type Document } from "@fm/domain";
+import { emptyDocument, type Document } from "@fm/domain";
 import { squared } from "../src/snapping/near-square";
 import { jointAt, pointOf, roomDoc, wallDoc } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { wallCommand, fromEmpty } from "./kit";
 
-// Step 20 (straight.10, .19): near-square lands square. At 80 px/m the aligned snap already catches anything within
+// straight.10, .19: near-square lands square. At 80 px/m the aligned snap already catches anything within
 // 10 px (0.125 m) of another joint's line, so these fixtures use walls long enough that 1° is more than that: an 8 m
 // wall 0.13 m off is 0.93°, out of the aligned snap's reach and inside near-square's. The snap step is 1 cm.
 
-const wall = (opId: string, from: [number, number], to: [number, number]): Command => ({ type: "addWall", opId, from: { at: { x: from[0], y: from[1] } }, to: { at: { x: to[0], y: to[1] } } });
-const docOf = (...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, emptyDocument());
 function fine(doc: Document): FakeShell {
   const shell = FakeShell.withDocument(doc);
   shell.ui({ type: "setSnapStep", step: 0.01 });
@@ -35,7 +34,7 @@ describe("near-square lands square", () => {
   });
 
   it("drawing from one existing joint to another 0.5° off keeps both joints (an endpoint snap is never changed)", () => {
-    const doc = docOf(wall("a", [0, 0], [0, 2]), wall("b", [4, 0.03], [4, 2]));
+    const doc = fromEmpty(wallCommand("a", [0, 0], [0, 2]), wallCommand("b", [4, 0.03], [4, 2]));
     const shell = fine(doc);
     shell.key("w");
     shell.click({ x: 0, y: 0 });
@@ -63,7 +62,7 @@ describe("near-square lands square", () => {
   });
 
   it("a straight-joint slide is not squared: it stays on its line", () => {
-    const doc = docOf(wall("a", [0, 0], [3, 0.02]), wall("b", [3, 0.02], [6, 0.04]));
+    const doc = fromEmpty(wallCommand("a", [0, 0], [3, 0.02]), wallCommand("b", [3, 0.02], [6, 0.04]));
     const shell = fine(doc);
     shell.drag({ x: 3, y: 0.02 }, { x: 3.6, y: 0.02 });
     const p = pointOf(shell.doc(), jointAt(doc, { x: 3, y: 0.02 }));

@@ -7,6 +7,8 @@ import { handles } from "../src/view/handles";
 import { zoneChips } from "../src/view/zone-chips";
 import { localState, roomDoc, withCommands } from "./builders";
 import { FakeHost, FakeShell } from "./fake-shell";
+import { cornerDesk } from "./kit";
+import { zoneHandles } from "./scene-readers";
 
 // An `L` piece's front zone handles (catalog.11, .13; AC-04), at 80 px/m. A corner desk, arms 0.60, zone 0.80, in
 // footprint space (x −w/2…w/2, y −d front … 0 back), the inner corner at (−w/2 + 0.6, −0.6):
@@ -19,7 +21,6 @@ import { FakeHost, FakeShell } from "./fake-shell";
 
 const ZOOM = 80;
 const K: EntityRef = { table: "placements", id: "k/p0" };
-const place = (at: Point, rotation: number): Command => ({ type: "placeObject", deck: null, opId: "k", state: "s0", object: { kind: "cornerDesk" }, at, rotation });
 const BIG: Command = { type: "setObjectSize", objectId: "k/o0", w: 2.4, d: { standard: 2 } };
 const near = (p: Point) => ({ x: expect.closeTo(p.x, 9), y: expect.closeTo(p.y, 9) });
 
@@ -27,7 +28,6 @@ function selecting(doc: Document): EditorState {
   const s = localState(new FakeHost(), doc);
   return { ...s, selection: [K], camera: { ...s.camera, zoom: ZOOM } };
 }
-const zoneHandles = (state: EditorState, doc: Document) => handles(state, doc).filter((h) => h.kind === "zoneDepth" || h.kind === "zoneEnd");
 /** Footprint-space points and directions of the desk anchored at `at`, turned `rotation`, in the world. */
 const frame = (at: Point, rotation: number) => ({
   world: (x: number, y: number): Point => near(rotateAbout({ x: at.x + x, y: at.y + y }, at, rotation)),
@@ -39,7 +39,7 @@ describe("an L piece's front zone handles (AC-04)", () => {
     [0, { x: 3, y: 3.9 }], // x 1.8–4.2, y 1.9–3.9
     [90, { x: 0.1, y: 2 }], // its back on the left wall: x 0.1–2.1, y 0.8–3.2
   ])("2.40 × 2.00 at %i°: a depth handle on each strip's visible outer line, an end handle at each far end, the × beyond the back one", (rotation, at) => {
-    const doc = withCommands(roomDoc(), place(at, rotation), BIG);
+    const doc = withCommands(roomDoc(), cornerDesk(at, rotation), BIG);
     const { world, dir } = frame(at, rotation);
     const state = selecting(doc);
     expect(zoneHandles(state, doc)).toEqual([
@@ -55,7 +55,7 @@ describe("an L piece's front zone handles (AC-04)", () => {
   });
 
   it("1.60 × 1.20: the left strip lies inside the back strip: one depth handle and the back strip's end handle", () => {
-    const doc = withCommands(roomDoc(), place({ x: 3, y: 3.9 }, 0));
+    const doc = withCommands(roomDoc(), cornerDesk({ x: 3, y: 3.9 }, 0));
     const { world, dir } = frame({ x: 3, y: 3.9 }, 0);
     const state = selecting(doc);
     expect(zoneHandles(state, doc)).toEqual([
@@ -70,7 +70,7 @@ describe("an L piece's front zone handles (AC-04)", () => {
     // 100 px/m the × sits 26 px out from the back inner edge (y 3.04), level with the left arm grip at (3.25, 3.04);
     // the middle of the back strip's outer line is only 5 px along, so the × goes 16 px along, to x 3.41.
     const doc = withCommands(
-      roomDoc(), place({ x: 3, y: 3.9 }, 0),
+      roomDoc(), cornerDesk({ x: 3, y: 3.9 }, 0),
       { type: "setObjectSize", objectId: "k/o0", w: 0.7, d: { standard: 1.12 } },
       { type: "setZoneExtent", placementId: "k/p0", side: "front", extent: { depth: 0.1, start: 0.42, end: 0 } },
     );
@@ -85,7 +85,7 @@ describe("an L piece's front zone handles (AC-04)", () => {
 describe("dragging an L piece's zone handles (AC-04)", () => {
   /** The 2.40 × 2.00 desk at (3, 3.9), selected by a click on its back arm. */
   function selected(...more: Command[]): FakeShell {
-    const shell = FakeShell.withDocument(withCommands(roomDoc(), place({ x: 3, y: 3.9 }, 0), BIG, ...more));
+    const shell = FakeShell.withDocument(withCommands(roomDoc(), cornerDesk({ x: 3, y: 3.9 }, 0), BIG, ...more));
     shell.state = { ...shell.state, camera: { ...shell.state.camera, zoom: ZOOM } };
     shell.click({ x: 3, y: 3.6 });
     return shell;

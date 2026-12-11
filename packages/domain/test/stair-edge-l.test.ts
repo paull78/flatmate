@@ -4,7 +4,7 @@ import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import { distanceToSegment } from "../src/geometry";
 import { kindConfigs, stairRuleOf } from "../src/kinds";
-import { emptyDocument, type Document, type Placement, sameGuards } from "../src/model";
+import { emptyDocument, type Document, sameGuards } from "../src/model";
 import { applyPatch, invertPatch } from "../src/patch";
 import { deckView } from "../src/queries/decks";
 import { STAIR_LANDING, stairEdges, stairOnEdge, type StairFlight, type StairParts, type StairRequest } from "../src/queries/stair-edge";
@@ -14,7 +14,7 @@ import { placementRange } from "../src/queries/vertical";
 import { rectangleRoom } from "../src/scripts";
 import { STAIR_RULES } from "../src/stairs";
 import { validateDocument } from "../src/validate";
-import { deepFreeze } from "./helpers";
+import { deepFreeze, runAll, copiesOf } from "./helpers";
 
 // The L on a deck's edge (AC-05, AC-08, stairdraw.04, .05, .09, spec "The L"): an upper flight with its back on the
 // edge, a solid square landing at its foot and a lower flight turning off the landing's side, placed in one patch.
@@ -26,12 +26,10 @@ import { deepFreeze } from "./helpers";
 //  │ UP ►│LAND │                  lower flight: x 2.692–4.05, its back on the landing's left edge, 6 risers
 //  └─────┴─────┘
 
-const run = (doc: Document, cmds: readonly Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
-
 /** The sample room of stair-edge.test.ts: inner x 0.47–5.47, y 0.31–5.31, ceiling 3.20, a loft at +2.15 top right. */
 const LOFT = "loft/k0";
 const room = (top = 2.15): Document =>
-  run(emptyDocument(), [
+  runAll(emptyDocument(), [
     ...rectangleRoom({ x: 0.37, y: 0.21 }, 5.2, 5.2, "r"),
     { type: "setCeiling", height: 3.2 },
     { type: "addDeck", opId: "loft", preset: "loft", at: { x: 4.42, y: 4.51 }, w: 2.1, d: 1.6, top, name: "Loft" },
@@ -41,7 +39,7 @@ const room = (top = 2.15): Document =>
 /** An off-grid 8.0 × 7.0 room (inner x 0.47–8.27, y 0.31–7.11) with a solid 2.00 × 1.40 deck at +1.60 turned 30°. */
 const DECK = "deck/k0";
 const turnedRoom = (): Document =>
-  run(emptyDocument(), [
+  runAll(emptyDocument(), [
     ...rectangleRoom({ x: 0.37, y: 0.21 }, 8, 7, "r"),
     { type: "setCeiling", height: 3.2 },
     { type: "addDeck", opId: "deck", preset: "platform", at: { x: 4.3, y: 3.9 }, w: 2, d: 1.4, rotation: 30, top: 1.6, name: "Deck" },
@@ -68,7 +66,6 @@ const flights = (parts: StairParts): [StairFlight, StairFlight] => {
   if (!upper || !lower || parts.flights.length !== 2) throw new Error("not an L");
   return [upper, lower];
 };
-const copies = (doc: Document, object: string): Placement[] => Object.values(doc.placements).filter((p) => p.object === object).sort((a, b) => (a.state < b.state ? -1 : 1));
 /** A placed flight's riser count, from where its steps begin (stairBase) to its top. */
 const risersOf = (doc: Document, placement: string): number => {
   const p = doc.placements[placement];
@@ -186,7 +183,7 @@ describe("stairOnEdge, the L (AC-05)", () => {
 
   it("an L too low for two flights of two risers each is refused tooLowToTurn", () => {
     // A 0.45 platform is 3 risers of a Stair (2 and 1) and 2 of a storage stair (1 and 1).
-    const doc = run(room(), [{ type: "addDeck", opId: "plat", preset: "platform", at: { x: 1.6, y: 1.5 }, w: 2, d: 1.4, name: "Platform" }]);
+    const doc = runAll(room(), [{ type: "addDeck", opId: "plat", preset: "platform", at: { x: 1.6, y: 1.5 }, w: 2, d: 1.4, name: "Platform" }]);
     for (const kind of ["stair", "storageStair"]) expect(stairOnEdge(doc, ask({ x: 2.6, y: 1.5 }, { kind, deck: "plat/k0" }))).toEqual({ ok: false, error: "tooLowToTurn" });
     expect(execute(doc, placeCmd("ps", { x: 2.6, y: 1.5 }, { deck: "plat/k0" }))).toMatchObject({ ok: false, error: { kind: "invalidInput", message: "Too low for an L: each flight needs two risers" } });
   });
@@ -209,7 +206,7 @@ describe("placeStair, the L (AC-05)", () => {
     expect(r.doc.objects["ps/s0/o0"]).toMatchObject({ kind: "stair", reaches: LOFT, startsAt: "ps/k0", h: { standard: 2.15 }, d: { standard: upper.d } });
     expect(r.doc.objects["ps/s1/o0"]).toMatchObject({ kind: "stair", reaches: "ps/k0", startsAt: null, h: { standard: 1.075 }, d: { standard: lower.d } });
     for (const [id, f] of [["ps/s0/o0", upper], ["ps/s1/o0", lower]] as const) {
-      expect(copies(r.doc, id).map((p) => ({ state: p.state, at: p.at, rotation: p.rotation, deck: p.deck }))).toEqual([
+      expect(copiesOf(r.doc, id).map((p) => ({ state: p.state, at: p.at, rotation: p.rotation, deck: p.deck }))).toEqual([
         { state: "n/s0", at: f.at, rotation: f.rotation, deck: null },
         { state: "s0", at: f.at, rotation: f.rotation, deck: null },
       ]);

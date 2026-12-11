@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { footprints, type Command, type Document } from "@fm/domain";
-import type { ObjectGhost } from "../src/tools/types";
 import { COLORS } from "../src/view/colors";
-import type { Primitive } from "../src/view/scene-types";
 import { clearRoomDoc, nichesDoc, roomDoc, studioDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { ghost, overlays } from "./scene-readers";
+import { rng } from "./numbers";
 
-const overlays = (shell: FakeShell): readonly Primitive[] => shell.scene().layers.find((l) => l.name === "overlays")?.primitives ?? [];
 /** The ghost footprints in the overlays: polygons in the ghost or the refused fill. */
 const ghosts = (shell: FakeShell, color: string = COLORS.ghostFill) =>
   overlays(shell).flatMap((p) => (p.kind === "polygon" && p.color === color ? [p.points] : []));
@@ -14,7 +13,6 @@ const centreOf = (q: readonly { x: number; y: number }[]) => ({ x: q.reduce((s, 
 
 const placements = (shell: FakeShell) => Object.values(shell.doc().placements);
 /** The Object tool's ghost, or null in another tool. */
-const ghost = (shell: FakeShell): ObjectGhost | null => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
 /** The Object tool's start angle, or null in another tool. */
 const startAngle = (shell: FakeShell): number | null => (shell.state.tool.name === "object" ? shell.state.tool.state.rotation : null);
 
@@ -609,13 +607,3 @@ describe("drawing a footprint (AC-05)", () => {
 });
 
 /** mulberry32, as packages/domain/test/helpers.ts `rng`: a failure reproduces from its seed. */
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}

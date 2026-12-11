@@ -3,7 +3,7 @@ import { emptyDocument, execute, unwrap, type Command, type Document } from "@fm
 import { FakeShell } from "./fake-shell";
 import { kinkedHouseDoc } from "./fixtures/kinked-house";
 
-// Step 14 (straight.05): a selected straight joint's Properties offers Join walls, the same as Delete; where the join
+// straight.05: a selected straight joint's Properties offers Join walls, the same as Delete; where the join
 // would be refused, the action is disabled with the reason under it; a corner offers none.
 
 /** A 6 × 4 room whose bottom wall is two pieces, B1 (0..3) and B2 (3..6), meeting at the straight joint S (3, 0). */

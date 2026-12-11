@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { camera3d, hiddenWalls, lookScene3d, lowestTilt, maxZoom, newell, sceneFaces, shellBounds, STYLE_3D, view3dItems, type Angles3d, type Bounds3, type Camera3d, type Camera3dView, type Face3d, type Point3 } from "@fm/editor";
+import { camera3d, hiddenWalls, lookScene3d, lowestTilt, maxZoom, newell, sceneFaces, shellBounds, structureFaces, STYLE_3D, view3dItems, type Angles3d, type Bounds3, type Camera3d, type Camera3dView, type Face3d, type Point3 } from "@fm/editor";
 import { roomDoc, withCommands } from "@fm/editor/testing";
 import { raster3d, triangles3d, view3dUniform } from "../src/index";
 
@@ -144,7 +144,7 @@ function check(label: string, faces: Face3d[], bounds: Bounds3, angles: Angles3d
 function scene(doc: ReturnType<typeof roomDoc>, yaw: number): { faces: Face3d[]; bounds: Bounds3 } {
   const bounds = shellBounds(doc);
   if (!bounds) throw new Error("no walls");
-  return { faces: sceneFaces({ items: view3dItems(doc, "s0", null, new Set(), false), hidden: hiddenWalls(doc, yaw) }), bounds };
+  return { faces: sceneFaces({ items: view3dItems(doc, "s0"), hidden: hiddenWalls(doc, yaw), structure: structureFaces(doc, STYLE_3D) }), bounds };
 }
 
 const place = (opId: string, kind: string, x: number, y: number, extra: Partial<Extract<Command, { type: "placeObject" }>> = {}): Command => ({ type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at: { x, y }, ...extra });
@@ -158,7 +158,14 @@ function drawings(): [string, ReturnType<typeof roomDoc>][] {
   const lShape = withCommands(roomDoc(), place("a", "wardrobe", 2, 3.6), place("b", "wardrobe", 3.6, 3.6, { rotation: 0 }), place("c", "drawers", 2.8, 2.6), place("e", "desk", 4.4, 1.2));
   const window = withCommands(roomDoc(), { type: "addWall", opId: "v", from: { at: { x: 3, y: 0 } }, to: { at: { x: 3, y: 4 } } },
     { type: "addOpening", opId: "vw", wall: "v/w0", kind: "window", offset: 1.5 }, place("p", "wardrobe", 4, 2.1, { rotation: 90 }), place("q", "bed", 1.4, 2.6));
-  return [["piece under a loft", loft], ["open stair over a box", stair], ["non-convex arrangement", lShape], ["divider with a window", window]];
+  const gable = withCommands(roomDoc(), { type: "setCeiling", shape: "gable", falls: "-y", height: 2.3, pitch: 35 });
+  const east = Object.values(gable.walls).find((w) => gable.joints[w.a]?.x === 6 && gable.joints[w.b]?.x === 6);
+  const ay = gable.joints[east?.a ?? ""]?.y ?? 0;
+  const toCeiling = withCommands(gable, { type: "addOpening", opId: "tw", wall: east?.id ?? "", kind: "window", offset: ay === 0 ? 1.4 : ay - 2.6, width: 1.2, sill: 0.9, head: "ceiling" });
+  const structure = withCommands(gable, { type: "setRoofStructure", structure: { purlins: 2, spacing: 0.6, colour: "wood", rafterWidth: 0.06, rafterDepth: 0.18, purlinWidth: 0.12, purlinDepth: 0.24, ridgeWidth: 0.12, ridgeDepth: 0.24 } }); // members against the walls' clipped tops
+  const hipped = withCommands(roomDoc(), { type: "setCeiling", shape: "gable", falls: "-y", height: 0.6, pitch: 35, ends: "hipStart" }, // hips and jacks stopped at the floor
+    { type: "setRoofStructure", structure: { purlins: 1, spacing: 0.6, colour: "dark", rafterWidth: 0.06, rafterDepth: 0.18, purlinWidth: 0.12, purlinDepth: 0.24, ridgeWidth: 0.12, ridgeDepth: 0.24 } });
+  return [["piece under a loft", loft], ["open stair over a box", stair], ["non-convex arrangement", lShape], ["divider with a window", window], ["To ceiling window on a gable end", toCeiling], ["a gable's structure", structure], ["a hipped structure under a low eave", hipped]];
 }
 
 describe("raster3d's depth against a ray caster (AC-09)", () => {
@@ -176,7 +183,7 @@ describe("raster3d's depth against a ray caster (AC-09)", () => {
       expect(wrong.slice(0, 8)).toEqual([]);
     }, 60_000);
 
-    it(`${label}: in perspective, every sample away from an edge shows the nearest face's colour (camera3d step 02)`, () => {
+    it(`${label}: in perspective, every sample away from an edge shows the nearest face's colour`, () => {
       const wrong: string[] = [];
       let checked = 0;
       const s0 = scene(doc, 225);
@@ -219,7 +226,7 @@ describe("raster3d's depth against a ray caster (AC-09)", () => {
     }, 60_000);
   }
 
-  it("a house on wheels, its ground and trailer, at tilt 10° (surroundings step 10)", () => {
+  it("a house on wheels, its ground and trailer, at tilt 10°", () => {
     // Low, where the deck's sides and the gap under the house show; on the sample room and on a big L, whose deck shows
     // past its walls in the notch and whose depth range is large. A deck top tied with the floor fails here; a thin
     // deck (2 cm) did not, so its 0.25 m is held by the trailer's own tests.

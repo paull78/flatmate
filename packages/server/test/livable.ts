@@ -2,10 +2,10 @@
 // every room reachable, no warnings, a person able to walk to every use zone (the clearance walk), and no piece over a window's glass (showcase.04). Test helpers only (samples.12): nothing outside the tests reads them. Each returns
 // its problems as sentences, empty when the drawing passes.
 import {
-  OPENING_KINDS, SEAT_BACK, ceilingHeight, deckRange, deckRing, diningTable, faceAt, fitShapes, footprintOf, hasGlass, kindOf, missingGuards, openingRange,
+  OPENING_KINDS, SEAT_BACK, fromBelowOf, ceilingHeight, deckRange, deckRing, diningTable, faceAt, fitShapes, footprintOf, hasGlass, kindOf, missingGuards, openingOutline, openingRange,
   placementCentre, placementRange, pointInPolygon, rangesOverlap, roundSetTable, stairRuleOf, swingZone, useZones, wallRange, zoneBlocks, zones,
 } from "@fm/domain";
-import type { Deck, Document, Opening, Placement, Range } from "@fm/domain";
+import type { Deck, Document, Opening, OutlinePoint, Placement, Range } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 
 /** How far past a wall's face a point is taken to lie in the room (or the outside) on that side. */
@@ -39,14 +39,30 @@ function entranceDoors(doc: Document): Opening[] {
   });
 }
 
-/** The rooms an entrance door opens into: the face keys on its inside (showcase AC-04). */
-export function entranceRooms(doc: Document): string[] {
-  return [...new Set(entranceDoors(doc).flatMap((o) => sidesOf(doc, o).filter((k): k is string => k !== null)))];
+/**
+ * Where a person steps off each stair from below on the floor, the way in from the storey under it (treefix.02): just
+ * past its back edge, its `at`, away from the well.
+ */
+function stairArrivals(doc: Document): Point[] {
+  return Object.values(doc.placements).flatMap((p) => {
+    const o = doc.objects[p.object];
+    const c = placementCentre(doc, p);
+    if (p.deck !== null || !o || fromBelowOf(o.kind) === null || !c) return [];
+    const len = Math.hypot(p.at.x - c.x, p.at.y - c.y) || 1;
+    return [{ x: p.at.x + ((p.at.x - c.x) / len) * STEP_IN, y: p.at.y + ((p.at.y - c.y) / len) * STEP_IN }];
+  });
 }
 
-/** AC-05: at least one door, of a door kind, in a wall with the outside on one side. */
+/** The rooms a way in leads into: an entrance door's inside, or where a stair from below arrives (showcase AC-04, treefix.02). */
+export function entranceRooms(doc: Document): string[] {
+  const doors = entranceDoors(doc).flatMap((o) => sidesOf(doc, o).filter((k): k is string => k !== null));
+  const stairs = stairArrivals(doc).flatMap((p) => faceAt(doc, p)?.key ?? []);
+  return [...new Set([...doors, ...stairs])];
+}
+
+/** AC-05: a way in: a door, of a door kind, in a wall with the outside on one side, or a stair from below (treefix.02). */
 export function entrances(doc: Document): string[] {
-  return entranceDoors(doc).length > 0 ? [] : ["No door in an outside wall"];
+  return entranceDoors(doc).length > 0 || stairArrivals(doc).length > 0 ? [] : ["No door in an outside wall"];
 }
 
 /** AC-06: in every layout, each deck is reached by a stair, ladder or steps linked to it. */
@@ -80,7 +96,7 @@ export function reachableRooms(doc: Document): string[] {
     links.get(r)?.add(l);
   }
   const reached = new Set<string>();
-  const queue = entranceDoors(doc).flatMap((o) => sidesOf(doc, o).filter((k): k is string => k !== null));
+  const queue = entranceRooms(doc);
   while (queue.length > 0) {
     const key = queue.pop();
     if (key === undefined || reached.has(key)) continue;
@@ -218,7 +234,7 @@ function levelsOf(doc: Document, state: string): Level[] {
   // Inside a doorway is inside no room: the floor is the rooms and the doorways between them.
   const doorways = Object.keys(doc.walls).flatMap((id) => wallAt(doc, id, 0).doorways);
   const onFloor = (p: Point): boolean => faceAt(doc, p) !== null || doorways.some((d) => pointInPolygon(p, d));
-  const floor: Level = { deck: null, surface: 0, inside: onFloor, starts: doorSteps(doc), obstacles: obstaclesAt(0, null) };
+  const floor: Level = { deck: null, surface: 0, inside: onFloor, starts: [...doorSteps(doc), ...stairArrivals(doc)], obstacles: obstaclesAt(0, null) };
   const decks = Object.values(doc.decks).filter((d) => ceilingHeight(doc) - d.top >= STAND).map((deck): Level => {
     const ring = deckRing(deck);
     const starts = placed.flatMap((p) => {
@@ -374,11 +390,38 @@ export function piecesOverGlass(doc: Document): string[] {
         const off = Math.min(...ring.map((q) => Math.abs((q.x - a.x) * uy - (q.y - a.y) * ux)));
         const near = off <= wall.thickness / 2 + OFF_GLASS + 1e-6;
         const spans = Math.max(...along) > o.offset + 1e-6 && Math.min(...along) < o.offset + o.width - 1e-6;
-        if (near && spans && rangesOverlap(range, glass)) found.push(`${doc.objects[p.object]?.name ?? p.object} over ${OPENING_KINDS[o.kind].label}`);
+        if (near && spans && rangesOverlap(range, glassOver(doc, o, glass, Math.min(...along), Math.max(...along)))) found.push(`${doc.objects[p.object]?.name ?? p.object} over ${OPENING_KINDS[o.kind].label}`);
       }
     }
   }
   return [...new Set(found)];
+}
+
+/**
+ * An opening's glass over the stretch t0–t1 along its wall: from its sill to the outline's highest top there, so a piece
+ * above a To ceiling window's low end is not in front of it (gablewin.19); a rectangle's is its whole range.
+ */
+function glassOver(doc: Document, o: Opening, glass: Range, t0: number, t1: number): Range {
+  const outline = o.head === "ceiling" ? openingOutline(doc, o.id) : null;
+  if (!outline) return glass;
+  const [start, end, ...rest] = outline; // the sill's two corners first, then the top from the end back to the start
+  // An end whose top met the sill collapsed into its corner (outlineTops): the corner is the top there.
+  const top = [...rest, ...(end && rest[0]?.t !== end.t ? [end] : []), ...(start && rest[rest.length - 1]?.t !== start.t ? [start] : [])];
+  const [a, b] = [Math.max(t0, o.offset), Math.min(t1, o.offset + o.width)];
+  const at = (t: number): number => topAt(top, t);
+  const inside = top.filter((p) => p.t > a && p.t < b).map((p) => p.h);
+  const highest = Math.max(at(a), at(b), ...inside);
+  return { bottom: glass.bottom, top: glass.bottom - o.sill + highest };
+}
+
+/** The outline's top at t, between its points (the sill where the top has collapsed into a corner). */
+function topAt(top: readonly OutlinePoint[], t: number): number {
+  const pts = [...top].sort((p, q) => p.t - q.t);
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [p, q] = [pts[i], pts[i + 1]];
+    if (p && q && t >= p.t - 1e-9 && t <= q.t + 1e-9) return q.t - p.t < 1e-9 ? Math.max(p.h, q.h) : p.h + ((q.h - p.h) * (t - p.t)) / (q.t - p.t);
+  }
+  return Math.max(...pts.map((p) => p.h));
 }
 
 /** A rectangle `depth` deep on each side of an opening's span, off the wall's faces: where a window's leaf can swing. */

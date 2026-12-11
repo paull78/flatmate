@@ -7,7 +7,7 @@ import { screen3d } from "./support/probe3d";
 import { SERVER } from "./support/server";
 import { deleteProjects } from "./support/stored";
 
-// The Lofts switch in the panel (camera3d.50, step 12, AC-10): with a loft, the 3D title bar shows it, pressed while the
+// The Lofts switch in the panel (camera3d.50, AC-10): with a loft, the 3D title bar shows it, pressed while the
 // lofts show; a click hides the loft, and the floor under it shows where its slab was.
 
 let project = "";

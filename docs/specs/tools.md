@@ -84,24 +84,24 @@ The Select press (`pressSelection` in `packages/editor/src/tools/press-selection
 - `Shift` toggles a piece or a wall: a `Shift` press adds it at once (so a `Shift` drag moves the group), a `Shift` click on a selected one takes it out.
 - A plain press on a group member keeps the group for a drag; a click leaves that piece alone selected.
 - A click on a selected wall's joint handle selects that joint.
-- **Box.** A press on empty canvas, a room's floor or tag, or a deck, hole, roof window or named area not selected alone, clears the selection at once (`Shift` keeps it). A release within 4 px selects that thing alone, even with `Shift`, or nothing on empty canvas. Past 4 px it draws a box, whose release selects the active layout's pieces and the walls lying wholly inside (`placementsInBox` in `packages/editor/src/tools/box-select.ts`; touching an edge counts). `Shift` adds them to a selection of walls and furniture.
+- **Box.** A press on empty canvas, a room's floor or tag, or a deck, hole, roof window, dormer or named area not selected alone, clears the selection at once (`Shift` keeps it). A release within 4 px selects that thing alone, even with `Shift`, or nothing on empty canvas. Past 4 px it draws a box, whose release selects the active layout's pieces and the walls lying wholly inside (`placementsInBox` in `packages/editor/src/tools/box-select.ts`; touching an edge counts). `Shift` adds them to a selection of walls and furniture.
 
 ### The hit list and click cycling
 
 `hitTest` in `packages/editor/src/tools/hit-test.ts` picks what a press reaches, among what the viewed level can select (`selectableAt`, [levels.md](levels.md)). The Select tool tries a wall's helper plates and a hole's gap plates before it. Then, in order:
 
-1. handles of the selection, within `HANDLE_HIT_PX` = 8: first a wall's joints, a piece's side, rotation and arm grips, the side grips of a deck, hole, roof window or named area, a section's end and far grips; then a piece's zone handles; then its zone chips;
+1. handles of the selection, within `HANDLE_HIT_PX` = 8: first a wall's joints, a piece's side, rotation and arm grips, the side grips of a deck, hole, roof window, dormer or named area, an opening's end grips, a section's end and far grips; then a piece's zone handles; then its zone chips;
 2. joints, within `HIT_TOLERANCE_PX` = 6;
 3. placed dimensions: the nearest line within the tolerance, or a press inside its text (lower ID on a tie);
 4. openings;
 5. walls; in the tolerance band outside a wall's body, a piece whose shape holds the point wins;
 6. section marks, then a named area's tag;
-7. pieces of the active layout, then a hole under them; a selected roof window under them holds the press;
-8. room tags, the selected named area's body, a roof window, a hole, a deck, a labelled floor.
+7. pieces of the active layout, then a roof window or dormer under them, then a hole under them; a selected roof window or dormer under them holds the press;
+8. room tags, the selected named area's body, a roof window, a dormer, a hole, a deck, a labelled floor.
 
 **An opening's hit area** is its span along its wall, and across, the wall body's half thickness plus the hit tolerance; it wins over its wall. Openings stacked on one stretch of wall share the point: the selected one stays the hit so a press can drag it, else the lowest by sill; a click on the selected one selects the next one up, and round.
 
-**Pieces** under the pointer are in click order: by bottom, lowest first, then by ID; seats and rugs later ([seating.md](seating.md)). A click on the one selected piece where others lie under it selects the next one, then the hole under them if any, then the first piece again.
+**Pieces** under the pointer are in click order: by bottom, lowest first, then by ID; seats and rugs later ([seating.md](seating.md)). A click on the one selected piece where others, a roof window, a dormer or a hole lie under it selects the next piece, then the roof window or dormer under them if any, then the hole under them if any, then the first piece again: the order the right-click list shows.
 
 **Holes and their deck.** A hole is reached only where no deck stands at the point: at the floor no deck at all, at an upper level none of the level's decks. So a click in a hole reaches the hole, never its deck; the deck is reached on its slab, and a deck standing in the hole (a platform, a stair's landing) takes the click there. A selected hole holds a press under pieces, so it can be dragged; a click on it with pieces over it goes back to the first piece. A press on a hole or deck not selected alone acts as floor: a click selects it, a drag draws a box.
 
@@ -127,6 +127,7 @@ Priorities, best first: endpoint (joints), midpoint (wall midpoints), perpendicu
 |---|---|---|---|
 | move a piece, a group or a duplicate's ghost | guides (10 px) | the delta on the step | the raw delta |
 | side grip | wall faces, then other pieces' faces (10 px) | the movement on the step | the cursor |
+| an opening's end grip | the wall's clear ends and other openings' ends on the wall, the nearest (10 px) | the width on the step | to the centimetre |
 | rotation grip | each wall within 0.15 m: its angle plus 0, 90, 180 or 270° (3°) | the nearest 15° | the nearest whole degree |
 
 A side grip keeps the size to the millimetre and within 0.02 to 10 m (`MIN_OBJECT_SIZE`, `MAX_OBJECT_SIZE`; `resizeTo` in `resize.ts`). A single piece being moved, placed or carried as a ghost takes wall contact first ([furniture.md](furniture.md)), and a seat the tuck snap ([seating.md](seating.md)). A group takes no wall contact and no touch to turn.
@@ -175,13 +176,14 @@ DimensionEnd = { joint, tx, ty }   anchored: unit direction from the joint to it
 
 ## Quick add
 
-A search field at the top of the furniture palette (`packages/web/src/panels/QuickAdd.tsx`, `quick-add.ts`) finds a kind or a set and arms the Object tool with it. `/`, Ctrl+K or ⌘K focuses it, unless a panel field or a typed value has the keys (`isQuickAddShortcut`); the editor's key map gives them no meaning. At most 8 rows show (`QUICK_ADD_ROWS`). Enter or a click sends `pickKind`, plus `pickPreset` for a preset row (`pickSet` for a set), and the field lets go of the focus.
+A search field at the top of the furniture palette (`packages/web/src/panels/QuickAdd.tsx`, `quick-add.ts`) finds a kind or a set and arms the Object tool with it. `/`, Ctrl+K or ⌘K focuses it, unless a panel field or a typed value has the keys (`isQuickAddShortcut`); the editor's key map gives them no meaning. At most 8 rows show (`QUICK_ADD_ROWS`). A row's name and preset detail take at most two lines, an ellipsis ending a longer one; the row's title holds the whole text. Enter or a click sends `pickKind`, plus `pickPreset` for a preset row (`pickSet` for a set), and the field lets go of the focus.
 
 **Matching** (`searchPalette` in `packages/editor/src/view/palette-search.ts`, pure). Case, accents and apostrophes are ignored, "160x200" is two numbers, every word must match in any order, and rows sort by their weakest word's tier, then palette order. Tiers, best first: the label's start, an alias, a preset's size in cm or label, the word inside a label or alias word (3+ characters), one typo from one (5+ characters; two typos from 9). At each tier a label beats an alias. Numbers match only preset sizes. Aliases are English synonyms per kind in `palette-aliases.ts`.
 
 ## Limits
 
 - Quick add: no palette at the cursor, no recent items, no search over tools, openings or commands.
+- The floating bar wraps on a narrow canvas: at 1280 × 720 with Properties open it takes two rows with Select and more with a tool's settings, as its controls stay full size. It wraps by groups, a wider gap between groups than inside one, and nothing spills past the canvas (`bar.spec.ts`, `floating-bar-row.spec.ts`).
 - Dimensions: no chained, baseline or angular ones, none to furniture or per layout, no moving an end, no typed or driving values. A free end goes stale when its face moves.
 
 ## At levels

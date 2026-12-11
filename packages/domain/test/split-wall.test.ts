@@ -1,27 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
-import { motifDefaults } from "../src/finishes";
-import type { Document } from "../src/model";
 import { openingGeometry } from "../src/queries/openings";
 import { sidesOf } from "../src/wall-sides";
-import { rectDoc, withOpening } from "./helpers";
+import { rectDoc, withOpening, refusal, run } from "./helpers";
+import { navy } from "./finishes-kit";
 
-// splitWall (step 12, spec M2 "Split"): a 6 × 4 room; W1 runs J1 (0, 0) → J2 (6, 0), its room face (left of a → b) from
+// splitWall (spec M2 "Split"): a 6 × 4 room; W1 runs J1 (0, 0) → J2 (6, 0), its room face (left of a → b) from
 // x 0.1 to 5.9. A split at 1.20 from the face's start lands at x 1.3.
 
 const split = (wallId: string, offset: number, opId = "s"): Command => ({ type: "splitWall", opId, wallId, offset });
-const navy = { ...motifDefaults("plain"), colour: "#2f3e57" };
-
-function run(doc: Document, cmd: Command): Document {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-}
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 
 describe("splitWall", () => {
   it("splits at the typed distance from the room face's start, both pieces copying the row (AC-12)", () => {

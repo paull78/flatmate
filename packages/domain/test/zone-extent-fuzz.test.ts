@@ -1,17 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { assertNever, unwrap, type Point } from "@fm/protocol";
-import {
-  MIN_ZONE_SIZE, OBJECT_KINDS, SIDE_IDS, SIDE_ZONE_KEYS, armsOf, clearanceWarnings, emptyDocument, execute, footprints, rectangleRoom, rotateAbout,
-  storedZone, useZones, zoneExtent, type Command, type Document, type Placement, type Side, type ZoneExtent,
-} from "../src";
+import { assertNever, type Point } from "@fm/protocol";
+import { MIN_ZONE_SIZE, OBJECT_KINDS, SIDE_IDS, SIDE_ZONE_KEYS, armsOf, clearanceWarnings, footprints, rectangleRoom, rotateAbout, storedZone, useZones, zoneExtent, type Document, type Placement, type Side, type ZoneExtent } from "../src";
+import { run, build } from "./helpers";
 
 // zoneExtent under random input (furnish.14, .20; AC-20, AC-21): a 20 × 20 room, one piece at (10, 10). Every
 // resolved zone stays inside its side, at least 0.10 m deep and long; stored numbers survive a resize or a change of
 // configuration; the drawn band is the resolved extent, its insets measured from the side's reference corner.
 
-const ok = (doc: Document, cmd: Command): Document => unwrap(execute(doc, cmd)).doc;
-const withCommands = (doc: Document, ...cmds: Command[]): Document => cmds.reduce(ok, doc);
-const room = rectangleRoom({ x: 0, y: 0 }, 20, 20).reduce(ok, emptyDocument());
+const room = build(...rectangleRoom({ x: 0, y: 0 }, 20, 20));
 const ALL_ON = { front: true, back: true, left: true, right: true };
 const ID = "x/p0";
 
@@ -91,7 +87,7 @@ function expectStrips(doc: Document, extent: ZoneExtent, label: string): void {
 }
 
 /** A bed 1.70 × 2.10 at (10, 10) turned `rotation`, its left zone stored as `left`, then sized w × d. */
-const bed = (left: ZoneExtent, d = 2.1, rotation = 0): Document => withCommands(
+const bed = (left: ZoneExtent, d = 2.1, rotation = 0): Document => run(
   room,
   { type: "placeObject", deck: null, opId: "x", state: "s0", object: { kind: "bed" }, at: { x: 10, y: 10 }, rotation },
   { type: "setZoneExtent", placementId: ID, side: "left", extent: left },
@@ -112,7 +108,7 @@ describe("zoneExtent under random input (furnish.20; AC-20, AC-21)", () => {
   });
 
   it("an extending table's zone stored while Extended stays as stored when Closed (AC-21)", () => {
-    const doc = withCommands(
+    const doc = run(
       room,
       { type: "placeObject", deck: null, opId: "x", state: "s0", object: { kind: "extendingTable" }, at: { x: 10, y: 10 }, config: "extended" },
       { type: "setZoneExtent", placementId: ID, side: "left", extent: { depth: 0.6, start: 0.2, end: 0.4 } },
@@ -166,7 +162,7 @@ describe("zoneExtent under random input (furnish.20; AC-20, AC-21)", () => {
       const next = pick(kind.configs);
       const label = `trial ${trial}: ${kind.id} ${config.id}→${next.id} ${rotation}° ${w}×${d}, ${side} {${depth}, ${start}, ${end}}`;
       const allD = (v: number) => Object.fromEntries(kind.configs.map((c) => [c.id, v]));
-      const build = (): Document => withCommands(
+      const build = (): Document => run(
         room,
         { type: "placeObject", deck: null, opId: "x", state: "s0", object: { kind: kind.id }, at: { x: 10, y: 10 }, rotation, config: config.id },
         { type: "setObjectSize", objectId: "x/o0", w: winder ? 2.9 : 3, d: allD(3) },

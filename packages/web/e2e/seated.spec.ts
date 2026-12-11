@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { clickAt, moveTo, type WorldPoint } from "./support/canvas";
-import { waitSaved } from "./support/app-driver";
+import { waitSaved, canvasOf } from "./support/app-driver";
 import { startMcp, type McpClient } from "./support/mcp-stdio";
 import { armedCards, pickCard } from "./support/palette";
 import { pieces } from "./support/pieces";
@@ -29,8 +29,6 @@ test.afterEach(async () => {
   projects = [];
   contexts = [];
 });
-
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 
 async function seeded(browser: Browser, renderer: string, seed: (claude: McpClient) => Promise<void>): Promise<{ page: Page; project: string }> {
   const project = `zz-seated-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;

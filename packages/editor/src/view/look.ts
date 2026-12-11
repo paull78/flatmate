@@ -1,4 +1,6 @@
 import { UNDERLAY_ID, orderedStates, underlayRect, type Box, type Document, shown } from "@fm/domain";
+import { warningsLayer } from "./objects-layer";
+import { useZoneMarks } from "./warnings";
 import type { Point } from "@fm/protocol";
 import { lookRulers } from "./look-rulers";
 import { markedBounds, planPicture } from "./picture";
@@ -58,12 +60,16 @@ export function lookPicture(doc: Document, region: Box | null, layout?: string):
   const zoom = LOOK_LONG_SIDE / Math.max(r.maxX - r.minX, r.maxY - r.minY);
   // One layout's pieces, stairs among them (mcp.03, in place of import.07's none); decks belong to every layout (decks.07).
   const shown = layout !== undefined && Object.hasOwn(doc.states, layout) ? doc.states[layout] : orderedStates(doc)[0];
-  const plan = planPicture(doc, floorView(doc, shown?.id ?? null), LOOK_STYLE, zoom, false); // LOOK_STYLE draws no floors (finishes.10)
+  const view = floorView(doc, shown?.id ?? null);
+  const plan = planPicture(doc, view, LOOK_STYLE, zoom, false); // LOOK_STYLE draws no floors (finishes.10)
+  // Blocked zones and swings as the app draws them, over the pieces, and their marks on top (toolsreview AC-07).
+  const warnings = warningsLayer(doc, view);
+  const marks = useZoneMarks(doc, view, zoom);
   const { grid, rulers } = lookRulers(r, zoom);
   const frame: LookFrame = { min: { x: r.minX, y: r.minY }, max: { x: r.maxX, y: r.maxY }, zoom, background: "#ffffff" };
   if (row && rect) frame.backdrop = { data: row.data, rect, fade: LOOK_FADE, grey: true };
   return {
-    primitives: [...grid, ...plan.ghosts, ...plan.decks, ...plan.objects, ...plan.overheads, ...plan.walls, ...plan.openings, ...plan.roof, ...plan.deckLabels, ...plan.tags, ...plan.dimensions, ...plan.marks, ...rulers],
+    primitives: [...grid, ...plan.ghosts, ...plan.decks, ...plan.objects, ...plan.overheads, ...warnings, ...plan.walls, ...plan.openings, ...plan.headroom, ...plan.roof, ...plan.deckLabels, ...plan.tags, ...plan.dimensions, ...plan.marks, ...marks, ...rulers],
     frame,
     caption: caption(r, zoom, row ? !row.scaled : false, Object.keys(doc.objects).length > 0 ? shown?.name ?? null : null),
   };

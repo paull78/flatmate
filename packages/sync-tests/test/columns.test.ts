@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { columnOf, validateDocument, wallRange, type Command, type Document } from "@fm/domain";
+import { columnOf, wallRange, type Document } from "@fm/domain";
 import { wallBetween } from "@fm/editor/testing";
-import { Net, sharedRoom, submitIds, type Client } from "./net";
+import { Net, sharedRoom, submitIds, type Client, run, expectConverged, toasts } from "./net";
 
 // Column races with two editors and the real server (AC-20, pillars). Both edits run before either client hears from
 // the server; `first` reaches the server first. The shared room is 6 × 4 m (wall centrelines x 0 / 6, y 0 / 4) under
@@ -11,8 +11,6 @@ import { Net, sharedRoom, submitIds, type Client } from "./net";
 const CONFLICT = "Someone else changed this first";
 const LOFT = "loft/k0";
 
-const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
-
 /** Sends both clients' edits to the server in the given order, then lets every reply arrive. */
 async function race(net: Net, first: Client, second: Client): Promise<void> {
   first.pump();
@@ -21,14 +19,6 @@ async function race(net: Net, first: Client, second: Client): Promise<void> {
 }
 
 /** Both documents are equal and valid. */
-function expectConverged(alice: Client, bob: Client): Document {
-  const doc = alice.shell.doc();
-  expect(bob.shell.doc()).toEqual(doc);
-  expect(validateDocument(doc)).toEqual({ ok: true, value: undefined });
-  return doc;
-}
-
-const toasts = (alice: Client, bob: Client): (string | null)[] => [alice.shell.view().toast, bob.shell.view().toast];
 
 /** The shared room with Loft in it, known to both editors. */
 async function roomWithLoft(net: Net): Promise<{ alice: Client; bob: Client }> {

@@ -1,8 +1,8 @@
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { isRecord } from "@fm/protocol";
 import { toScreen, type WorldPoint } from "./support/canvas";
-import { canvasOf, waitSaved } from "./support/app-driver";
-import { layoutIds, placesOf } from "./support/mcp-listing";
+import { canvasOf, waitSaved, frames } from "./support/app-driver";
+import { layoutIds, placesOf, list } from "./support/mcp-listing";
 import { startMcp, type McpClient } from "./support/mcp-stdio";
 import { SERVER } from "./support/server";
 import { copyStudio } from "./support/studio-copy";
@@ -34,7 +34,6 @@ type Drawing = {
   columns: Column[];
 };
 
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const num = (v: unknown): number => (typeof v === "number" ? v : Number.NaN);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const nums = (v: unknown): number[] => list(v).map(num);
@@ -88,7 +87,7 @@ async function glide(page: Page, canvas: Locator, from: WorldPoint, to: WorldPoi
 
 /** A press and release where the pointer is, after a short rest, as a click lands. */
 async function click(page: Page): Promise<void> {
-  await page.waitForTimeout(50);
+  await frames(page); // the ghost at the pointer is drawn
   await page.mouse.down();
   await page.mouse.up();
 }
@@ -214,7 +213,7 @@ test("the sample scene on the seeded studio: a column in the east wall, the chai
     await page.getByTestId("open3d").click();
     await expect(page.getByTestId("view3d-panel")).toBeVisible();
     await expect(page.locator('[data-testid="view3d"] canvas')).toHaveCount(1);
-    await page.waitForTimeout(300); // the first 3D frame
+    await frames(page); // the first 3D frame
     await shot(page, info, "step-5-3d", shots);
     console.log(`\ncolumns sample scene screenshots:\n${shots.join("\n")}\n`);
   } finally {

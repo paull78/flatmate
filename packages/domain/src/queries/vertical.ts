@@ -8,7 +8,7 @@ import { DECK_THICKNESS } from "../presets";
 import { fitParts, fitShapes, wallBodies } from "./footprints";
 import { slabs } from "./slab";
 import { toMm } from "../format";
-import { ceilingAtPoint, highSide, highestCeilingOver, roofPlanes } from "../roof";
+import { ceilingAtPoint, ceilingRawAt, dormerCandidates, highSide, highestCeilingOver } from "../roof";
 import { wallOutlines } from "./outlines";
 
 // Every vertical fact (heights.27): the only reader of wall tops, the objects' h and z maps and the ceiling row, so
@@ -32,24 +32,27 @@ export function ceilingHeight(doc: Document): number {
 }
 
 /** A flat ceiling: one height everywhere, read with no geometry, so a flat drawing costs what it did (roofs.27). */
-const flat = (doc: Document): boolean => (doc.ceilings[CEILING_ID]?.shape ?? "flat") === "flat";
+export const flat = (doc: Document): boolean => (doc.ceilings[CEILING_ID]?.shape ?? "flat") === "flat";
 
 /** The ceiling at a point, flat or under a shed or gable roof, in whole millimetres (roofs.17). */
 function ceilingAt(doc: Document, p: Point): number {
   return ceilingAtPoint(doc, p);
 }
 
-/** The lowest ceiling over a footprint: the lowest of its corners, which holds for flat, shed and gable ceilings. */
+/**
+ * The lowest ceiling over a footprint: the lowest of its corners, which holds for flat, shed and gable ceilings, and with
+ * dormers also where its edges cross a dormer's or a dormer's corner lies in it (dormers.06).
+ */
 export function ceilingOver(doc: Document, ring: readonly Point[]): number {
   if (ring.length === 0 || flat(doc)) return ceilingHeight(doc);
-  return Math.min(...ring.map((p) => ceilingAt(doc, p)));
+  return Math.min(...[...ring, ...dormerCandidates(doc, ring, true)].map((p) => ceilingAt(doc, p)));
 }
 
 /** A wall's top at a point of it: a full wall's is the ceiling there (raw, for drawing), any other its range's top. */
 export function wallTopAt(doc: Document, wallId: string, p: Point): number | null {
   const range = wallRange(doc, wallId);
   if (!range || doc.walls[wallId]?.top !== "ceiling" || flat(doc)) return range?.top ?? null;
-  return Math.min(...roofPlanes(doc).map((q) => q.c + q.gx * p.x + q.gy * p.y));
+  return ceilingRawAt(doc, p); // a dormer's plane over its rectangle (dormers.06)
 }
 
 /**
@@ -243,15 +246,15 @@ function deckRow(doc: Document, id: string): Deck | undefined {
 
 /**
  * A wall or column row's range (heights.10, pillars.05, .19), the one place its base and top become metres: from the
- * floor (0) or its base deck's top, up to the ceiling along it ("ceiling"), a height above the base (a number), or a
- * deck's underside (a deck's ID). Null for an unknown row, or one naming a missing deck (I21 reports it).
+ * floor (0) or its base deck's top, up to the ceiling along it but at least 2 mm ("ceiling"), a height above the base
+ * (a number), or a deck's underside (a deck's ID). Null for an unknown row, or one naming a missing deck (I21 reports it).
  */
 export function wallRange(doc: Document, wallId: string): Range | null {
   const w = Object.hasOwn(doc.walls, wallId) ? doc.walls[wallId] : undefined;
   const base = w && w.base !== FLOOR_BASE ? deckRow(doc, w.base) : undefined;
   if (!w || (w.base !== FLOOR_BASE && !base)) return null;
   const bottom = base?.top ?? 0;
-  if (w.top === "ceiling") return { bottom, top: highestCeilingAlongWall(doc, wallId) };
+  if (w.top === "ceiling") return { bottom, top: Math.max(highestCeilingAlongWall(doc, wallId), bottom + 2 * EPS) }; // rangesOverlap sees it (attic.28)
   if (typeof w.top === "number") return { bottom, top: bottom + w.top };
   const under = deckRow(doc, w.top);
   return under ? { bottom, top: deckRange(under).bottom } : null;
@@ -269,22 +272,14 @@ export const MIN_OPENING_HEIGHT = 0.3;
 /**
  * The heights a new opening takes on a wall `height` tall (sills.01): a door or doorway from 0 to 2.10, a window from
  * 0.90 to 2.10, the head dropped to HEAD_CLEAR under the wall's top when that is lower, to the millimetre. The load
- * fill for drawings saved before heights reads the same (sills step 01), so they open as they drew.
+ * fill for drawings saved before heights reads the same, so they open as they drew.
  */
 export function defaultOpeningHeights(fromFloor: boolean, height: number): { sill: number; head: number } {
-  const head = toMm(Math.min(fromFloor ? DOOR_HEAD : WINDOW_HEAD, height - HEAD_CLEAR)) / 1000;
-  return { sill: fromFloor ? 0 : WINDOW_SILL, head };
-}
-
-/**
- * An opening's range: its stored sill and head above its wall's bottom (sills.01); null for an unknown opening or wall.
- * The plan, the 3D view, sections and look all read it.
- */
-export function openingRange(doc: Document, openingId: string): Range | null {
-  const o = Object.hasOwn(doc.openings, openingId) ? doc.openings[openingId] : undefined;
-  const wall = o ? wallRange(doc, o.wall) : null;
-  if (!o || !wall) return null;
-  return { bottom: toMm(wall.bottom + o.sill) / 1000, top: toMm(wall.bottom + o.head) / 1000 };
+  const sill = fromFloor ? 0 : WINDOW_SILL;
+  // Never under its own sill: on a wall too low for any opening (an eave at 0) I12 then reads "0.00 m tall", not a
+  // negative height (attic.45).
+  const head = Math.max(sill, toMm(Math.min(fromFloor ? DOOR_HEAD : WINDOW_HEAD, height - HEAD_CLEAR)) / 1000);
+  return { sill, head };
 }
 
 /** A deck's range: from the floor to its top when solid, else its fixed thickness under its top (decks.12). */

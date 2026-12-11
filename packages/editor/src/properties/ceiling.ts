@@ -1,13 +1,15 @@
-import { FALLS, FALLS_LABELS, ROOF_PRESETS, highSide, motifsFor, roofBox, roofCovering, roofOf, roofPresetOf, shown, type Document, type Falls, type Roof } from "@fm/domain";
+import { ENDS, FALLS, FALLS_LABELS, ROOF_PRESETS, endsSides, highSide, motifsFor, roofBox, roofCovering, roofOf, roofPresetOf, shown, type Document, type Falls, type Roof } from "@fm/domain";
 import { visibleDoc } from "../document/open-document";
 import type { EditorState } from "../state";
 import type { Field } from "../view/view-model-types";
 import { field, numberField, parseNumber, type FieldCommand } from "./fields";
+import { structureCommand, structureFields } from "./roof-structure";
 import { finishCommand, finishRows } from "./zone-finish";
 
 // The Ceiling section (heights.07, .11; roofs.03, .04, .14, .15): with nothing selected, the drawing's ceiling. Flat
-// shows its height; a shed or gable its direction, low side, pitch (with percent and x/12), high side and overhang, and
-// any of the three numbers may be typed, the domain's edit rule deciding what follows. Field ids are "ceiling.<name>".
+// shows its height; a shed or gable its direction, a gable its ends (attic.24), then the low side, pitch (with percent
+// and x/12), high side and overhang, and any of the three numbers may be typed, the domain's edit rule deciding what
+// follows. Field ids are "ceiling.<name>".
 
 const SECTION = "Ceiling";
 const SHAPES = [{ value: "flat", label: "Flat" }, { value: "shed", label: "Shed" }, { value: "gable", label: "Gable" }];
@@ -35,8 +37,13 @@ function slopeFields(doc: Document, roof: Roof): Field[] {
   const direction: Field = shed
     ? { ...field(SECTION, "ceiling.falls", "Low side", roof.falls, null, false), options: FALLS.map((f) => ({ value: f, label: FALLS_LABELS[f] })), select: true } // four don't fit as segments
     : { ...field(SECTION, "ceiling.ridge", "Ridge along", alongX(roof.falls) ? "x" : "y", null, false), options: [{ value: "x", label: axes.x }, { value: "y", label: axes.y }] };
+  // A gable's ends, named by the plan's sides along its ridge (attic.24); four don't fit as segments.
+  const ends: Field[] = roof.shape === "gable"
+    ? [{ ...field(SECTION, "ceiling.ends", "Ends", roof.ends, null, false), options: ENDS.map((e) => ({ value: e, label: endsSides(e, roof.falls) })), select: true }]
+    : [];
   return [
     direction,
+    ...ends,
     numberField(SECTION, "ceiling.height", shed ? "Low wall" : "Eaves", shown(roof.height), "m", 0.05),
     numberField(SECTION, "ceiling.pitch", "Pitch", roof.pitch.toFixed(1), "°", 1),
     field(SECTION, "ceiling.pitchAs", "", pitchAs(roof.pitch), null),
@@ -54,7 +61,7 @@ export function ceilingFields(state: EditorState): Field[] | null {
   const shape: Field = { ...field(SECTION, "ceiling.shape", "Shape", roof.shape, null, false), options: SHAPES };
   if (roof.shape === "flat") return [presetField(roof), shape, numberField(SECTION, "ceiling.height", "Height", shown(roof.height), "m", 0.05)];
   const covering = roofCovering(doc); // the roof's covering in a Roof section of its own (surfaces step 11)
-  return [presetField(roof), shape, ...slopeFields(doc, roof), ...finishRows("Roof", "roof.", { id: "covering", label: "Covering" }, motifsFor("roof"), covering)];
+  return [presetField(roof), shape, ...slopeFields(doc, roof), ...finishRows("Roof", "roof.", { id: "covering", label: "Covering" }, motifsFor("roof"), covering), ...structureFields(doc)];
 }
 
 const number = (value: string, make: (n: number) => FieldCommand): FieldCommand => {
@@ -77,6 +84,10 @@ export function ceilingFieldCommand(doc: Document, fieldId: string, value: strin
       const falls = FALLS.find((f) => f === value);
       return falls ? { type: "setCeiling", falls } : null;
     }
+    case "ceiling.ends": {
+      const ends = ENDS.find((e) => e === value);
+      return ends ? { type: "setCeiling", ends } : null;
+    }
     case "ceiling.ridge": { // keep the direction when it already crosses the ridge, else fall toward the bottom or the left
       if (value !== "x" && value !== "y") return null;
       if ((value === "x") === alongX(roofOf(doc).falls)) return null;
@@ -84,9 +95,10 @@ export function ceilingFieldCommand(doc: Document, fieldId: string, value: strin
     }
     case "ceiling.preset": {
       const p = ROOF_PRESETS.find((x) => x.id === value);
-      return p ? { type: "setCeiling", shape: p.shape, height: p.height, pitch: p.pitch } : null;
+      return p ? { type: "setCeiling", shape: p.shape, height: p.height, pitch: p.pitch, ends: "gables" } : null; // every preset has gables (attic.24)
     }
     default:
+      if (fieldId.startsWith("structure.")) return structureCommand(doc, fieldId, value); // rafters.02
       if (!fieldId.startsWith("roof.")) return null;
       return finishCommand(roofCovering(doc), "covering", fieldId.slice("roof.".length), value, (finish) => ({ type: "setRoofCovering", finish }));
   }

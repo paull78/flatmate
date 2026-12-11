@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRecord, parseStoredDocument, unwrap, type Result } from "@fm/protocol";
-import { execute } from "../src/commands/execute";
-import type { Command } from "../src/commands/types";
+import { isRecord, parseStoredDocument, type Result } from "@fm/protocol";
 import { kindOf, presetOf } from "../src/kinds";
 import type { Document } from "../src/model";
 import { clearanceWarnings } from "../src/queries/clearance";
@@ -12,14 +10,13 @@ import { deserialize, serialize, upgradeStored } from "../src/serialize";
 import { fromStored } from "../src/shape-tables";
 import { nullZones } from "../src/use-zone";
 import { validateDocument } from "../src/validate";
-import { rectDoc } from "./helpers";
+import { rectDoc, run } from "./helpers";
 
 // AC-11 (smart.14, .16, .23): a drawing saved before the cycle stored no placement sides; it opens, from a local file
 // and from the server's store, with each kind's default sides and nothing else changed.
 
-const ok = (doc: Document, cmd: Command): Document => unwrap(execute(doc, cmd)).doc;
 const placeNew = (doc: Document, opId: string, kind: string, x: number, y: number, rotation = 0): Document =>
-  ok(doc, { type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at: { x, y }, rotation });
+  run(doc, { type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at: { x, y }, rotation });
 
 /**
  * The 6 × 4 room (inner faces at 0.1 and 5.9 / 3.9) in Day, copied to Night, where the folding table is folded and
@@ -34,20 +31,20 @@ const placeNew = (doc: Document, opId: string, kind: string, x: number, y: numbe
 function original(): Document {
   let doc = rectDoc(0, 0, 6, 4);
   doc = placeNew(doc, "b", "bed", 2, 3.9); // placed clear at the default size, then sized and moved to the wall
-  doc = ok(doc, { type: "setObjectSize", objectId: "b/o0", w: 1.6, d: { standard: 2 } });
-  doc = ok(doc, { type: "movePlacement", placementId: "b/p0", at: { x: 0.95, y: 3.9 }, rotation: 0 });
+  doc = run(doc, { type: "setObjectSize", objectId: "b/o0", w: 1.6, d: { standard: 2 } });
+  doc = run(doc, { type: "movePlacement", placementId: "b/p0", at: { x: 0.95, y: 3.9 }, rotation: 0 });
   doc = placeNew(doc, "d", "desk", 5, 3.9);
   doc = placeNew(doc, "c", "chair", 5, 3.2);
   doc = placeNew(doc, "t", "foldingTable", 3, 0.1, 180);
-  doc = ok(doc, { type: "setConfiguration", placementId: "t/p0", config: "open" });
+  doc = run(doc, { type: "setConfiguration", placementId: "t/p0", config: "open" });
   doc = placeNew(doc, "e", "chair", 3, 1.4);
   doc = placeNew(doc, "w", "wardrobe", 3, 3.9);
   doc = placeNew(doc, "s", "sofaBed", 4.8, 0.1, 180);
-  doc = ok(doc, { type: "renameState", stateId: "s0", name: "Day" });
-  doc = ok(doc, { type: "copyState", opId: "n", from: "s0", name: "Night" });
+  doc = run(doc, { type: "renameState", stateId: "s0", name: "Day" });
+  doc = run(doc, { type: "copyState", opId: "n", from: "s0", name: "Night" });
   const night = (object: string) => Object.values(doc.placements).find((p) => p.state === "n/s0" && p.object === object)?.id ?? "";
-  doc = ok(doc, { type: "setConfiguration", placementId: night("t/o0"), config: "folded" });
-  doc = ok(doc, { type: "setConfiguration", placementId: night("s/o0"), config: "bed" });
+  doc = run(doc, { type: "setConfiguration", placementId: night("t/o0"), config: "folded" });
+  doc = run(doc, { type: "setConfiguration", placementId: night("s/o0"), config: "bed" });
   const sofaBed = doc.objects["s/o0"];
   if (!sofaBed) throw new Error("no sofa bed");
   // Old defaults, with widths that differ per configuration (no command writes them any more, smart.16).
@@ -119,8 +116,8 @@ describe("a drawing saved before the smart cycle (AC-11)", () => {
       }
     }
     // The chairs really sit in the zones the seat rule clears: a block in the desk chair's place warns.
-    const noChair = ok(before, { type: "removePlacement", placementId: "c/p0" });
-    const blocked = ok(noChair, { type: "placeObject", deck: null, opId: "k", state: "s0", object: { kind: "block" }, at: { x: 5, y: 3.2 } });
+    const noChair = run(before, { type: "removePlacement", placementId: "c/p0" });
+    const blocked = run(noChair, { type: "placeObject", deck: null, opId: "k", state: "s0", object: { kind: "block" }, at: { x: 5, y: 3.2 } });
     expect(clearanceWarnings(blocked, "s0")).toContainEqual({ zone: { table: "placements", id: "d/p0", side: "front" }, against: { table: "placements", id: "k/p0" } });
   });
 });

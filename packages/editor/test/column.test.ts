@@ -5,34 +5,27 @@ import { MARGIN_MM, columnMm, drawingArea } from "../src/export/paper";
 import { sheetFitScale, sheetPages, type SheetPage } from "../src/export/sheet";
 import type { Primitive } from "../src/view/scene-types";
 import { donutDoc, roomDoc, withCommands } from "./builders";
-import { FakeHost } from "./fake-shell";
+import { pageTexts } from "./scene-readers";
+import { datedHost, projectField } from "./kit";
 
 // The title block column (sheet.07, .08, sheetset.19; AC-05, AC-12, AC-01): on each page's right edge, inside the margin,
 // with the fields, the rooms table, the scale bar, the disclaimer, the paper and date, and the sheet number.
 
-function host(): FakeHost {
-  const h = new FakeHost();
-  h.today = () => "2026-10-13";
-  return h;
-}
-
-const field = (key: string, value: string): Command => ({ type: "setProjectField", key, value });
 const labelled = (): Document => withCommands(roomDoc(), { type: "labelZone", id: "L1", at: { x: 1, y: 1 }, name: "Studio", finish: null });
 const twoLayouts = (doc: Document = labelled()): Document =>
   withCommands(doc, { type: "renameState", stateId: "s0", name: "Day" }, { type: "addState", opId: "n", name: "Night" });
 
 function pages(doc: Document, paper: "A4" | "A3" = "A4"): SheetPage[] {
-  const sheet = sheetPages(doc, { projectName: "Flat Rossi", paper, scale: "fit", host: host(), finishes: true });
+  const sheet = sheetPages(doc, { projectName: "Flat Rossi", paper, scale: "fit", host: datedHost(), finishes: true });
   if (!sheet) throw new Error("no sheet");
   return sheet.pages;
 }
 
 type Text = Extract<Primitive, { kind: "text" }>;
-const texts = (page: SheetPage): Text[] => page.primitives.flatMap((p) => (p.kind === "text" ? [p] : []));
 const columnLeft = (page: SheetPage, paper: "A4" | "A3" = "A4") => page.widthMm - MARGIN_MM - columnMm(paper);
 /** The column's texts, top to bottom (y down the page), then left to right on one line. */
 const columnTexts = (page: SheetPage): Text[] =>
-  texts(page)
+  pageTexts(page)
     .filter((t) => t.at.x >= columnLeft(page) - 1e-9)
     .sort((a, b) => b.at.y - a.at.y || a.at.x - b.at.x);
 /** The x range a text covers on paper, from its alignment and Helvetica width. */
@@ -42,17 +35,17 @@ function extent(t: Text): [number, number] {
 }
 
 describe("the rooms table's Free column (sheetset.70)", () => {
-  const texts = (page: { primitives: readonly Primitive[] } | undefined): string[] => (page?.primitives ?? []).flatMap((p) => (p.kind === "text" ? [p.text] : []));
+  const pageTexts = (page: { primitives: readonly Primitive[] } | undefined): string[] => (page?.primitives ?? []).flatMap((p) => (p.kind === "text" ? [p.text] : []));
   it("a furnished plan's page has it; a report's, which shows no layout, has its rooms and no empty column", () => {
     const bed: Command = { type: "placeObject", deck: null, opId: "bed", state: "s0", object: { kind: "bed", size: { w: 1.3, d: 1.2 } }, at: { x: 3, y: 2 }, rotation: 0 };
     const doc = withCommands(labelled(), bed, { type: "addSheet", opId: "a", after: null, kind: "plan", title: "Plan", drawings: [{ layout: "s0", deck: null }] }, { type: "addSheet", opId: "r", after: null, kind: "report", title: "Report", drawings: [], text: "Words." });
     const all = pages(doc);
-    const plan = all.find((p) => texts(p).includes("Words.") === false && texts(p).includes("ROOM"));
-    const report = all.find((p) => texts(p).includes("Words."));
-    expect(texts(plan)).toContain("FREE");
-    expect(texts(report)).toContain("ROOM");
-    expect(texts(report)).toContain("Studio");
-    expect(texts(report)).not.toContain("FREE");
+    const plan = all.find((p) => pageTexts(p).includes("Words.") === false && pageTexts(p).includes("ROOM"));
+    const report = all.find((p) => pageTexts(p).includes("Words."));
+    expect(pageTexts(plan)).toContain("FREE");
+    expect(pageTexts(report)).toContain("ROOM");
+    expect(pageTexts(report)).toContain("Studio");
+    expect(pageTexts(report)).not.toContain("FREE");
   });
 });
 
@@ -77,7 +70,7 @@ describe("paper with the column", () => {
 
 describe("the column", () => {
   const full = (): Document =>
-    twoLayouts(withCommands(labelled(), field("subtitle", "Studio refurbishment"), field("client", "Famiglia Rossi"), field("revision", "B"), field("notes", "Check the sofa bed.")));
+    twoLayouts(withCommands(labelled(), projectField("subtitle", "Studio refurbishment"), projectField("client", "Famiglia Rossi"), projectField("revision", "B"), projectField("notes", "Check the sofa bed.")));
 
   it("holds the title block in order, top to bottom", () => {
     const order = columnTexts(pages(full())[0] ?? { widthMm: 0, heightMm: 0, primitives: [] }).map((t) => t.text);
@@ -89,10 +82,10 @@ describe("the column", () => {
   });
 
   it("leaves empty fields off; clearing a field removes its lines (AC-01)", () => {
-    const withClient = columnTexts(pages(withCommands(labelled(), field("client", "Rossi")))[0] ?? { widthMm: 0, heightMm: 0, primitives: [] }).map((t) => t.text);
+    const withClient = columnTexts(pages(withCommands(labelled(), projectField("client", "Rossi")))[0] ?? { widthMm: 0, heightMm: 0, primitives: [] }).map((t) => t.text);
     expect(withClient).toEqual(expect.arrayContaining(["CLIENT", "Rossi"]));
     expect(withClient).not.toContain("ADDRESS");
-    const cleared = withCommands(labelled(), field("client", "Rossi"), field("client", ""));
+    const cleared = withCommands(labelled(), projectField("client", "Rossi"), projectField("client", ""));
     const after = columnTexts(pages(cleared)[0] ?? { widthMm: 0, heightMm: 0, primitives: [] }).map((t) => t.text);
     expect(after).not.toContain("CLIENT");
     expect(after).not.toContain("Rossi");
@@ -100,7 +93,7 @@ describe("the column", () => {
 
   it("a long field wraps to two lines and every column text stays inside the column (AC-05)", () => {
     const address = "Via Giuseppe Garibaldi 128, scala B, interno 14, 20121 Milano, Italia, presso Ca".slice(0, 80);
-    const page = pages(withCommands(labelled(), field("address", address)))[0];
+    const page = pages(withCommands(labelled(), projectField("address", address)))[0];
     if (!page) throw new Error("no page");
     const left = columnLeft(page);
     const right = page.widthMm - MARGIN_MM;
@@ -115,7 +108,7 @@ describe("the column", () => {
 
   it("a long project name and long room names stay inside the column too (AC-05)", () => {
     const doc = withCommands(roomDoc(), { type: "labelZone", id: "L1", at: { x: 1, y: 1 }, name: "A living room with a very long name indeed, longer than the column", finish: null });
-    const sheet = sheetPages(doc, { projectName: "A project with a name far too long for one line of the title block", paper: "A4", scale: "fit", host: host(), finishes: true });
+    const sheet = sheetPages(doc, { projectName: "A project with a name far too long for one line of the title block", paper: "A4", scale: "fit", host: datedHost(), finishes: true });
     const page = sheet?.pages[0];
     if (!page) throw new Error("no page");
     for (const t of columnTexts(page)) {
@@ -127,7 +120,7 @@ describe("the column", () => {
 
   it("notes wrap to at most 8 lines, the last ending with an ellipsis", () => {
     const notes = "Long notes about the flat and its furniture. ".repeat(11).slice(0, 500);
-    const page = pages(withCommands(labelled(), field("notes", notes)))[0];
+    const page = pages(withCommands(labelled(), projectField("notes", notes)))[0];
     if (!page) throw new Error("no page");
     const lines = columnTexts(page).filter((t) => notes.includes(t.text.replace(/…$/, "").trim()) && t.text.length > 5);
     expect(lines).toHaveLength(8);
@@ -154,6 +147,38 @@ describe("the column", () => {
     expect(after.map((t) => t.text)).toContain("2.80 × 2.80 m"); // Stairs' size, unfinished
     const step = (ts: Text[]) => y(ts, "Living") - y(ts, "Stairs");
     expect(step(after) - step(plain)).toBeCloseTo(2 * 1.3, 6); // one 2 mm line
+  });
+
+  it("the PDF rooms table's detail line carries the area above 1.50 m (AC-06)", () => {
+    // AC-05's 8 × 6 m box under a gable at eave 0 and 45°: 22.80 of its 42.56 m² under at least 1.50 m.
+    const attic = withCommands(
+      emptyDocument(),
+      ...rectangleRoom({ x: 0.1, y: 0.1 }, 7.8, 5.8, "a"),
+      { type: "setCeiling", shape: "gable", falls: "-y", height: 0, pitch: 45 },
+      { type: "labelZone", id: "L1", at: { x: 4, y: 3 }, name: "Attic", finish: null },
+    );
+    const page = pages(attic)[0];
+    if (!page) throw new Error("no page");
+    const detail = columnTexts(page).find((t) => t.text === "7.60 × 5.60 m · 22.80 m² above 1.50 m"); // whole, not cut with "…"
+    if (!detail) throw new Error("no detail line");
+    const [a, b] = extent(detail);
+    expect(a).toBeGreaterThanOrEqual(columnLeft(page) + 4);
+    expect(b).toBeLessThanOrEqual(columnLeft(page) + 56);
+  });
+
+  it("a loft-level sheet's rooms table keeps the floor room's row, area above 1.50 m included", () => {
+    // The table lists the floor's rooms, measured from 0.00, whatever level the sheet draws.
+    const loftSheet = withCommands(
+      emptyDocument(),
+      ...rectangleRoom({ x: 0.1, y: 0.1 }, 7.8, 5.8, "a"),
+      { type: "setCeiling", shape: "gable", falls: "-y", height: 0, pitch: 45 },
+      { type: "labelZone", id: "L1", at: { x: 4, y: 3 }, name: "Attic", finish: null },
+      { type: "addDeck", opId: "loft", preset: "loft", at: { x: 4, y: 3 }, w: 2, d: 1 },
+      { type: "addSheet", opId: "a", after: null, kind: "plan", title: "Loft", drawings: [{ layout: "s0", deck: "loft/k0" }] },
+    );
+    const page = pages(loftSheet).find((p) => pageTexts(p).some((t) => t.text === "Loft +2.15"));
+    if (!page) throw new Error("no page draws the loft's level");
+    expect(columnTexts(page).map((t) => t.text)).toEqual(expect.arrayContaining(["Attic", "7.60 × 5.60 m · 22.80 m² above 1.50 m", "42.56 m²"]));
   });
 
   it("numbers the sheets across the PDF", () => {

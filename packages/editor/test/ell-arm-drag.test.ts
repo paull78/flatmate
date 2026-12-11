@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Document } from "@fm/domain";
-import type { Point } from "@fm/protocol";
 import { tryCommand } from "../src/tools/drag-commit";
 import { COLORS } from "../src/view/colors";
-import type { Primitive } from "../src/view/scene-types";
 import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { moving, overlays } from "./scene-readers";
+import { placeAt } from "./kit";
 
 // Dragging an arm grip of a corner desk (catalog.09, .12, .18; AC-02): the arm's depth follows the drag across the
 // arm, in the snap step, flush to another piece's face, to the cm with Ctrl, clamped to 0.10 m short of its side; a
@@ -15,10 +15,9 @@ import { FakeShell } from "./fake-shell";
 // tolerance 0.025 m.
 
 const ZOOM = 400;
-const place = (opId: string, kind: string, at: Point): Command => ({ type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at });
-const deskDoc = (...more: Command[]): Document => withCommands(roomDoc(), place("k", "cornerDesk", { x: 3, y: 3.9 }), ...more);
+const deskDoc = (...more: Command[]): Document => withCommands(roomDoc(), placeAt("k", "cornerDesk", { x: 3, y: 3.9 }), ...more);
 /** A chair in the quarter, its backrest toward the back arm: x 3.075–3.525, y 2.72–3.17. */
-const CHAIR = place("c", "chair", { x: 3.3, y: 3.17 });
+const CHAIR = placeAt("c", "chair", { x: 3.3, y: 3.17 });
 const BACK_GRIP = { x: 3.3, y: 3.3 };
 const LEFT_GRIP = { x: 2.8, y: 3 };
 
@@ -30,11 +29,6 @@ function selected(doc: Document): FakeShell {
 }
 
 const arms = (shell: FakeShell) => shell.doc().objects["k/o0"]?.arms;
-const overlays = (shell: FakeShell): readonly Primitive[] => shell.scene().layers.find((l) => l.name === "overlays")?.primitives ?? [];
-function moving(shell: FakeShell) {
-  const t = shell.state.tool;
-  return t.name === "select" && t.state.kind === "moving" ? t.state : null;
-}
 
 describe("dragging an arm grip", () => {
   it("0.13 m into the quarter: the back arm takes the step (0.75), with Ctrl the cm (0.73); the left arm likewise", () => {

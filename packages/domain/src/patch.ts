@@ -6,6 +6,7 @@ import { parseCeiling, parseDeck, parseDeckHole, parseDimension, parseJoint, par
 import { parseSection } from "./shape-sections";
 import { parseArea } from "./shape-areas";
 import { parseRoofWindow } from "./shape-roof-windows";
+import { parseDormer } from "./shape-dormers";
 
 export type DomainPatch = Patch & {
   before: (EntityKey & { value: EntityValue | null })[];
@@ -32,6 +33,7 @@ export function entityValue(doc: Document, key: EntityKey): EntityValue | null {
     case "sections": return doc.sections[key.id] ?? null;
     case "areas": return doc.areas[key.id] ?? null;
     case "roofWindows": return doc.roofWindows[key.id] ?? null;
+    case "dormers": return doc.dormers[key.id] ?? null;
     default: return assertNever(key.table);
   }
 }
@@ -46,7 +48,7 @@ const byKey = (x: EntityKey, y: EntityKey): number => (keyOf(x) < keyOf(y) ? -1 
  * The patch that turns `before` into `after`: puts for new or changed entities, deletes for removed
  * ones, previous values for every write, and the command's semantic dependencies (sorted, unique).
  * Entries are ordered by table (TABLE_NAMES order: joints, walls, zoneLabels, decks, states, objects, placements,
- * openings, dimensions, projectFields, underlays, logos, ceilings, sheets, sections, areas, roofWindows), then by ID.
+ * openings, dimensions, projectFields, underlays, logos, ceilings, sheets, sections, areas, roofWindows, dormers), then by ID.
  */
 export function diffPatch(before: Document, after: Document, dependencies: EntityKey[]): DomainPatch {
   const patch: DomainPatch = { puts: [], deletes: [], before: [], dependencies: uniqueKeys(dependencies).sort(byKey) };
@@ -94,6 +96,7 @@ export function applyPatch(doc: Document, p: Patch): Result<Document, DomainErro
       case "sections": { const v = parseSection(entity); if (!v) return invalid; next.sections[v.id] = v; break; }
       case "areas": { const v = parseArea(entity); if (!v) return invalid; next.areas[v.id] = v; break; }
       case "roofWindows": { const v = parseRoofWindow(entity); if (!v) return invalid; next.roofWindows[v.id] = v; break; }
+      case "dormers": { const v = parseDormer(entity); if (!v) return invalid; next.dormers[v.id] = v; break; }
       default: assertNever(table);
     }
   }

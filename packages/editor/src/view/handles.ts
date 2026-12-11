@@ -1,4 +1,4 @@
-import { SIDE_IDS, add, deckView, distance, holeView, footprints, roofWindowView, scale, type Document, type ResizeSide, type Side, type Span, shown } from "@fm/domain";
+import { SIDE_IDS, add, deckView, distance, holeView, footprints, openingGeometry, roofWindowView, dormerView, scale, wallFace, wallFrame, type Document, type ResizeSide, type Side, type Span, shown } from "@fm/domain";
 import { assertNever, type Point } from "@fm/protocol";
 import { armSpot, armSpotWith, ellOutline, ellSideSpot, pieceSideSpot, type Arm, type Spot } from "../snapping/arm-drag";
 import { resizedPreview, sideOf, widthSide } from "../snapping/resize";
@@ -7,8 +7,9 @@ import { selectedPlacements, type EditorState } from "../state";
 import { deckSide } from "../tools/deck-edit";
 import { holeSide } from "../tools/hole-edit";
 import { roofWindowSide } from "../tools/roof-window-edit";
+import { dormerCheek } from "../tools/dormer-edit";
 import { sectionFarSpot } from "../tools/section-edit";
-import type { DragTarget, DragTry } from "../tools/types";
+import type { DormerEnd, DragTarget, DragTry } from "../tools/types";
 import { HELPER_FONT } from "./fonts";
 import { labelBox } from "./labels";
 
@@ -21,7 +22,8 @@ import { labelBox } from "./labels";
  * of its outer line drags across the side (`normal`, outward), an end handle on the middle of each end side along it
  * (`along`, from the side's start corner). A deck's side grip moves that side of one selected deck (decks.06). An arm
  * grip deepens an `L` piece's arm across its inner edge (`normal`, into the empty quarter; catalog.09). A section's end
- * grip moves that end of one selected section; its far grip sets its depth (`normal`, the seen side).
+ * grip moves that end of one selected section; its far grip sets its depth (`normal`, the seen side). An opening's end
+ * grip moves that end of one selected door, window or doorway along its wall (`normal`, outward along it; opendrag.01).
  */
 export type Handle =
   | { kind: "joint"; joint: string; at: Point; fixed: boolean; hittable: boolean }
@@ -33,9 +35,11 @@ export type Handle =
   | { kind: "deckSide"; deckId: string; side: ResizeSide; at: Point; normal: Point; hittable: boolean }
   | { kind: "holeSide"; holeId: string; side: ResizeSide; at: Point; normal: Point; hittable: boolean }
   | { kind: "roofWindowSide"; roofWindowId: string; side: ResizeSide; at: Point; normal: Point; hittable: boolean }
+  | { kind: "dormerSide"; dormerId: string; end: DormerEnd; at: Point; normal: Point; hittable: boolean }
   | { kind: "areaSide"; areaId: string; side: ResizeSide; at: Point; normal: Point; hittable: boolean }
   | { kind: "sectionEnd"; sectionId: string; end: "a" | "b"; at: Point; hittable: boolean }
-  | { kind: "sectionFar"; sectionId: string; at: Point; normal: Point; hittable: boolean };
+  | { kind: "sectionFar"; sectionId: string; at: Point; normal: Point; hittable: boolean }
+  | { kind: "openingEnd"; openingId: string; end: "a" | "b"; at: Point; normal: Point; hittable: boolean };
 
 export const HANDLE_HIT_PX = 8;
 const GRIP_INSIDE_MIN_PX = 4 * HANDLE_HIT_PX; // a side shorter on screen puts its grips outside the edges
@@ -65,8 +69,10 @@ export function handles(state: EditorState, doc: Document): Handle[] {
   if (piece?.table === "decks" && state.selection.length === 1 && selectIdle(state)) return [...out, ...deckGrips(doc, piece.id, state.camera.zoom)];
   if (piece?.table === "deckHoles" && state.selection.length === 1 && selectIdle(state)) return [...out, ...holeGrips(doc, piece.id, state.camera.zoom)];
   if (piece?.table === "roofWindows" && state.selection.length === 1 && selectIdle(state)) return [...out, ...roofWindowGrips(doc, piece.id, state.camera.zoom)];
+  if (piece?.table === "dormers" && state.selection.length === 1 && selectIdle(state)) return [...out, ...dormerGrips(doc, piece.id)];
   if (piece?.table === "sections" && selectIdle(state)) return [...out, ...sectionGrips(doc, piece.id, state.camera.zoom)];
   if (piece?.table === "areas" && state.selection.length === 1 && selectIdle(state)) return [...out, ...areaGrips(doc, piece.id, state.camera.zoom)];
+  if (piece?.table === "openings" && state.selection.length === 1 && selectIdle(state)) return [...out, ...openingGrips(doc, piece.id, state.camera.zoom)];
   return piece && gripsShown(state) ? [...out, ...grips(doc, piece.id, state.camera.zoom), ...zoneHandles(doc, piece.id, state.camera.zoom)] : out;
 }
 
@@ -149,6 +155,16 @@ function holeGrips(doc: Document, holeId: string, zoom: number): Handle[] {
   });
 }
 
+/** A dormer's two cheek grips (dormers.12): its front stays on the eave and its depth follows its height. */
+function dormerGrips(doc: Document, dormerId: string): Handle[] {
+  const v = dormerView(doc, dormerId);
+  if (!v) return [];
+  return (["lo", "hi"] as const).map((end): Handle => {
+    const s = dormerCheek(v, end);
+    return { kind: "dormerSide", dormerId, end, at: s.mid, normal: s.normal, hittable: true };
+  });
+}
+
 /** A roof window's four side grips, as a hole's (roofwin.09). */
 function roofWindowGrips(doc: Document, roofWindowId: string, zoom: number): Handle[] {
   const v = roofWindowView(doc, roofWindowId);
@@ -159,6 +175,23 @@ function roofWindowGrips(doc: Document, roofWindowId: string, zoom: number): Han
     const outside = across * zoom < GRIP_INSIDE_MIN_PX ? HANDLE_HIT_PX / zoom : 0;
     return s ? [{ kind: "roofWindowSide", roofWindowId, side, at: add(s.mid, scale(s.normal, outside)), normal: s.normal, hittable: true }] : [];
   });
+}
+
+/**
+ * An opening's two end grips (opendrag.01), on its wall's centre line at the span's ends: `a` at the end nearer joint a.
+ * An opening shorter on screen than GRIP_INSIDE_MIN_PX has them HANDLE_HIT_PX past its ends, so its middle stays the
+ * body, as a piece's side grips (direct.06).
+ */
+function openingGrips(doc: Document, openingId: string, zoom: number): Handle[] {
+  const g = openingGeometry(doc, openingId);
+  const o = doc.openings[openingId];
+  if (!g || !o) return [];
+  const outside = o.width * zoom < GRIP_INSIDE_MIN_PX ? HANDLE_HIT_PX / zoom : 0;
+  const back = scale(g.along, -1);
+  return [
+    { kind: "openingEnd", openingId, end: "a", at: add(g.start, scale(back, outside)), normal: back, hittable: true },
+    { kind: "openingEnd", openingId, end: "b", at: add(g.end, scale(g.along, outside)), normal: g.along, hittable: true },
+  ];
 }
 
 /** A named area's four side grips, as a deck's, square to the page, in the Select tool only (areas.07, .08, .29). */
@@ -279,6 +312,16 @@ function triedSize(doc: Document, target: DragTarget, tried: DragTry): { size: n
   if (target.kind === "armGrip" && tried.kind === "arms") {
     const spot = armSpotWith(doc, target.placementId, target.arm, tried.arms);
     return spot ? { size: tried.arms[target.arm], spot } : null;
+  }
+  if (target.kind === "openingEnd" && tried.kind === "openingSize") { // the width by the moving end, off the wall (opendrag)
+    const o = doc.openings[target.openingId];
+    const g = openingGeometry(doc, target.openingId);
+    const f = o ? wallFrame(doc, o.wall) : null;
+    const face = o ? wallFace(doc, o.wall) : null;
+    if (!o || !g || !f || !face) return null;
+    const away = scale(f.left, face.side === "left" ? -1 : 1); // the side away from the wall's chain, so it covers no opening
+    const end = add(g.start, scale(g.along, tried.offset - o.offset + (target.end === "b" ? tried.width : 0)));
+    return { size: tried.width, spot: { mid: add(end, scale(away, f.half)), normal: away } };
   }
   if (target.kind !== "resize" || tried.kind !== "resize") return null;
   const preview = resizedPreview(doc, target.placementId, tried.side, tried.size);

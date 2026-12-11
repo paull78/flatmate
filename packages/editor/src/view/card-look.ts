@@ -19,6 +19,7 @@ const ON_PLAN: Readonly<Record<Slot, Color>> = {
   ceramic: STYLE_3D.slots.ceramic.top,
   plain: "#e0e0de",
   flame: STYLE_3D.slots.flame.top, // only panels use it, which a card's plan never shows
+  well: STYLE_3D.slots.well.top, // a stair from below's dark well
 };
 
 const CELLS = 16;

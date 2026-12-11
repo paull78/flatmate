@@ -1,21 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { unwrap, type Point } from "@fm/protocol";
-import { execute } from "../src/commands/execute";
-import type { Command } from "../src/commands/types";
+import { type Point } from "@fm/protocol";
 import type { Side } from "../src/kinds";
 import type { Document } from "../src/model";
 import { clearanceWarnings } from "../src/queries/clearance";
 import { useZones, zoneExtent } from "../src/queries/footprints";
 import { clampInsets } from "../src/use-zone";
 import { validateDocument } from "../src/validate";
-import { place, rectDoc, withStoredZone } from "./helpers";
+import { place, rectDoc, withStoredZone, run } from "./helpers";
 
 // Use-zone extents (furnish.15, .20; spec: layouts): one resolver, zoneExtent, gives each side's depth and its insets
 // along the side, from the stored entry or the kind's defaults, clamped when read. All in the 6 × 4 room (inner faces
 // x 0.1/5.9, y 0.1/3.9).
 
 const ALL = { front: true, back: true, left: true, right: true };
-const ok = (doc: Document, cmd: Command): Document => unwrap(execute(doc, cmd)).doc;
 const r9 = (v: number): number => +v.toFixed(9) + 0;
 const xs = (q: readonly Point[] | undefined): [number, number] => {
   const v = (q ?? []).map((p) => r9(p.x));
@@ -43,7 +40,7 @@ describe("the mattress's zones (cleanup.07, .14)", () => {
     expect(useZones(doc).get("m/s0") ?? []).toEqual([]);
   });
   it("set_zones can turn a mattress's side on: its extent then shows", () => {
-    const doc = ok(mattress(room()), { type: "setZoneSides", placementId: "m/s0", sides: { front: false, back: false, left: true, right: false } });
+    const doc = run(mattress(room()), { type: "setZoneSides", placementId: "m/s0", sides: { front: false, back: false, left: true, right: false } });
     expect(extentOf(doc, "m/s0", "left")).toMatchObject({ depth: 0.6 });
     expect(band(doc, "m/s0", "left")).toBeDefined();
   });
@@ -93,7 +90,7 @@ describe("zoneExtent (AC-20)", () => {
     expect(validateDocument(stand).ok).toBe(true);
     expect(clearanceWarnings(stand, "s0")).toEqual([]); // a full-side zone reaches y 3.9 and warns
 
-    const deeper = ok(stand, { type: "setObjectSize", objectId: "ns", w: 0.45, d: { standard: 0.46 } }); // y 3.44–3.9
+    const deeper = run(stand, { type: "setObjectSize", objectId: "ns", w: 0.45, d: { standard: 0.46 } }); // y 3.44–3.9
     expect(clearanceWarnings(deeper, "s0")).toEqual([
       { zone: { table: "placements", id: "bed/s0", side: "left" }, against: { table: "placements", id: "ns/s0" } },
     ]); // a 0.50 m head inset gives none
@@ -102,16 +99,16 @@ describe("zoneExtent (AC-20)", () => {
   it("a desk's front zone is 0.70 m long and centred, whatever its width (AC-20)", () => {
     const doc = place(room(), { object: "desk", kind: "desk", at: [3, 3.9] }); // x 2.4–3.6, y 3.3–3.9
     expect([xs(band(doc, "desk/s0", "front")), ys(band(doc, "desk/s0", "front"))]).toEqual([[2.65, 3.35], [2.5, 3.3]]);
-    const wide = ok(doc, { type: "setObjectSize", objectId: "desk", w: 1.6, d: {} }); // x 2.2–3.8
+    const wide = run(doc, { type: "setObjectSize", objectId: "desk", w: 1.6, d: {} }); // x 2.2–3.8
     expect(xs(band(wide, "desk/s0", "front"))).toEqual([2.65, 3.35]); // "trim 0.25 at each end" gives [2.45, 3.55]
-    const narrow = ok(doc, { type: "setObjectSize", objectId: "desk", w: 0.6, d: {} }); // x 2.7–3.3
+    const narrow = run(doc, { type: "setObjectSize", objectId: "desk", w: 0.6, d: {} }); // x 2.7–3.3
     expect(xs(band(narrow, "desk/s0", "front"))).toEqual([2.7, 3.3]); // the whole side, not wider
   });
 
   it("the open Murphy bed's zone is 0.20 m shorter than its width, centred (AC-20)", () => {
     const doc = place(room(), { object: "m", kind: "murphyBed", at: [3, 3.9], config: "down" }); // 1.60 × 2.10: x 2.2–3.8, y 1.8–3.9
     expect([xs(band(doc, "m/s0", "front")), ys(band(doc, "m/s0", "front"))]).toEqual([[2.3, 3.7], [1.2, 1.8]]);
-    const narrow = ok(doc, { type: "setObjectSize", objectId: "m", w: 1, d: {} });
+    const narrow = run(doc, { type: "setObjectSize", objectId: "m", w: 1, d: {} });
     expect(xs(band(narrow, "m/s0", "front"))).toEqual([2.6, 3.4]); // a 12.5 % trim gives [2.5625, 3.4375]
   });
 
@@ -136,7 +133,7 @@ describe("zoneExtent (AC-20)", () => {
     expect(c?.end).toBeCloseTo(0.825, 9);
     expect([xs(band(closed, "t/s0", "left")), ys(band(closed, "t/s0", "left"))]).toEqual([[2.1, 2.6], [2.125, 2.225]]);
 
-    const extended = ok(closed, { type: "setConfiguration", placementId: "t/s0", config: "extended" }); // y 0.84–2.5
+    const extended = run(closed, { type: "setConfiguration", placementId: "t/s0", config: "extended" }); // y 0.84–2.5
     expect(extentOf(extended, "t/s0", "left")).toEqual({ depth: 0.5, start: 0.3, end: 0.9 });
     expect(ys(band(extended, "t/s0", "left"))).toEqual([1.74, 2.2]);
 

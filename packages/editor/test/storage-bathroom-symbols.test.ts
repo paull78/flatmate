@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { furnitureSymbol, objectLook } from "../src/view/furniture";
 import type { Primitive } from "../src/view/scene-types";
 import { reach, roundRects } from "./object-look-helpers";
+import { segments, arcs } from "./scene-readers";
+import { near } from "./numbers";
 
 // The storage and bathroom symbols of the seating cycle (seating.04, AC-03): wardrobe, chest of drawers, TV unit, shelf,
 // bathtub, shower tray.
@@ -12,9 +14,6 @@ type Arc = Extract<Primitive, { kind: "arc" }>;
 /** The detail lines: the outline and the front take the line colour "L", so only the symbol's inner parts are "D". */
 const D = (kind: string, w: number, d: number) =>
   objectLook(kind, "standard", w, d, { line: "L", frontPx: 1, detail: "D" }).filter((p) => p.color === "D");
-const segs = (ps: readonly Primitive[]): Segment[] => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
-const arcs = (ps: readonly Primitive[]): Arc[] => ps.flatMap((p) => (p.kind === "arc" ? [p] : []));
-const near = (u: number, v: number, tol = 1e-9) => Math.abs(u - v) < tol;
 const full = (a: Arc) => near(a.to - a.from, 2 * Math.PI, 1e-12);
 const vertical = (s: Segment) => near(s.a.x, s.b.x);
 const horizontal = (s: Segment) => near(s.a.y, s.b.y);
@@ -30,7 +29,7 @@ const xs = (s: Segment) => [Math.min(s.a.x, s.b.x), Math.max(s.a.x, s.b.x)] as c
 describe("storage and bathroom symbols (seating.04)", () => {
   /** The wardrobe's rail (the horizontal line at −0.45·d) and the lines that cross it (the hangers). */
   const wardrobe = (w: number, d: number) => {
-    const lines = segs(D("wardrobe", w, d));
+    const lines = segments(D("wardrobe", w, d));
     const rail = lines.filter((s) => horizontal(s) && near(s.a.y, -0.45 * d));
     const hangers = lines.filter((s) => !rail.includes(s) && ys(s)[0] < -0.45 * d && ys(s)[1] > -0.45 * d);
     return { lines, rail, hangers };
@@ -58,18 +57,18 @@ describe("storage and bathroom symbols (seating.04)", () => {
   it("wardrobe door leaves", () => {
     const d = 0.6;
     /** The door joints: vertical lines from the band at −0.90·d to the front. */
-    const joints = (w: number) => segs(D("wardrobe", w, d)).filter((s) => vertical(s) && near(ys(s)[0], -d) && near(ys(s)[1], -0.9 * d));
+    const joints = (w: number) => segments(D("wardrobe", w, d)).filter((s) => vertical(s) && near(ys(s)[0], -d) && near(ys(s)[1], -0.9 * d));
     for (const [w, leaves] of [[1.2, 2], [2, 4], [0.4, 1], [0.75, 2], [1.5, 3]] as const) {
       const found = joints(w).map((s) => s.a.x).sort((a, b) => a - b);
       expect(found, `${w}`).toEqual(Array.from({ length: leaves - 1 }, (_, k) => expect.closeTo(-w / 2 + (w * (k + 1)) / leaves, 9)));
-      const band = segs(D("wardrobe", w, d)).filter((s) => horizontal(s) && near(s.a.y, -0.9 * d) && near(xs(s)[1] - xs(s)[0], w));
+      const band = segments(D("wardrobe", w, d)).filter((s) => horizontal(s) && near(s.a.y, -0.9 * d) && near(xs(s)[1] - xs(s)[0], w));
       expect(band, `${w} band`).toHaveLength(1);
     }
   });
 
   it("chest of drawers has an inset top above the drawer strip", () => {
     const [w, d] = [1, 0.5];
-    const lines = segs(D("drawers", w, d));
+    const lines = segments(D("drawers", w, d));
     const strip = -0.86 * d;
     for (const [ax, ay, bx, by] of [[-0.47, strip + 0.03, 0.47, strip + 0.03], [0.47, strip + 0.03, 0.47, -0.03], [-0.47, -0.03, 0.47, -0.03], [-0.47, strip + 0.03, -0.47, -0.03]] as const) {
       const hit = lines.filter((s) => near(xs(s)[0], Math.min(ax, bx)) && near(xs(s)[1], Math.max(ax, bx)) && near(ys(s)[0], Math.min(ay, by)) && near(ys(s)[1], Math.max(ay, by)));
@@ -82,7 +81,7 @@ describe("storage and bathroom symbols (seating.04)", () => {
   it("TV screen is thin and at the back", () => {
     for (const [w, tw] of [[1.2, 1.02], [2, 1.4]] as const) {
       const detail = D("tvUnit", w, 0.4);
-      const lines = segs(detail);
+      const lines = segments(detail);
       // The screen: a plain rectangle, tw = min(1.40, 0.85·w) wide, from y −0.11 to −0.06 (0.05 deep).
       const top = lines.filter((s) => horizontal(s) && near(s.a.y, -0.06));
       expect(top, `${w} top`).toHaveLength(1);
@@ -99,7 +98,7 @@ describe("storage and bathroom symbols (seating.04)", () => {
 
   it("shelf spines stay inside and vary", () => {
     const [w, d] = [0.8, 0.4];
-    const lines = segs(D("shelf", w, d));
+    const lines = segments(D("shelf", w, d));
     // Each book is its left side (from the back) and its front.
     const fronts = lines.filter(horizontal).sort((a, b) => xs(a)[0] - xs(b)[0]);
     const depths = new Set(fronts.map((s) => Math.round((-s.a.y / d) * 1000)));
@@ -139,7 +138,7 @@ describe("storage and bathroom symbols (seating.04)", () => {
     expect([Math.min(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.x)), Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.y))])
       .toEqual([-w / 2 + 0.07, w / 2 - 0.07, -d + 0.07, -0.07].map((v) => expect.closeTo(v, 9)));
     // The tap: a small rectangle on the foot rim.
-    const tap = segs(detail).filter((s) => xs(s)[1] < -w / 2 + 0.06);
+    const tap = segments(detail).filter((s) => xs(s)[1] < -w / 2 + 0.06);
     expect(tap).toHaveLength(4);
   });
 
@@ -148,7 +147,7 @@ describe("storage and bathroom symbols (seating.04)", () => {
     const detail = D("showerTray", w, d);
     const rings = arcs(detail).filter(full).sort((a, b) => b.radius - a.radius);
     expect(rings.map((a) => [a.center.x, a.center.y, a.radius])).toEqual([[0, -0.4, 0.05], [0, -0.4, 0.025]].map((r) => r.map((v) => expect.closeTo(v, 9))));
-    const slopes = segs(detail).filter((s) => !vertical(s) && !horizontal(s));
+    const slopes = segments(detail).filter((s) => !vertical(s) && !horizontal(s));
     expect(slopes).toHaveLength(4);
     const corners = [[-0.36, -0.76], [0.36, -0.76], [0.36, -0.04], [-0.36, -0.04]] as const;
     for (const s of slopes) {
@@ -158,7 +157,7 @@ describe("storage and bathroom symbols (seating.04)", () => {
       expect(corners.some(([x, y]) => near(outer.x, x) && near(outer.y, y)), `rim corner ${outer.x},${outer.y}`).toBe(true);
     }
     // The 0.04 m rim: the tray's inset rectangle.
-    expect(segs(detail).filter((s) => vertical(s) || horizontal(s))).toHaveLength(4);
+    expect(segments(detail).filter((s) => vertical(s) || horizontal(s))).toHaveLength(4);
   });
 
   it("symbols stay inside the footprint", () => {

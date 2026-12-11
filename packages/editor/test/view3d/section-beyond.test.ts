@@ -599,7 +599,7 @@ describe("the order, over a furnished studio's cuts", () => {
     let compared = 0;
     for (const s of CUTS) {
       for (const layout of layouts) {
-        const items = view3dItems(doc, layout, null, new Set(), false);
+        const items = view3dItems(doc, layout);
         const frame = sectionFrame(s);
         const first = sectionBeyond(frame, s.depth, items, CANVAS_STYLE);
         expect(first.length).toBeGreaterThan(0);

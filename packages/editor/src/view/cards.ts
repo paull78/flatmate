@@ -39,7 +39,7 @@ export function cardPicture(doc: Document, layout: string | null): CardPicture |
   const { min, max } = pictureBounds(doc, layout);
   const zoom = LONG_SIDE / Math.max(max.x - min.x, max.y - min.y);
   const plan = planPicture(doc, floorView(doc, layout), CARD_STYLE, zoom, true);
-  const picture: CardPicture = { primitives: pictureLayers({ ...plan, tags: [], dimensions: [], deckLabels: [], marks: [], roof: [] }), frame: { min, max, zoom } };
+  const picture: CardPicture = { primitives: pictureLayers({ ...plan, tags: [], dimensions: [], deckLabels: [], marks: [], roof: [], headroom: [] }), frame: { min, max, zoom } };
   const kept = pictures.get(doc) ?? new Map<string, CardPicture>();
   kept.set(key, picture);
   pictures.set(doc, kept);

@@ -3,7 +3,7 @@ import { COLORS } from "../src/view/colors";
 import { roomDoc } from "./builders";
 import { FakeShell } from "./fake-shell";
 
-// Step 22 (law 7: a marker plus a word): each snap mark draws its word beside it in the snap colour; the grid none.
+// Law 7, a marker plus a word: each snap mark draws its word beside it in the snap colour; the grid none.
 
 const words = (shell: FakeShell): string[] =>
   (shell.scene().layers.find((l) => l.name === "overlays")?.primitives ?? []).flatMap((p) => (p.kind === "text" && p.color === COLORS.snap ? [p.text] : []));

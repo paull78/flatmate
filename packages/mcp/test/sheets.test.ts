@@ -6,7 +6,7 @@ import type { DrawingSummary } from "../src/drawing";
 import { createMcpServer } from "../src/server";
 import { NO_DRAWING, type EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 
 // Claude's sheets (sheetset; AC-15), through the real tools on the real server app, a second client watching. The list
 // comes from the domain's sheetsOf; what prints (numbers, scales, the part-of-plan note) from the editor's sheetFacts.
@@ -17,10 +17,7 @@ afterEach(() => {
 });
 
 type Listed = DrawingSummary & { result?: { sheet?: string } };
-function summary(r: Reply): Listed {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Listed => replyJson(r);
 function refused(r: Reply): string {
   expect(r.isError, r.text).toBe(true);
   return r.text;

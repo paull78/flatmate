@@ -7,13 +7,13 @@ import { CANVAS_STYLE, PRESENTATION_STYLE } from "../src/view/plan-style";
 import type { Primitive } from "../src/view/scene-types";
 import { studioDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { segments } from "./scene-readers";
 
 // The dimensions picture layer (dims.19; AC-12): every stored dimension in a plan style, shared by all layouts.
 
 const doc = (): Document =>
   withCommands(studioDoc(), { type: "addDimension", opId: "m1", a: { x: 0.5, y: 1 }, b: { x: 3.5, y: 1 }, offset: 0.5 });
 
-const segments = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
 const texts = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "text" ? [p] : []));
 const colors = (ps: readonly Primitive[]): Set<string> => new Set(ps.map((p) => p.color));
 

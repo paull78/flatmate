@@ -132,7 +132,7 @@ type Layer = { name: LayerName; primitives: readonly Primitive[] };
 
 `Width` is `{ px }` (constant on screen) or `{ m }` (scaled). `Color` is lowercase `#rrggbb` or `#rrggbbaa`. `Dash` is one on/off pair in drawing units. `Font` is `inter` on screen or `helvetica` on paper. Angles are world radians, counter-clockwise; text stands upright with a middle baseline.
 
-`LAYER_ORDER` paints back to front: `grid`, `ghosts`, `finishes`, `zoneFills`, `deckFloors`, `decks`, `objects`, `overheads`, `warnings`, `walls`, `openings`, `deckLabels`, `tags`, `dimensions`, `marks`, `annotations`, `overlays`, `presence`. A scene has every layer, in that order.
+`LAYER_ORDER` paints back to front: `grid`, `ghosts`, `finishes`, `zoneFills`, `deckFloors`, `decks`, `objects`, `overheads`, `warnings`, `walls`, `openings`, `headroom`, `deckLabels`, `tags`, `dimensions`, `marks`, `annotations`, `overlays`, `presence`. A scene has every layer, in that order.
 
 - The document layers come from builders that remember their last call (`memoLast` in `view/memo.ts`): with the same inputs a layer is the same array as in the last scene, so a pan rebuilds none, except `finishes` and `deckFloors` (plain functions over memoised parts), `decks` while the Zone tool hovers a deck, and `objects` during a flip. `grid`, `annotations`, `overlays` and `presence` are built on every event.
 - During a gesture the scene draws the gesture's preview document. A right-click row under the pointer draws as if selected.

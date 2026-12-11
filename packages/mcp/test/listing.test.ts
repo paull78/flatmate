@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer } from "./harness";
+import { TestServer, ok } from "./harness";
 
-// The listing without repeats (mcp step 02, AC-04): a piece placed the same in every layout lists one `placement`;
+// The listing without repeats (AC-04): a piece placed the same in every layout lists one `placement`;
 // one placed differently somewhere lists `placements` per layout, as before; `classes` is gone (mcp.01, mcp.12).
 
 const sessions: EditorSession[] = [];
@@ -15,11 +15,7 @@ type Place = { centre: [number, number]; rotation: number; config: string; on: s
 type Listed = { id: string; kind: string; placement?: Place; placements?: Record<string, Place | null>; linked?: false };
 type Listing = { layouts: { id: string }[]; objects: Listed[]; classes?: unknown };
 
-function ok(r: Reply): string {
-  expect(r.isError, r.text).toBe(false);
-  return r.text;
-}
-const json = (r: Reply): { result?: { object?: string; layout?: { id: string } } } => JSON.parse(ok(r));
+const json = (r: Reply): { result?: { object?: string; layout?: string } } => JSON.parse(ok(r));
 const listing = async (tools: DrawingTools): Promise<Listing> => JSON.parse(ok(await tools.getDrawing({})));
 
 /** A 6 × 4 room in two layouts, Day and Night. */
@@ -30,7 +26,7 @@ async function twoLayouts(): Promise<{ tools: DrawingTools; day: string; night: 
   const tools = createTools(claude);
   ok(await tools.createProject({ name: "Listing" }));
   ok(await tools.drawRoom({ corner: { x: 0, y: 0 }, width: 6, depth: 4 }));
-  const night = json(await tools.addLayout({ name: "Night" })).result?.layout?.id ?? "";
+  const night = json(await tools.addLayout({ name: "Night" })).result?.layout ?? "";
   const day = (await listing(tools)).layouts[0]?.id ?? "";
   return { tools, day, night };
 }

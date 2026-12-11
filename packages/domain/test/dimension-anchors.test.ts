@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { unwrap, type Point } from "@fm/protocol";
-import { execute } from "../src/commands/execute";
+import { type Point } from "@fm/protocol";
 import type { Command } from "../src/commands/types";
 import { distance } from "../src/geometry";
 import type { Dimension, DimensionEnd, Document } from "../src/model";
 import { dimensionEnd, dimensionLength, dimensionPoints, faceCorners } from "../src/queries/dimensions";
 import { wallOutlines } from "../src/queries/outlines";
-import { docOf, rectDoc } from "./helpers";
+import { docOf, rectDoc, accepted } from "./helpers";
 
 // Anchored dimension ends (dims.16): an end placed on a face corner or a joint centre keeps the joint and the
 // direction to the corner, and its point is worked out again from the walls on every read.
@@ -32,7 +31,6 @@ const P = (x: number, y: number): Point => ({ x, y });
 const r6 = (v: number): number => Math.round(v * 1e6) / 1e6 + 0;
 const cornersAt = (doc: Document, joint: string): Point[] =>
   faceCorners(doc).filter((c) => c.joint === joint).map((c) => ({ x: r6(c.point.x), y: r6(c.point.y) }));
-const run = (doc: Document, cmd: Command) => unwrap(execute(doc, cmd));
 const addDim = (a: Point, b: Point, opId = "m"): Command => ({ type: "addDimension", opId, a, b, offset: -0.5 });
 const row = (doc: Document, id = "m/m0"): Dimension => {
   const d = doc.dimensions[id];
@@ -121,7 +119,7 @@ describe("dimensionEnd", () => {
 });
 
 describe("dimensionPoints", () => {
-  const inside = run(RECT, addDim(P(0.1, 0.1), P(3.1, 0.1)));
+  const inside = accepted(RECT, addDim(P(0.1, 0.1), P(3.1, 0.1)));
   const J2: Command = { type: "moveJoints", moves: [{ jointId: "J2", to: P(3.6, 0) }] };
 
   it("AC-04: a corner drag reads the new inner face from the outlines", () => {
@@ -129,7 +127,7 @@ describe("dimensionPoints", () => {
     expect(anchored(d.a).joint).toBe("J1");
     expect(anchored(d.b).joint).toBe("J2");
     expect(length(inside.doc, d)).toBeCloseTo(3, 9);
-    const moved = run(inside.doc, J2);
+    const moved = accepted(inside.doc, J2);
     const l = length(moved.doc, d);
     expect(l).toBeCloseTo(3.37802, 6);
     const face = (wallOutlines(moved.doc).get("W1") ?? []).filter((p) => Math.abs(p.y - 0.1) < 1e-9);
@@ -142,24 +140,24 @@ describe("dimensionPoints", () => {
   });
 
   it("a turn about the joint", () => {
-    const turned = run(inside.doc, { type: "moveJoints", moves: [{ jointId: "J3", to: P(3.6, 2) }] }).doc;
+    const turned = accepted(inside.doc, { type: "moveJoints", moves: [{ jointId: "J3", to: P(3.6, 2) }] }).doc;
     expect(length(turned, row(turned))).toBeCloseTo(3.01802, 6); // a fixed offset: 3.00
   });
 
   it("a thickness change", () => {
-    const thick = run(inside.doc, { type: "setWallThickness", wallId: "W2", thickness: 0.3 }).doc;
+    const thick = accepted(inside.doc, { type: "setWallThickness", wallId: "W2", thickness: 0.3 }).doc;
     expect(length(thick, row(thick))).toBeCloseTo(2.95, 9); // a fixed offset: 3.00
   });
 
   it("no face corner left: the centre", () => {
     const d: Dimension = { id: "d", a: dimensionEnd(L, P(3.9, 0.1)), b: P(1, 1), offset: 0 };
     expect(anchored(d.a).joint).toBe("B");
-    const straight = run(L, { type: "moveJoints", moves: [{ jointId: "C", to: P(8, 0) }] }).doc;
+    const straight = accepted(L, { type: "moveJoints", moves: [{ jointId: "C", to: P(8, 0) }] }).doc;
     expect(dimensionPoints(straight, d)?.a).toEqual(P(4, 0));
   });
 
   it("free ends keep their coordinates when walls move; centre anchors follow the joint (AC-05)", () => {
-    const moved = run(inside.doc, J2).doc;
+    const moved = accepted(inside.doc, J2).doc;
     const d: Dimension = { id: "d", a: P(1.5, 0.1), b: { joint: "J2", tx: 0, ty: 0 }, offset: 0 };
     expect(dimensionPoints(moved, d)).toEqual({ a: P(1.5, 0.1), b: P(3.6, 0) });
   });
@@ -177,7 +175,7 @@ describe("dimensionPoints", () => {
 
 describe("addDimension", () => {
   it("anchors its ends and still depends on its row only", () => {
-    const r = run(RECT, addDim(P(0.1, 0.1), P(3.2, 0)));
+    const r = accepted(RECT, addDim(P(0.1, 0.1), P(3.2, 0)));
     expect(anchored(row(r.doc).a).joint).toBe("J1");
     expect(row(r.doc).b).toEqual({ joint: "J2", tx: 0, ty: 0 });
     expect(r.patch.dependencies).toEqual([{ table: "dimensions", id: "m/m0" }]);

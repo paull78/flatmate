@@ -212,7 +212,7 @@ describe("parseClientMessage", () => {
 });
 
 describe("parseServerMessage", () => {
-  const layout = { decks: {}, deckHoles: {}, states: {}, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {} };
+  const layout = { decks: {}, deckHoles: {}, states: {}, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {}, dormers: {} };
   const stored = { joints: { j1: { id: "j1", x: 0, y: 0 } }, walls: {}, zoneLabels: {}, ...layout };
   const versions = { joints: { j1: "c1" }, walls: { w9: "c2" }, zoneLabels: {}, ...layout };
   const target = { projectId: "p1", generation: "g1" };
@@ -290,9 +290,9 @@ describe("stored documents from before the layout tables (layout-states.39)", ()
     const old = { joints: { j1: { id: "j1", x: 0, y: 0 } }, walls: {}, zoneLabels: {} };
     expect(parseStoredDocument(old)).toBeNull();
     expect(parseVersionMap({ joints: {}, walls: {}, zoneLabels: {} })).toBeNull();
-    expect(parseStoredDocument(old, "empty")).toEqual({ ...old, decks: {}, deckHoles: {}, states: {}, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {} });
+    expect(parseStoredDocument(old, "empty")).toEqual({ ...old, decks: {}, deckHoles: {}, states: {}, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {}, dormers: {} });
     expect(parseVersionMap({ joints: { j1: "c1" }, walls: {}, zoneLabels: {} }, "empty")).toEqual({
-      joints: { j1: "c1" }, walls: {}, zoneLabels: {}, decks: {}, deckHoles: {}, states: {}, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {},
+      joints: { j1: "c1" }, walls: {}, zoneLabels: {}, decks: {}, deckHoles: {}, states: {}, objects: {}, placements: {}, openings: {}, dimensions: {}, projectFields: {}, underlays: {}, logos: {}, ceilings: {}, sheets: {}, sections: {}, areas: {}, roofWindows: {}, dormers: {},
     });
   });
 
@@ -302,7 +302,7 @@ describe("stored documents from before the layout tables (layout-states.39)", ()
   });
 });
 
-describe("readProject (cards step 01)", () => {
+describe("readProject", () => {
   it("refuses a bad request or project id", () => {
     for (const bad of [{ type: "readProject", projectId: "p1" }, { type: "readProject", requestId: "r1" }, { type: "readProject", requestId: "r1", projectId: "../p1 " }]) {
       expect(parseClientMessage(JSON.stringify(bad))).toEqual({ ok: false, error: { reason: { kind: "malformed", message: "Invalid readProject" }, changesetId: null } });
@@ -315,7 +315,7 @@ describe("readProject (cards step 01)", () => {
   });
 });
 
-describe("a listed project's last edit (cards step 07)", () => {
+describe("a listed project's last edit", () => {
   it("refuses one that isn't a time", () => {
     for (const editedAt of ["soon", -1, null]) {
       expect(parseServerMessage(JSON.stringify({ type: "projects", requestId: "r1", items: [{ id: "p1", name: "A", editedAt }] })).ok).toBe(false);

@@ -6,6 +6,7 @@ import { CANVAS_STYLE } from "../src/view/plan-style";
 import type { Primitive } from "../src/view/scene-types";
 import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { selectState } from "./scene-readers";
 
 // Placed dimensions in the Select tool (spec §Editing, dims.17; AC-09). Each fixture is roomDoc (6 × 4, 0.20 m walls)
 // plus one dimension m/m0. At zoom 80 the hit tolerance is 6/80 = 0.075 m and the snap step is 0.20 m.
@@ -32,7 +33,6 @@ const CHAIR_AT = P(4, 2.775); // a 0.45 m chair anchored at (4, 3): its footprin
 const layer = (shell: FakeShell): readonly Primitive[] => shell.scene().layers.find((l) => l.name === "dimensions")?.primitives ?? [];
 const colors = (shell: FakeShell): string[] => [...new Set(layer(shell).map((p) => p.color))];
 const offsetOf = (shell: FakeShell): number | undefined => shell.doc().dimensions[ID]?.offset;
-const selectState = (shell: FakeShell) => (shell.state.tool.name === "select" ? shell.state.tool.state : null);
 
 describe("dimensions in the Select tool (spec §Editing, AC-09)", () => {
   it("› a press on the line selects the dimension alone; Properties shows Dimension, Length 3.00 m (AC-09)", () => {

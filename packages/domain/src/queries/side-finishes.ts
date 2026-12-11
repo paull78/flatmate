@@ -7,7 +7,7 @@ import { assertNever } from "@fm/protocol";
 import { wallSideRooms, type SideFacing } from "./helpers";
 import { zones } from "./zones";
 
-// What a wall side shows (inherit.01, step 02): its custom finish, else the walls default of the room it faces (the
+// What a wall side shows (inherit.01): its custom finish, else the walls default of the room it faces (the
 // room's first label holds it, as for the floor, finishes.15), else, facing outside, the house's, else nothing. A side of
 // a wall standing on a loft shows its custom finish or nothing: no default reaches it (spec: levels). The one reader every
 // display goes through: 3D, `look`, sections, Properties and Claude's listing.

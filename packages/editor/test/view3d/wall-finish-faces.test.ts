@@ -1,24 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { execute, motifDefaults, unwrap, type Command, type Document, type WallSide } from "@fm/domain";
+import { motifDefaults, type Document, type WallSide } from "@fm/domain";
 import type { Face3d } from "../../src/view3d/faces";
 import { view3dItems } from "../../src/view3d/items";
 import { newell, sideShade as sideShadeOf } from "../../src/view3d/prism";
 import { STYLE_3D, finishShades } from "../../src/view3d/style";
 import type { WallItem } from "../../src/view3d/types";
 import { wallFaces } from "../../src/view3d/wall-faces";
-import { roomDoc } from "../builders";
+import { roomDoc, withCommands } from "../builders";
+import { northWall } from "./kit";
 
-// A finished wall side's colour in 3D (surfaces step 03, AC-05): the face on that side takes the finish's colour under
+// A finished wall side's colour in 3D (AC-05): the face on that side takes the finish's colour under
 // the one light; the other side, the reveals, the ends and the top keep the wall's grey.
 
 const red = { ...motifDefaults("plain"), colour: "#d0302a" };
-const ok = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
-
-function northWall(doc: Document): string {
-  const id = Object.values(doc.walls).find((w) => doc.joints[w.a]?.y === 4 && doc.joints[w.b]?.y === 4)?.id;
-  if (id === undefined) throw new Error("no north wall");
-  return id;
-}
 
 /** The north wall's side facing the room (south, −y): left or right as seen from its joint a. */
 function insideSide(doc: Document, wall: string): WallSide {
@@ -30,7 +24,7 @@ function insideSide(doc: Document, wall: string): WallSide {
 }
 
 const item = (doc: Document, wall: string, finishes = true): WallItem => {
-  const found = view3dItems(doc, "s0", null, new Set(), finishes).find((i): i is WallItem => i.item === "wall" && i.wall === wall);
+  const found = view3dItems(doc, "s0", { finishes }).find((i): i is WallItem => i.item === "wall" && i.wall === wall);
   if (!found) throw new Error("no wall item");
   return found;
 };
@@ -43,13 +37,13 @@ const facing = (faces: readonly Face3d[], dir: { x: number; y: number }): Face3d
     return len > 1e-12 && Math.abs(n.z) / len < 1e-6 && (n.x * dir.x + n.y * dir.y) / len > 0.999;
   });
 
-describe("a finished wall side in 3D (step 03)", () => {
+describe("a finished wall side in 3D", () => {
   const base = roomDoc();
   const wall = northWall(base);
   const side = insideSide(base, wall);
 
   it("colours only the face on that side; the other side keeps the grey", () => {
-    const doc = ok(base, { type: "setWallFinish", wallId: wall, side, part: "finish", finish: red });
+    const doc = withCommands(base, { type: "setWallFinish", wallId: wall, side, part: "finish", finish: red });
     const faces = wallFaces(`wall/${wall}`, item(doc, wall), STYLE_3D);
     const inside = facing(faces, { x: 0, y: -1 });
     const outside = facing(faces, { x: 0, y: 1 });
@@ -59,7 +53,7 @@ describe("a finished wall side in 3D (step 03)", () => {
   });
 
   it("a wall with a door and a window: every cell of the finished side takes the colour, the reveals keep the grey", () => {
-    const withOpenings = ok(base,
+    const withOpenings = withCommands(base,
       { type: "addOpening", opId: "door", wall, kind: "swing", offset: 2, width: 0.8 },
       { type: "addOpening", opId: "win", wall, kind: "window", offset: 3.5, width: 1 },
       { type: "setWallFinish", wallId: wall, side, part: "finish", finish: red });
@@ -77,13 +71,13 @@ describe("a finished wall side in 3D (step 03)", () => {
     if (!w) throw new Error("no wall");
     const reversed: Document = { ...base, walls: { ...base.walls, [wall]: { ...w, a: w.b, b: w.a } } };
     const flipped = side === "left" ? "right" : "left";
-    const doc = ok(reversed, { type: "setWallFinish", wallId: wall, side: flipped, part: "finish", finish: red });
+    const doc = withCommands(reversed, { type: "setWallFinish", wallId: wall, side: flipped, part: "finish", finish: red });
     const inside = facing(wallFaces(`wall/${wall}`, item(doc, wall), STYLE_3D), { x: 0, y: -1 });
     for (const f of inside) expect(f.color).toBe(sideShadeOf({ x: 0, y: -1 }, finishShades(red.colour)));
   });
 
   it("with the Finishes switch off, the wall is grey", () => {
-    const doc = ok(base, { type: "setWallFinish", wallId: wall, side, part: "finish", finish: red });
+    const doc = withCommands(base, { type: "setWallFinish", wallId: wall, side, part: "finish", finish: red });
     const faces = wallFaces(`wall/${wall}`, item(doc, wall, false), STYLE_3D);
     for (const f of facing(faces, { x: 0, y: -1 })) expect(f.color).toBe(sideShadeOf({ x: 0, y: -1 }, STYLE_3D.wall));
   });
@@ -94,13 +88,13 @@ describe("a finished wall side in 3D (step 03)", () => {
   });
 });
 
-describe("wall patterns and the lower band in 3D (step 07)", () => {
+describe("wall patterns and the lower band in 3D", () => {
   const base = roomDoc();
   const wall = northWall(base);
   const side = insideSide(base, wall);
   const outside = side === "left" ? "right" : "left";
   const paint = { ...motifDefaults("plain"), colour: "#f2f0eb" };
-  const banded = (doc: Document) => ok(doc,
+  const banded = (doc: Document) => withCommands(doc,
     { type: "setWallFinish", wallId: wall, side, part: "finish", finish: paint },
     { type: "setWallFinish", wallId: wall, side, part: "lower", finish: motifDefaults("subwayTiles"), height: 1.2 });
   const linesOf = (faces: readonly Face3d[]) => faces.flatMap((f) => f.lines ?? []);
@@ -126,7 +120,7 @@ describe("wall patterns and the lower band in 3D (step 07)", () => {
   });
 
   it("no pattern line lies inside a window's hole", () => {
-    const doc = banded(ok(base, { type: "addOpening", opId: "win", wall, kind: "window", offset: 2.5, width: 1 }));
+    const doc = banded(withCommands(base, { type: "addOpening", opId: "win", wall, kind: "window", offset: 2.5, width: 1 }));
     const it3 = item(doc, wall);
     const win = it3.openings[0];
     if (!win) throw new Error("no window");
@@ -139,8 +133,8 @@ describe("wall patterns and the lower band in 3D (step 07)", () => {
 
   it("the pattern starts at the side's left end as you face it, with or without openings", () => {
     // Without openings a wall is a prism; with one, a grid measured along its first opening (two code paths).
-    for (const doc0 of [base, ok(base, { type: "addOpening", opId: "win", wall, kind: "window", offset: 2.5, width: 1 })]) {
-      const doc = ok(doc0,
+    for (const doc0 of [base, withCommands(base, { type: "addOpening", opId: "win", wall, kind: "window", offset: 2.5, width: 1 })]) {
+      const doc = withCommands(doc0,
         { type: "setWallFinish", wallId: wall, side, part: "finish", finish: motifDefaults("brick") },
         { type: "setWallFinish", wallId: wall, side: outside, part: "finish", finish: motifDefaults("brick") });
       const faces = wallFaces(`wall/${wall}`, item(doc, wall), STYLE_3D);
@@ -154,10 +148,10 @@ describe("wall patterns and the lower band in 3D (step 07)", () => {
   });
 
   it("a mosaic side draws its colour only; a herringbone floor at 0.09 draws its pattern in 3D", () => {
-    const doc = ok(base, { type: "setWallFinish", wallId: wall, side, part: "finish", finish: motifDefaults("mosaic") });
+    const doc = withCommands(base, { type: "setWallFinish", wallId: wall, side, part: "finish", finish: motifDefaults("mosaic") });
     expect(innerLines(wallFaces(`wall/${wall}`, item(doc, wall), STYLE_3D))).toEqual([]);
-    const floored = ok(base, { type: "labelZone", id: "L1", at: { x: 3, y: 2 }, name: "Room", finish: motifDefaults("herringbone") });
-    const floor = view3dItems(floored, "s0", null, new Set(), true).find((i) => i.item === "floor");
+    const floored = withCommands(base, { type: "labelZone", id: "L1", at: { x: 3, y: 2 }, name: "Room", finish: motifDefaults("herringbone") });
+    const floor = view3dItems(floored, "s0", { finishes: true }).find((i) => i.item === "floor");
     expect(floor?.item === "floor" && floor.lines.length > 0).toBe(true);
   });
 
@@ -169,7 +163,7 @@ describe("wall patterns and the lower band in 3D (step 07)", () => {
   });
 
   it("a wall standing on a loft lays its pattern from 0.00, not from the deck's top", () => {
-    const doc = ok(base, { type: "setWallFinish", wallId: wall, side, part: "finish", finish: motifDefaults("subwayTiles") });
+    const doc = withCommands(base, { type: "setWallFinish", wallId: wall, side, part: "finish", finish: motifDefaults("subwayTiles") });
     const onLoft: WallItem = { ...item(doc, wall), bottom: 2.15, top: 3.4, openings: [] };
     const rows = [...new Set(innerLines(wallFaces(`wall/${wall}`, onLoft, STYLE_3D)).filter(flat).map((l) => l.a.z))];
     expect(rows.length).toBeGreaterThan(5);
@@ -177,14 +171,14 @@ describe("wall patterns and the lower band in 3D (step 07)", () => {
   });
 });
 
-describe("an inherited wall side in 3D (inherit step 02, AC-01)", () => {
-  const base = ok(roomDoc(), { type: "labelZone", id: "R", at: { x: 3, y: 2 }, name: "Room", finish: null });
+describe("an inherited wall side in 3D (AC-01)", () => {
+  const base = withCommands(roomDoc(), { type: "labelZone", id: "R", at: { x: 3, y: 2 }, name: "Room", finish: null });
   const wall = northWall(base);
   const side = insideSide(base, wall);
   const blue = { ...motifDefaults("plain"), colour: "#2f3e57" };
 
   it("the room's walls default colours the inside face and the house's the outside face, with no wall edited", () => {
-    const doc = ok(base,
+    const doc = withCommands(base,
       { type: "setRoomWallFinishes", labelId: "R", part: "finish", finish: red },
       { type: "setOutsideFinish", part: "finish", finish: blue });
     expect(doc.walls).toEqual(base.walls);
@@ -198,7 +192,7 @@ describe("an inherited wall side in 3D (inherit step 02, AC-01)", () => {
   });
 
   it("a custom side wins, and the Finishes switch off shows none", () => {
-    const doc = ok(base,
+    const doc = withCommands(base,
       { type: "setRoomWallFinishes", labelId: "R", part: "finish", finish: red },
       { type: "setWallSide", wallId: wall, side, finish: blue, lower: null });
     expect(item(doc, wall).sides?.[side]?.finish).toEqual(blue);

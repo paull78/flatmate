@@ -8,22 +8,20 @@ import type { Document, Placement } from "../src/model";
 import { applyPatch, invertPatch } from "../src/patch";
 import { useZones, zoneExtent } from "../src/queries/footprints";
 import { nullZones, type ZoneExtent } from "../src/use-zone";
-import { rectDoc } from "./helpers";
+import { rectDoc, accepted } from "./helpers";
 
 // setZoneExtent (furnish.14, .20; spec: layouts): one side's use zone of one placement, a depth and two insets from the
 // side's corners, in its layout only. The fixtures are zone-sides.test.ts's: a 6 × 4 room (inner faces x 0.1/5.9,
 // y 0.1/3.9).
 
-const run = (doc: Document, cmd: Command) => execute(doc, cmd);
-const ok = (doc: Document, cmd: Command) => unwrap(run(doc, cmd));
 const placeKind = (doc: Document, opId: string, kind: string, x: number, y: number): Document =>
-  ok(doc, { type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at: { x, y } }).doc;
+  accepted(doc, { type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at: { x, y } }).doc;
 
 // The bed's back edge (its head) on the far wall: x 2.2–3.8, y 1.9–3.9; its left side is x = 2.2, 2.00 long.
 const withBed = (): Document =>
-  ok(placeKind(rectDoc(0, 0, 6, 4), "b", "bed", 3, 3.9), { type: "setObjectSize", objectId: "b/o0", w: 1.6, d: { standard: 2 } }).doc;
+  accepted(placeKind(rectDoc(0, 0, 6, 4), "b", "bed", 3, 3.9), { type: "setObjectSize", objectId: "b/o0", w: 1.6, d: { standard: 2 } }).doc;
 /** The bed in s0 (b/p0) and in Night (n/p0, a copy of s0). */
-const dayAndNight = (): Document => ok(withBed(), { type: "copyState", opId: "n", from: "s0", name: "Night" }).doc;
+const dayAndNight = (): Document => accepted(withBed(), { type: "copyState", opId: "n", from: "s0", name: "Night" }).doc;
 /** A desk, 1.20 × 0.60: x 2.4–3.6, y 3.3–3.9. */
 const withDesk = (): Document => placeKind(rectDoc(0, 0, 6, 4), "d", "desk", 3, 3.9);
 
@@ -46,7 +44,7 @@ const BED_DEFAULT = { depth: 0.6, start: 0.45, end: 0 };
 describe("setZoneExtent (furnish.14, .20)", () => {
   it("setZoneExtent stores one side in one layout and depends on the placement (AC-18)", () => {
     const doc = dayAndNight();
-    const r = ok(doc, extent("b/p0", "left", { depth: 0.4, start: 0.45, end: 0 }));
+    const r = accepted(doc, extent("b/p0", "left", { depth: 0.4, start: 0.45, end: 0 }));
     expect(r.doc.placements["b/p0"]?.zones).toEqual({ ...nullZones(), leftDepth: 0.4, leftStart: 0.45, leftEnd: 0 });
     expect(r.doc.placements["n/p0"]?.zones).toEqual(nullZones());
     expect(extentOf(r.doc, "b/p0", "left")).toEqual({ depth: 0.4, start: 0.45, end: 0 });
@@ -70,14 +68,14 @@ describe("setZoneExtent (furnish.14, .20)", () => {
   it("each side writes only its own three keys", () => {
     const doc = withDesk();
     for (const s of SIDE_IDS) {
-      const zones = ok(doc, extent("d/p0", s, { depth: 0.3, start: 0.1, end: 0.2 })).doc.placements["d/p0"]?.zones;
+      const zones = accepted(doc, extent("d/p0", s, { depth: 0.3, start: 0.1, end: 0.2 })).doc.placements["d/p0"]?.zones;
       const set = Object.entries(zones ?? {}).filter(([, v]) => v !== null);
       expect(set).toEqual([[`${s}Depth`, 0.3], [`${s}Start`, 0.1], [`${s}End`, 0.2]]); // start ≠ end, so a swap shows
     }
   });
 
   it("the first write stores all three numbers even when they equal the default; the same extent again is an empty patch", () => {
-    const first = ok(withBed(), extent("b/p0", "left", BED_DEFAULT));
+    const first = accepted(withBed(), extent("b/p0", "left", BED_DEFAULT));
     expect(first.patch.puts).toHaveLength(1);
     expect(first.doc.placements["b/p0"]?.zones.leftDepth).toBe(0.6);
     const cmd: CommandOf<"setZoneExtent"> = { type: "setZoneExtent", placementId: "b/p0", side: "left", extent: { ...BED_DEFAULT } };
@@ -88,8 +86,8 @@ describe("setZoneExtent (furnish.14, .20)", () => {
   });
 
   it("null puts a side back to the kind's default", () => {
-    const stored = ok(withBed(), extent("b/p0", "left", { depth: 0.4, start: 0.45, end: 0 })).doc;
-    const back = ok(stored, extent("b/p0", "left", null)).doc;
+    const stored = accepted(withBed(), extent("b/p0", "left", { depth: 0.4, start: 0.45, end: 0 })).doc;
+    const back = accepted(stored, extent("b/p0", "left", null)).doc;
     expect(back.placements["b/p0"]?.zones).toEqual(nullZones());
     expect(extentOf(back, "b/p0", "left")).toEqual(BED_DEFAULT);
     const doc = withBed();
@@ -100,19 +98,19 @@ describe("setZoneExtent (furnish.14, .20)", () => {
 
   it("limits, measured on the side in the current configuration", () => {
     const doc = withBed();
-    expect(run(doc, extent("b/p0", "left", { depth: 0.1, start: 0, end: 0 })).ok).toBe(true);
-    expect(run(doc, extent("b/p0", "left", { depth: 0.09, start: 0, end: 0 }))).toMatchObject(refused("A use zone is at least 0.10 m deep"));
+    expect(execute(doc, extent("b/p0", "left", { depth: 0.1, start: 0, end: 0 })).ok).toBe(true);
+    expect(execute(doc, extent("b/p0", "left", { depth: 0.09, start: 0, end: 0 }))).toMatchObject(refused("A use zone is at least 0.10 m deep"));
     // A depth a hair under 0.10 (a computed drag) is stored as 0.10, which the load parser accepts (furnish.53).
-    expect(ok(doc, extent("b/p0", "left", { depth: 0.1 - 5e-10, start: 0, end: 0 })).doc.placements["b/p0"]?.zones.leftDepth).toBe(0.1);
-    expect(run(doc, extent("b/p0", "left", { depth: 0.5, start: -0.01, end: 0 }))).toMatchObject(refused("A use zone can't run past its side"));
-    expect(run(doc, extent("b/p0", "left", { depth: 0.5, start: 0, end: -0.01 }))).toMatchObject(refused("A use zone can't run past its side"));
-    expect(run(doc, extent("b/p0", "left", { depth: 0.5, start: 0.95, end: 0.95 })).ok).toBe(true);
-    expect(run(doc, extent("b/p0", "left", { depth: 0.5, start: 0.96, end: 0.95 }))).toMatchObject(refused("A use zone is at least 0.10 m long"));
-    expect(run(doc, extent("b/p0", "left", { depth: 0.5, start: 2.1, end: 0 }))).toMatchObject(refused("A use zone is at least 0.10 m long"));
+    expect(accepted(doc, extent("b/p0", "left", { depth: 0.1 - 5e-10, start: 0, end: 0 })).doc.placements["b/p0"]?.zones.leftDepth).toBe(0.1);
+    expect(execute(doc, extent("b/p0", "left", { depth: 0.5, start: -0.01, end: 0 }))).toMatchObject(refused("A use zone can't run past its side"));
+    expect(execute(doc, extent("b/p0", "left", { depth: 0.5, start: 0, end: -0.01 }))).toMatchObject(refused("A use zone can't run past its side"));
+    expect(execute(doc, extent("b/p0", "left", { depth: 0.5, start: 0.95, end: 0.95 })).ok).toBe(true);
+    expect(execute(doc, extent("b/p0", "left", { depth: 0.5, start: 0.96, end: 0.95 }))).toMatchObject(refused("A use zone is at least 0.10 m long"));
+    expect(execute(doc, extent("b/p0", "left", { depth: 0.5, start: 2.1, end: 0 }))).toMatchObject(refused("A use zone is at least 0.10 m long"));
     // −0 passes as an inset and is stored as 0, as JSON would carry it to the other clients.
-    expect(Object.is(ok(doc, extent("b/p0", "left", { depth: 0.5, start: -0, end: -0 })).doc.placements["b/p0"]?.zones.leftStart, 0)).toBe(true);
+    expect(Object.is(accepted(doc, extent("b/p0", "left", { depth: 0.5, start: -0, end: -0 })).doc.placements["b/p0"]?.zones.leftStart, 0)).toBe(true);
     // 1.2 − 0.55 − 0.55 is 0.0999999999999999 in floating point.
-    expect(run(withDesk(), extent("d/p0", "front", { depth: 0.5, start: 0.55, end: 0.55 })).ok).toBe(true);
+    expect(execute(withDesk(), extent("d/p0", "front", { depth: 0.5, start: 0.55, end: 0.55 })).ok).toBe(true);
 
     const bad: Command[] = [
       JSON.parse('{"type":"setZoneExtent","placementId":"b/p0","side":"top","extent":null}'),
@@ -122,28 +120,28 @@ describe("setZoneExtent (furnish.14, .20)", () => {
       extent("b/p0", "left", { depth: Number.NaN, start: 0, end: 0 }),
       extent("b/p0", "left", { depth: 10.5, start: 0, end: 0 }),
     ];
-    for (const cmd of bad) expect(run(doc, cmd)).toMatchObject(refused("Invalid zone"));
-    expect(run(doc, extent("nope", "left", null))).toMatchObject({ ok: false, error: { kind: "notFound", message: "Placement not found" } });
+    for (const cmd of bad) expect(execute(doc, cmd)).toMatchObject(refused("Invalid zone"));
+    expect(execute(doc, extent("nope", "left", null))).toMatchObject({ ok: false, error: { kind: "notFound", message: "Placement not found" } });
   });
 
   it("allowed in any configuration; a configuration without a zone ignores it until it opens", () => {
     const folded = placeKind(rectDoc(0, 0, 6, 4), "m", "murphyBed", 3, 3.9); // 1.60 × 0.40: y 3.5–3.9
-    const doc = ok(folded, extent("m/p0", "front", { depth: 0.8, start: 0.2, end: 0.2 })).doc;
+    const doc = accepted(folded, extent("m/p0", "front", { depth: 0.8, start: 0.2, end: 0.2 })).doc;
     expect(extentOf(doc, "m/p0", "front")).toBeNull();
     expect(useZones(doc).get("m/p0")).toBeUndefined();
-    const down = ok(doc, { type: "setConfiguration", placementId: "m/p0", config: "down" }).doc; // 2.10 deep: y 1.8–3.9
+    const down = accepted(doc, { type: "setConfiguration", placementId: "m/p0", config: "down" }).doc; // 2.10 deep: y 1.8–3.9
     expect(extentOf(down, "m/p0", "front")).toEqual({ depth: 0.8, start: 0.2, end: 0.2 });
     expect(range(band(down, "m/p0", "front"), "x")).toEqual([2.4, 3.6]);
     expect(range(band(down, "m/p0", "front"), "y")).toEqual([1, 1.8]);
     // Folded, the left side is 0.40 long, though open it would be 2.10.
-    expect(run(folded, extent("m/p0", "left", { depth: 0.5, start: 0.2, end: 0.2 }))).toMatchObject(refused("A use zone is at least 0.10 m long"));
+    expect(execute(folded, extent("m/p0", "left", { depth: 0.5, start: 0.2, end: 0.2 }))).toMatchObject(refused("A use zone is at least 0.10 m long"));
   });
 
   it("an extending table trimmed while Extended keeps a zone inside its side when Closed (AC-21)", () => {
     // Extended, 0.80 × 1.66: x 2.6–3.4, y 2.24–3.9.
-    const doc = ok(rectDoc(0, 0, 6, 4), { type: "placeObject", deck: null, opId: "t", state: "s0", object: { kind: "extendingTable" }, at: { x: 3, y: 3.9 }, config: "extended" }).doc;
-    const trimmed = ok(doc, extent("t/p0", "left", { depth: 0.6, start: 0.3, end: 1.0 })).doc; // leaves 0.36 m
-    const closed = ok(trimmed, { type: "setConfiguration", placementId: "t/p0", config: "closed" }).doc; // y 2.7–3.9
+    const doc = accepted(rectDoc(0, 0, 6, 4), { type: "placeObject", deck: null, opId: "t", state: "s0", object: { kind: "extendingTable" }, at: { x: 3, y: 3.9 }, config: "extended" }).doc;
+    const trimmed = accepted(doc, extent("t/p0", "left", { depth: 0.6, start: 0.3, end: 1.0 })).doc; // leaves 0.36 m
+    const closed = accepted(trimmed, { type: "setConfiguration", placementId: "t/p0", config: "closed" }).doc; // y 2.7–3.9
     expect(closed.placements["t/p0"]?.zones).toMatchObject({ leftStart: 0.3, leftEnd: 1.0 });
     const e = extentOf(closed, "t/p0", "left");
     expect(e).not.toBeNull();
@@ -155,6 +153,6 @@ describe("setZoneExtent (furnish.14, .20)", () => {
     expect(y0).toBeGreaterThanOrEqual(2.7);
     expect(y1).toBeLessThanOrEqual(3.9);
     expect(y1 - y0).toBeGreaterThanOrEqual(0.1 - 1e-9);
-    expect(run(closed, extent("t/p0", "left", { depth: 0.6, start: 0.3, end: 1.0 }))).toMatchObject(refused("A use zone is at least 0.10 m long"));
+    expect(execute(closed, extent("t/p0", "left", { depth: 0.6, start: 0.3, end: 1.0 }))).toMatchObject(refused("A use zone is at least 0.10 m long"));
   });
 });

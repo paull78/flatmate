@@ -91,7 +91,7 @@ export function TextField({ field, disabled, onSet }: ControlProps) {
   return (
     <div className="fm-control">
       <DraftInput value={field.value} readOnly={disabled} aria-label={field.label} data-field-id={field.id} placeholder={field.placeholder} onCommit={onSet} />
-      {field.unit !== null ? <span className="fm-unit">{field.unit}</span> : null}
+      {field.unit !== null ? <span className="fm-unit" title={field.unit}>{field.unit}</span> : null}
     </div>
   );
 }
@@ -118,7 +118,7 @@ export function NumberField({ field, disabled, onSet }: ControlProps) {
         placeholder={field.placeholder}
         onCommit={onSet}
       />
-      {field.unit !== null ? <span className="fm-unit">{field.unit}</span> : null}
+      {field.unit !== null ? <span className="fm-unit" title={field.unit}>{field.unit}</span> : null}
       <span className="prop-steppers">
         <button type="button" tabIndex={-1} data-step="up" aria-label={`Increase ${field.label}`} disabled={disabled} onClick={() => onSet(steppedValue(field, 1))}>
           <svg width="8" height="5" viewBox="0 0 8 5" aria-hidden="true"><path d="M0.5 4.5 4 1l3.5 3.5" /></svg>

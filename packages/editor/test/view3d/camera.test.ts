@@ -1,23 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, unwrap, type Command, type Document } from "@fm/domain";
+import { emptyDocument, type Document } from "@fm/domain";
 import { camera3d, clampPivot, clampTilt, clampZoom, DEFAULT_ANGLES, DEFAULT_VIEW, FIELD_OF_VIEW, frameSphere, lowestTilt, maxZoom, NEAR_FLOOR, pivotOf, shellBounds, TILT_MAX, TILT_MIN, toCamera, wholeHouseDistance, type Bounds3, type Camera3dView, type Point3 } from "../../src/view3d/camera3d";
 import { hiddenWalls } from "../../src/view3d/hidden";
 import { framedBounds, SURROUNDINGS } from "../../src/view3d/surroundings";
-import { roomDoc } from "../builders";
+import { roomDoc, withCommands } from "../builders";
+import { wallCommand } from "../kit";
 
 // The 3D camera and hidden walls (heights.19, real3d.03, .05, .06, AC-05, AC-06): orthographic, at any yaw (the
 // direction from the drawing to the camera, counter-clockwise from +x) and a tilt from 10° to 90° down, framed on the
 // shell's box by its 3D diagonal so the scale and the centre never change; shell walls whose outer face looks toward
 // the camera are hidden, interior walls never.
 
-const ok = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
-const wall = (opId: string, a: [number, number], b: [number, number]): Command => ({ type: "addWall", opId, from: { at: { x: a[0], y: a[1] } }, to: { at: { x: b[0], y: b[1] } } });
 const YAWS = Array.from({ length: 360 }, (_, i) => i);
 const TILTS = Array.from({ length: 17 }, (_, i) => TILT_MIN + 5 * i);
 
 /** A closed ring of walls through the points, as one chain. */
 function ring(points: [number, number][]): Document {
-  return points.reduce((d, p, i) => ok(d, wall(`w${i}`, p, points[(i + 1) % points.length] ?? p)), emptyDocument());
+  return points.reduce((d, p, i) => withCommands(d, wallCommand(`w${i}`, p, points[(i + 1) % points.length] ?? p)), emptyDocument());
 }
 
 function corners(b: Bounds3) {
@@ -180,13 +179,13 @@ describe("camera3d", () => {
   });
 
   it("the frame ignores pieces: placing and moving a bed leaves the bounds unchanged", () => {
-    const bed = ok(doc, { type: "placeObject", deck: null, opId: "b", state: "s0", object: { kind: "bed" }, at: { x: 3, y: 3.9 } });
+    const bed = withCommands(doc, { type: "placeObject", deck: null, opId: "b", state: "s0", object: { kind: "bed" }, at: { x: 3, y: 3.9 } });
     expect(shellBounds(bed)).toEqual(bounds);
-    expect(shellBounds(ok(bed, { type: "movePlacement", placementId: "b/p0", at: { x: 2, y: 3.9 }, rotation: 0 }))).toEqual(bounds);
+    expect(shellBounds(withCommands(bed, { type: "movePlacement", placementId: "b/p0", at: { x: 2, y: 3.9 }, rotation: 0 }))).toEqual(bounds);
   });
 });
 
-// The camera's view (camera3d step 01): yaw, tilt, a pivot on the plane at half the frame box's height, a zoom, and a
+// The camera's view: yaw, tilt, a pivot on the plane at half the frame box's height, a zoom, and a
 // projection. Orthographic at the default pivot and zoom is today's camera; perspective by default (camera3d.02).
 describe("camera3d with a view", () => {
   const studio: Bounds3 = { min: { x: -0.1, y: -0.1 }, max: { x: 7.1, y: 2.6 }, top: 3.05 };
@@ -361,7 +360,7 @@ describe("hiddenWalls (AC-06)", () => {
     // An L: (0,0) (6,0) (6,2) (3,2) (3,4) (0,4); each wall's outer normal by hand.
     const l = ring([[0, 0], [6, 0], [6, 2], [3, 2], [3, 4], [0, 4]]);
     const outer: Record<string, [number, number]> = { "w0/w0": [0, -1], "w1/w0": [1, 0], "w2/w0": [0, 1], "w3/w0": [1, 0], "w4/w0": [0, 1], "w5/w0": [-1, 0] };
-    const divided = ok(roomDoc(), wall("div", [3, 0], [3, 4]));
+    const divided = withCommands(roomDoc(), wallCommand("div", [3, 0], [3, 4]));
     let seed = 7;
     const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (const yaw of [...[0, 90, 180, 270].map((y) => y + 0.5), ...Array.from({ length: 40 }, () => 360 * random())]) {

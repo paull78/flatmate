@@ -6,6 +6,8 @@ import { viewAt } from "../src/view/plan-view";
 import type { Primitive } from "../src/view/scene-types";
 import { LOFT_ROOM_LOFT, loftRoomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { segments } from "./scene-readers";
+import { samePoint } from "./numbers";
 
 // Walls and columns on the plan by their range against the viewed level's cut (spec "On the plan", spec: levels, pillars.10;
 // AC-12). loftRoomDoc: ceiling 3.05, floor cut 1.20, the Loft at 2.15 (underside 2.03; its cut 2.60). A post under the
@@ -32,17 +34,15 @@ function postsDoc(): Document {
 }
 
 type Segment = Extract<Primitive, { kind: "segment" }>;
-const segments = (ps: readonly Primitive[]): Segment[] => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
-const same = (p: Point, q: Point): boolean => Math.abs(p.x - q.x) < 1e-9 && Math.abs(p.y - q.y) < 1e-9;
 const outline = (doc: Document, id: string): readonly Point[] => wallOutlines(doc).get(id) ?? [];
 /** Whether the walls draw `id` filled: a polygon on its outline. */
 const filled = (ps: readonly Primitive[], ring: readonly Point[]): boolean =>
-  ps.some((p) => p.kind === "polygon" && p.points.length === ring.length && p.points.every((q, i) => same(q, ring[i] ?? q)));
+  ps.some((p) => p.kind === "polygon" && p.points.length === ring.length && p.points.every((q, i) => samePoint(q, ring[i] ?? q)));
 /** The segments drawn along the ring's edges, from each corner to the next. */
 const along = (ps: readonly Primitive[], ring: readonly Point[]): Segment[] =>
   ring.flatMap((a, i) => {
     const b = ring[(i + 1) % ring.length] ?? a;
-    return segments(ps).filter((s) => same(s.a, a) && same(s.b, b));
+    return segments(ps).filter((s) => samePoint(s.a, a) && samePoint(s.b, b));
   });
 const px = (s: Segment): number => ("px" in s.width ? s.width.px : Number.NaN);
 

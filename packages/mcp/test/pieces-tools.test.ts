@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer } from "./harness";
+import { TestServer, replyJson } from "./harness";
 
 // The pieces for small homes for Claude (spec pieces, AC-01, AC-09): place_object places every new kind by its id and
 // get_drawing lists it; a stool tucks under a bar table and is refused under a counter. A 7 × 5 room.
@@ -13,10 +13,7 @@ afterEach(() => {
 });
 
 type Edited = DrawingSummary & { result: { object?: string } };
-function summary(r: Reply): Edited {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Edited => replyJson(r);
 
 async function room(): Promise<DrawingTools> {
   const server = new TestServer();

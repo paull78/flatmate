@@ -1,6 +1,6 @@
 import {
-  coveredWell, fitParts, footprintQuad, footprints, isRug, isSeat, isWell, kindOf, placementWellPart, placementRange, quadCentre, reachesLevel, relationAt, shownAt, smokeWaysAt, sortedIds, stackOrder, stairRuleOf,
-  type Arms, type Document, type Level, type ObjectOptions, type Placement, type Range, type Stacked,
+  boxOf, coveredWell, fitParts, footprintQuad, footprints, isRug, isSeat, isWell, kindOf, placementWellPart, placementRange, quadCentre, reachesLevel, relationAt, shownAt, smokeWaysAt, sortedIds, stackOrder, stairRuleOf,
+  type Arms, type Box, type Document, type Level, type ObjectOptions, type Placement, type Range, type Stacked,
 } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { clipOutside, isConvexRing } from "./clip";
@@ -13,7 +13,7 @@ import type { PlanView } from "./plan-view";
 import { ringEdges } from "./rings";
 import type { Primitive } from "./scene-types";
 import { objectArms, shapedFill, shapedFills } from "./shapes";
-import { stairGhostPlan, stairPlan } from "./stair-plan";
+import { stairBelowLabel, stairGhostPlan, stairPlan } from "./stair-plan";
 import { shownWarnings } from "./warnings";
 
 const NAME_MIN_PX = 40; // a selected object's name shows once its smaller side is this wide on screen
@@ -138,6 +138,7 @@ export const objectsLayer = memoLast((doc: Document, view: PlanView, style: Plan
       else if (isPicked) lifted.push(...lines);
       else if (shown.length === 0 && hidesUnder(doc.objects[p.object]?.kind ?? "")) hidden.push(...hiddenRing(placedFill(doc, p, quad), style.objectLine, style)); // a stool or a wheel well wholly under: its hidden line (pieces.14, trailer.10)
       else out.push(...shown);
+      labels.push(...stairBelowLabel(doc, p, style)); // a stair from below's DN (atticstair.04)
     }
     const object = doc.objects[p.object];
     const [q0, q1, q2] = quad;
@@ -186,17 +187,10 @@ function laterFillClips(doc: Document, order: readonly Stacked[], filled: Readon
   return clips;
 }
 
-type Box = { x0: number; x1: number; y0: number; y1: number };
-
-function boxOf(ring: readonly Point[]): Box {
-  const [xs, ys] = [ring.map((p) => p.x), ring.map((p) => p.y)];
-  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
-}
-
 /** Whether two boxes share more than an edge. */
 function boxesCross(a: Box, b: Box): boolean {
   const eps = 1e-9;
-  return a.x0 < b.x1 - eps && b.x0 < a.x1 - eps && a.y0 < b.y1 - eps && b.y0 < a.y1 - eps;
+  return a.minX < b.maxX - eps && b.minX < a.maxX - eps && a.minY < b.maxY - eps && b.minY < a.maxY - eps;
 }
 
 /** A placed piece's symbol above the cut (`aboveSymbol`): a light's, nothing for any other kind. */

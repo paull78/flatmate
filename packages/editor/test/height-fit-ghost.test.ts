@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import { validateDocument, type Command, type Document, type LayoutObject, type Placement } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { REST_TIMER } from "../src/plate";
-import type { ObjectGhost } from "../src/tools/types";
 import { COLORS } from "../src/view/colors";
 import type { Primitive } from "../src/view/scene-types";
 import { roomDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { ghost } from "./scene-readers";
+import { ceiling } from "./kit";
 
 // A new piece that fits by getting shorter (clarity.06, .10, .11; AC-07, AC-08): today's search first, and only if that
 // ghost is red, a second one at the lowest allowed height. The sample room is 6 × 4 (inner faces x 0.1–5.9, y 0.1–3.9)
@@ -24,7 +25,6 @@ const LOW = "low/k0";
 const WALL_SHELF = "Wall shelf 80 × 25 h 30 at 150"; // the picker's label: h 0.30, z 1.50
 
 const loftRoom = (...more: Command[]): Document => withCommands(roomDoc(), addLoft, ...more);
-const ceiling = (height: number): Command => ({ type: "setCeiling", height });
 
 function open(doc: Document, kind: string, preset?: string): FakeShell {
   expect(validateDocument(doc)).toEqual({ ok: true, value: undefined });
@@ -34,7 +34,6 @@ function open(doc: Document, kind: string, preset?: string): FakeShell {
   return shell;
 }
 
-const ghost = (shell: FakeShell): ObjectGhost | null => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
 const presence = (shell: FakeShell): readonly Primitive[] => shell.scene().layers.find((l) => l.name === "presence")?.primitives ?? [];
 const plateText = (shell: FakeShell): string | null => {
   for (const p of presence(shell)) if (p.kind === "text") return p.text;

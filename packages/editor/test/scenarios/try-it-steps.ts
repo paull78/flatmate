@@ -7,7 +7,7 @@ export function drawRoom(shell: FakeShell): void {
   shell.key("w");
   shell.click({ x: 0, y: 0 }, shift);
   shell.moveTo({ x: 3, y: 0.2 }, shift); // right
-  // Digits typed with Shift held: mapping the physical key to a digit is the web shell's rule (phase 4), so this
+  // Digits typed with Shift held: mapping the physical key to a digit is the web shell's rule, so this
   // proves only that the value field takes digits whatever the modifiers.
   shell.type("6", shift);
   shell.key("Enter", shift);

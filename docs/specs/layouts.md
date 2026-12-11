@@ -8,7 +8,7 @@ Flatmate arranges one home in several layouts of the same shell: Day, Night, Wor
 |---|---|
 | Walls, joints, rooms and their labels, columns, named areas | Which pieces stand in it (one placement per piece) |
 | Openings ([openings.md](openings.md)) | A piece's configuration (bed down or folded, table open or closed) |
-| Decks and their holes, the ceiling ([heights-decks.md](heights-decks.md)) | A piece's use-zone sides and zone extents ([furniture.md](furniture.md)) |
+| Decks and their holes, the ceiling ([heights-decks.md](heights-decks.md)) | A piece's use-zone sides and zone extents ([furniture-use.md](furniture-use.md#use-zones)) |
 | Dimensions, sections, sheets, finishes | For an exception: its position, turn and surface |
 | An object's kind, name, sizes, heights and options | Blocked use zones and door swings (warnings) |
 | A linked piece's position, turn and surface | Free floor of each room |
@@ -184,9 +184,9 @@ Details are in [collaboration.md](collaboration.md).
 
 ## Claude's tools
 
-Details are in [mcp.md](mcp.md). Claude names a layout by its id and a piece as the pair object and layout.
+Details are in [mcp.md](mcp.md). Claude names a layout by its id and a piece as the pair object and layout; a reply's `layout` is the layout's id.
 
-- `add_layout` runs `addState`: a new layout holding the linked pieces only. `copy_layout` runs `copyState`.
+- `add_layout` runs `addState`: a new layout holding the linked pieces only. `copy_layout { layout, name }` runs `copyState` on `layout`.
 - `place_object` follows the placing rule above. Its `everyLayout` is `placeObject`'s `linked`, and the reply's note names a layout the new piece is left out of.
 - `move_object` with `everyLayout` runs `setLinked`, alone or with a move: `false` unlinks before the move, `true` links after it. The two are checked together first, so a move the rules refuse leaves the link as it was ([mcp.md](mcp.md)).
 - `delete` removes a linked piece from every layout and an exception from the named layout.

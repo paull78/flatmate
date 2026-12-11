@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { placementRange, type Command, type Document } from "@fm/domain";
-import type { Field, ViewModel } from "../src/view/view-model-types";
+import type { Field } from "../src/view/view-model-types";
 import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { fields, setField } from "./scene-readers";
 
 // A stair's Properties (stairs.15, .20, AC-11, AC-04): the Stair section replaces Size and Height; width and run
 // editable, Reaches a picker of the decks and Nothing, the rise typed only when it reaches nothing, Fit run, then the
 // derived numbers and the domain's checks, formatted with the one display format.
 
-const fields = (vm: ViewModel): Field[] => ("fields" in vm.properties ? vm.properties.fields : []);
 const field = (shell: FakeShell, id: string): Field | undefined => fields(shell.view()).find((f) => f.id === id);
-const set = (shell: FakeShell, fieldId: string, value: string): void => void shell.ui({ type: "setField", fieldId, value });
 
 /** The 6 × 4 room under 3.20 with a hollow loft (l/k0, x 3.85–5.85, y 0.5–3.5, top 2.15). */
 const loftRoom = (): Document =>
@@ -65,7 +64,7 @@ describe("the Stair section (AC-11)", () => {
 
   it("Fit run sets the run to the kind's recommended going × treads: 9 × (0.508 − 4/3 × 0.215) = 1.992, width unchanged", () => {
     const shell = selectedStair(3.85, 1.5);
-    set(shell, "fitRun", "");
+    setField(shell, "fitRun", "");
     const stair = shell.doc().objects["st/o0"];
     expect(stair?.w.standard).toBe(0.6);
     expect(stair?.d.standard).toBeCloseTo(1.992, 6);
@@ -75,15 +74,15 @@ describe("the Stair section (AC-11)", () => {
   it("Reaches lists the decks and Nothing; picking Nothing clears the link and makes the rise editable", () => {
     const shell = selectedStair();
     expect(field(shell, "reaches")).toMatchObject({ select: true, options: [{ value: "l/k0", label: "Loft +2.15" }, { value: "nothing", label: "Nothing" }] });
-    set(shell, "reaches", "nothing");
+    setField(shell, "reaches", "nothing");
     expect(shell.doc().objects["st/o0"]?.reaches).toBeNull();
     expect(field(shell, "reaches")?.value).toBe("nothing");
     expect(field(shell, "rise")).toMatchObject({ value: "2.15", readOnly: false, step: 0.01 });
     expect(field(shell, "check.reach")).toBeUndefined();
-    set(shell, "rise", "1.8");
+    setField(shell, "rise", "1.8");
     expect(placementRange(shell.doc(), "st/p0")).toEqual({ bottom: 0, top: 1.8 });
     expect(field(shell, "risers")?.value).toBe("8 × 0.225");
-    set(shell, "reaches", "l/k0");
+    setField(shell, "reaches", "l/k0");
     expect(shell.doc().objects["st/o0"]?.reaches).toBe("l/k0");
   });
 
@@ -126,7 +125,7 @@ describe("a spiral's Stair section (stairs.21, AC-09)", () => {
 
   it("typing a diameter sets the width and the depth", () => {
     const shell = selectedSpiral();
-    set(shell, "width", "1.4");
+    setField(shell, "width", "1.4");
     const o = shell.doc().objects["sp/o0"];
     expect([o?.w.standard, o?.d.standard]).toEqual([1.4, 1.4]);
   });
@@ -150,7 +149,7 @@ describe("a typed riser and going (riser.10, AC-01, AC-02, AC-06)", () => {
 
   it("keeps what was typed in the target, and the actual riser on Risers", () => {
     const shell = stairShell();
-    set(shell, "targetRiser", "0.16");
+    setField(shell, "targetRiser", "0.16");
     expect(field(shell, "targetRiser")?.value).toBe("0.16");
     expect(field(shell, "risers")?.value).toBe("14 × 0.154");
     expect(shell.doc().objects["st/o0"]?.riser).toBe(0.16);
@@ -158,8 +157,8 @@ describe("a typed riser and going (riser.10, AC-01, AC-02, AC-06)", () => {
 
   it("clears the target with a blank, and returns the kind's count", () => {
     const shell = stairShell();
-    set(shell, "targetRiser", "0.16");
-    set(shell, "targetRiser", "  ");
+    setField(shell, "targetRiser", "0.16");
+    setField(shell, "targetRiser", "  ");
     expect(field(shell, "targetRiser")?.value).toBe("");
     expect(field(shell, "risers")?.value).toBe("12 × 0.179");
     expect(Object.keys(shell.doc().objects["st/o0"] ?? {})).not.toContain("riser");
@@ -168,16 +167,16 @@ describe("a typed riser and going (riser.10, AC-01, AC-02, AC-06)", () => {
   it("refuses a bad target with a reason and changes nothing", () => {
     const shell = stairShell();
     const before = shell.doc();
-    set(shell, "targetRiser", "0.05");
+    setField(shell, "targetRiser", "0.05");
     expect(shell.doc()).toBe(before);
     expect(shell.state.toast?.text).toMatch(/riser must be between/i);
-    set(shell, "targetRiser", "abc");
+    setField(shell, "targetRiser", "abc");
     expect(shell.doc()).toBe(before);
   });
 
   it("sets the run from a typed going, and the check updates", () => {
     const shell = stairShell();
-    set(shell, "going", "0.2");
+    setField(shell, "going", "0.2");
     expect(field(shell, "depth")?.value).toBe("2.20");
     expect(field(shell, "going")?.value).toBe("0.200");
     expect(field(shell, "check.going")?.check).toBe("warning");

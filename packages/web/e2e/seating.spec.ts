@@ -1,15 +1,17 @@
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { COLORS } from "@fm/editor";
 import { clickAt, moveTo, toScreen, type WorldPoint } from "./support/canvas";
-import { waitSaved } from "./support/app-driver";
+import { waitSaved, canvasOf } from "./support/app-driver";
 import { startMcp, type McpClient } from "./support/mcp-stdio";
 import { pieces, type Piece } from "./support/pieces";
 import { distance, expectPixel, pixelAt } from "./support/pixels";
 import { deleteProjects, storedDocument } from "./support/stored";
 import { SERVER } from "./support/server";
 import { armedCards, showGroup } from "./support/palette";
+import { list, jsonField } from "./support/mcp-listing";
+import { hex } from "./support/probe3d";
 
-// The seating cycle in a real browser (step 13): pieces draw white over a finish (AC-01), a chair dragged to a desk's
+// The seating cycle in a real browser: pieces draw white over a finish (AC-01), a chair dragged to a desk's
 // front tucks and the free floor rises (AC-08, AC-06), the desk draws over its tucked chair on WebGL and a click in the
 // overlap picks the desk (AC-07), a dining set from quick add draws its four chairs (AC-04), and "With computer" draws
 // the gear (AC-09). Each test seeds a 6 × 4 room over MCP (inner faces x 0.1 / 5.9, y 0.1 / 3.9), labelled so its free
@@ -34,15 +36,9 @@ test.afterEach(async () => {
   contexts = [];
 });
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
-
-/** A JSON field read without casts (the e2e package has no MCP types). */
-const field = (v: unknown, key: string): unknown => (typeof v === "object" && v !== null ? Reflect.get(v, key) : undefined);
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-
 /** The room's label id in a get_drawing reply. */
 function labelId(drawing: unknown): string {
-  const id = field(list(field(list(field(drawing, "rooms"))[0], "labels"))[0], "id");
+  const id = jsonField(list(jsonField(list(jsonField(drawing, "rooms"))[0], "labels"))[0], "id");
   if (typeof id !== "string") throw new Error("no label");
   return id;
 }
@@ -101,8 +97,6 @@ async function region(page: Page, canvas: Locator, a: WorldPoint, b: WorldPoint)
 async function farthest(page: Page, canvas: Locator, a: WorldPoint, b: WorldPoint, hex: string): Promise<number> {
   return Math.max(...(await region(page, canvas, a, b)).map((rgb) => distance(rgb, hex)));
 }
-
-const hex = (rgb: number[]): string => `#${rgb.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 
 /** The room's free floor in m², read from its Properties after a click on its empty floor; Esc clears the selection. */
 async function freeFloor(page: Page): Promise<number> {
@@ -246,7 +240,7 @@ test("place a dining set from quick add: \"dining set\", Enter, a click; its fou
 });
 
 test("With computer: select the desk, flip the switch in Properties, the monitor draws on its top; one undo takes it off (AC-09)", async ({ browser }) => {
-  // The 1.20 × 0.60 desk centred (3.1, 2.0), back edge y 2.3: the monitor's outline x 2.825–3.375, y 2.17–2.21 (step 12).
+  // The 1.20 × 0.60 desk centred (3.1, 2.0), back edge y 2.3: the monitor's outline x 2.825–3.375, y 2.17–2.21.
   // MONITOR spans it, 5 px clear of the desk's back line; without the gear it is the desk's plain fill.
   const { page, project } = await seeded(browser, "canvas2d", async (claude) => {
     await claude.call("place_object", { layout: "s0", kind: "desk", centre: { x: 3.1, y: 2.0 } });
@@ -254,7 +248,7 @@ test("With computer: select the desk, flip the switch in Properties, the monitor
   const canvas = canvasOf(page);
   const MONITOR: [WorldPoint, WorldPoint] = [{ x: 2.8, y: 2.15 }, { x: 3.4, y: 2.23 }];
   const computer = page.locator('[data-field-id="computer"]');
-  const stored = async (): Promise<unknown> => field(field(Object.values((await storedDocument(project)).objects)[0], "options"), "computer"); // library.10
+  const stored = async (): Promise<unknown> => jsonField(jsonField(Object.values((await storedDocument(project)).objects)[0], "options"), "computer"); // library.10
   await expect.poll(() => farthest(page, canvas, ...MONITOR, GREY), { message: "a plain desk top" }).toBeLessThanOrEqual(8);
 
   await page.keyboard.press("v");

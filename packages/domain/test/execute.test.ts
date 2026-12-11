@@ -7,7 +7,7 @@ import { emptyDocument, type Document } from "../src/model";
 import { applyPatch, invertPatch } from "../src/patch";
 import { zones } from "../src/queries/zones";
 import { rectangleRoom } from "../src/scripts";
-import { deepFreeze, rectDoc } from "./helpers";
+import { deepFreeze, rectDoc, wallRow } from "./helpers";
 
 describe("execute", () => {
   it("builds a 4 × 5 m room from a script (spec: domain): 3.8 × 4.8 = 18.24 m²", () => {
@@ -88,8 +88,8 @@ describe("execute", () => {
     const doc = base();
     const r = unwrap(execute(doc, { type: "setWallThickness", wallId: "W2", thickness: 0.1 }));
     expect(r.doc.walls.W2?.thickness).toBe(0.1);
-    expect(r.patch.puts).toEqual([{ table: "walls", entity: { id: "W2", a: "J2", b: "J3", thickness: 0.1, top: "ceiling", base: "floor", column: false } }]);
-    expect(r.patch.before).toEqual([{ table: "walls", id: "W2", value: { id: "W2", a: "J2", b: "J3", thickness: 0.2, top: "ceiling", base: "floor", column: false } }]);
+    expect(r.patch.puts).toEqual([{ table: "walls", entity: wallRow("W2", "J2", "J3", 0.1) }]);
+    expect(r.patch.before).toEqual([{ table: "walls", id: "W2", value: wallRow("W2", "J2", "J3") }]);
     for (const [id, w] of Object.entries(r.doc.walls)) if (id !== "W2") expect(w).toBe(doc.walls[id]);
   });
 

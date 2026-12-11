@@ -9,6 +9,7 @@ import { setDeckFinish } from "./deck-finish";
 import { resetWallSide, setOutsideFinish, setRoomWallFinishes, setWallFinish, setWallSide } from "./wall-finish";
 import { addDeckHole, setDeckHole } from "./deck-holes";
 import { addRoofWindow, setRoofWindow } from "./roof-windows";
+import { addDormer, setDormer } from "./dormers";
 import { deleteEntities } from "./delete-entities";
 import { addDimension, setDimensionOffset } from "./dimensions";
 import { duplicatePlacements } from "./duplicate";
@@ -23,10 +24,13 @@ import { connectJoint } from "./connect-joint";
 import { setWallLength } from "./set-wall-length";
 import { setWallThickness } from "./set-wall-thickness";
 import { setCeiling, setRoofCovering, setWallTop } from "./heights";
+import { setRoofStructure } from "./roof-structure";
 import { removeLogo, setLogo } from "./logo";
 import { placeUnderlay, removeUnderlay, scaleUnderlay } from "./underlay";
 import { movePlacement, placeObject, removePlacement, renameObject, setConfiguration, setObjectKind, setObjectSize, setZoneExtent, setZoneSides } from "./objects";
 import { setOption } from "./options";
+import { setObjectColour } from "./colours";
+import { setStairBelow } from "./stair-below";
 import { setLinked } from "./link";
 import { addOpening, moveOpening, removeOpening, setOpening } from "./openings";
 import { setProjectField } from "./project-fields";
@@ -73,6 +77,8 @@ function run(doc: Document, cmd: Command): CommandResult {
     case "setDeckHole": return setDeckHole(doc, cmd);
     case "addRoofWindow": return addRoofWindow(doc, cmd);
     case "setRoofWindow": return setRoofWindow(doc, cmd);
+    case "addDormer": return addDormer(doc, cmd);
+    case "setDormer": return setDormer(doc, cmd);
     case "placeColumn": return placeColumn(doc, cmd);
     case "setColumn": return setColumn(doc, cmd);
     case "setStairReaches": return setStairReaches(doc, cmd);
@@ -88,6 +94,7 @@ function run(doc: Document, cmd: Command): CommandResult {
     case "resetWallSide": return resetWallSide(doc, cmd);
     case "setOutsideFinish": return setOutsideFinish(doc, cmd);
     case "setRoofCovering": return setRoofCovering(doc, cmd);
+    case "setRoofStructure": return setRoofStructure(doc, cmd);
     case "deleteEntities": return deleteEntities(doc, cmd);
     case "placeObject": return placeObject(doc, cmd);
     case "movePlacement": return movePlacement(doc, cmd);
@@ -100,6 +107,8 @@ function run(doc: Document, cmd: Command): CommandResult {
     case "setOption": return setOption(doc, cmd);
     case "resizePlacement": return resizePlacement(doc, cmd);
     case "renameObject": return renameObject(doc, cmd);
+    case "setObjectColour": return setObjectColour(doc, cmd);
+    case "setStairBelow": return setStairBelow(doc, cmd);
     case "setZoneSides": return setZoneSides(doc, cmd);
     case "setZoneExtent": return setZoneExtent(doc, cmd);
     case "removePlacement": return removePlacement(doc, cmd);
@@ -157,6 +166,8 @@ function commandIds(cmd: Command): string[] {
     case "setDeckHole": return [cmd.holeId];
     case "addRoofWindow": return []; // the opId is checked by the command
     case "setRoofWindow": return [cmd.id];
+    case "addDormer": return []; // the opId is checked by the command
+    case "setDormer": return [cmd.id];
     case "placeColumn": return []; // the opId is checked by the command
     case "setColumn": return [cmd.wallId];
     case "labelZone": return [cmd.id];
@@ -169,6 +180,7 @@ function commandIds(cmd: Command): string[] {
     case "resetWallSide": return [cmd.wallId];
     case "setOutsideFinish": return [];
     case "setRoofCovering": return [];
+    case "setRoofStructure": return [];
     case "deleteEntities": return cmd.ids.map((r) => r.id);
     case "placeObject": return [cmd.state, ...("existing" in cmd.object ? [cmd.object.existing] : []), ...(typeof cmd.deck === "string" ? [cmd.deck] : [])];
     case "movePlacement": return [cmd.placementId, ...(typeof cmd.deck === "string" ? [cmd.deck] : [])];
@@ -184,6 +196,8 @@ function commandIds(cmd: Command): string[] {
     case "setOption": return [cmd.objectId];
     case "resizePlacement": return [cmd.placementId];
     case "renameObject": return [cmd.objectId];
+    case "setObjectColour": return [...cmd.objectIds];
+    case "setStairBelow": return [cmd.objectId];
     case "setZoneSides": return [cmd.placementId];
     case "setZoneExtent": return [cmd.placementId];
     case "removePlacement": return [cmd.placementId];

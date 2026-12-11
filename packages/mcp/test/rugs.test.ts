@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Listing as DrawingSummary } from "./harness";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 
 // Rugs in Claude's tools (catalog.15, .24): place_object and move_object land a piece on a rug and a rug under a piece
 // through the same fit as the editor; a rug still lies inside a room and off the walls.
@@ -13,10 +13,7 @@ afterEach(() => {
 });
 
 type Edited = DrawingSummary & { result: { object?: string; deck?: string } };
-function summary(r: Reply): Edited {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Edited => replyJson(r);
 
 /** Claude on a project with a 5 × 6 room at (0, 0): inner faces at x 0.1 and 4.9, y 0.1 and 5.9. */
 async function room(): Promise<DrawingTools> {

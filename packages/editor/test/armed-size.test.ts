@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { OBJECT_KINDS, footprints, kindOf } from "@fm/domain";
 import { armedPreset, pickPreset } from "../src/tools/armed-size";
-import type { ObjectGhost } from "../src/tools/types";
 import { COLORS } from "../src/view/colors";
-import type { Primitive } from "../src/view/scene-types";
 import { clearRoomDoc, roomDoc } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { ghost, overlays } from "./scene-readers";
 
 // The size picker while placing (furnish.05, AC-07): the armed kind's presets in the hint line; the pick sizes the
 // ghost, its fit and the click, per kind for the session, never sent, saved or undone. roomDoc's inner faces are
@@ -13,9 +12,7 @@ import { FakeShell } from "./fake-shell";
 
 const NARROW = clearRoomDoc(1.2, 2.6, "nb");
 
-const overlays = (shell: FakeShell): readonly Primitive[] => shell.scene().layers.find((l) => l.name === "overlays")?.primitives ?? [];
 const polygons = (shell: FakeShell, color: string) => overlays(shell).flatMap((p) => (p.kind === "polygon" && p.color === color ? [p.points] : []));
-const ghost = (shell: FakeShell): ObjectGhost | null => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
 const objects = (shell: FakeShell) => Object.values(shell.doc().objects);
 const placements = (shell: FakeShell) => Object.values(shell.doc().placements);
 const picker = (shell: FakeShell) => shell.view().sizePicker;
@@ -171,7 +168,7 @@ describe("the size picker (furnish.05)", () => {
     expect(Object.keys(shell.state.armed)).toEqual([]);
   });
 
-  it("a preset pick is kept per kind and survives arming another kind (sizing step 01)", () => {
+  it("a preset pick is kept per kind and survives arming another kind", () => {
     const shell = FakeShell.withDocument(roomDoc());
     shell.ui({ type: "pickKind", kind: "wardrobe" });
     pick(shell, "wardrobe", "100 × 60");
@@ -232,7 +229,7 @@ describe("Small single in a 0.95 m room (AC-17)", () => {
   });
 });
 
-// Presets with heights (catalog.07, step 11): the washing machine's two presets differ only by height, which the pick
+// Presets with heights (catalog.07): the washing machine's two presets differ only by height, which the pick
 // sets on the ghost, the click and a drawn piece (presetSize).
 describe("a preset's height (catalog.07)", () => {
   const height = (shell: FakeShell): number | undefined => {

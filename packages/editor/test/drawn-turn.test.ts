@@ -5,12 +5,12 @@ import { drawnFootprint } from "../src/snapping/drawn-footprint";
 import type { ObjectGhost } from "../src/tools/types";
 import { nichesDoc, roomDoc } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { ghost } from "./scene-readers";
 
-// R turns a footprint being drawn (sizing step 10; spec "While a footprint is drawn", sizing.07): a quarter turn
+// R turns a footprint being drawn (spec "While a footprint is drawn", sizing.07): a quarter turn
 // counter-clockwise inside the same rectangle, over both facing rules, for that drag only. roomDoc is 6 × 4 (inner
 // faces x 0.1–5.9, y 0.1–3.9); nichesDoc has a wardrobe niche (back wall at y 3.9, x 1.1–2.3) and a bed alcove.
 
-const ghost = (shell: FakeShell): ObjectGhost | null => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
 const placed = (shell: FakeShell) => Object.values(shell.doc().placements).map((p) => ({ at: p.at, rotation: p.rotation, object: shell.doc().objects[p.object] }));
 const corners = (g: ObjectGhost) => footprintQuad(g.at, g.w, g.d, g.rotation).map((p) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`).sort();
 
@@ -24,7 +24,7 @@ function drawing(doc: Document, kind: string, a: Point, b: Point): FakeShell {
   return shell;
 }
 
-describe("R turns the drawn piece (sizing step 10)", () => {
+describe("R turns the drawn piece", () => {
   it("AC-04: 1.20 × 0.60 in open floor, one R: W 0.60 × D 1.20 in the same rectangle; the release places it turned", () => {
     const shell = drawing(roomDoc(), "wardrobe", { x: 2, y: 2 }, { x: 3.2, y: 1.4 });
     const before = ghost(shell);

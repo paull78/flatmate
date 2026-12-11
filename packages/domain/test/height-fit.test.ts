@@ -3,7 +3,7 @@ import type { Point } from "@fm/protocol";
 import { execute } from "../src/commands/execute";
 import { convexOverlap } from "../src/geometry";
 import { defaultSize, type OrCeiling } from "../src/kinds";
-import { CEILING_ID, type Document, type Wall, sameGuards } from "../src/model";
+import { type Document, sameGuards } from "../src/model";
 import { footprintFit, placementFit } from "../src/queries/fit";
 import { tuckRole } from "../src/queries/tucks";
 import { fitShapes, footprintQuad, quadCentre } from "../src/queries/footprints";
@@ -11,22 +11,17 @@ import { solids } from "../src/queries/vertical";
 import { placedShape } from "../src/shapes";
 import { validateDocument } from "../src/validate";
 import { docOf, place, rng, withDeck } from "./helpers";
+import { withCeiling, withTop } from "./roof-kit";
 
 declare const console: { log(message: string): void };
 
 // The collision rule in height (heights.12, AC-05–AC-07, AC-18): footprints overlap and ranges overlap; touching is
 // not overlapping; a half wall spans the floor to its top; a top above the ceiling is refused. Loft beds, lift beds and
-// wall cabinets are step 06's kinds: here they are a bed and a block given those kinds' heights.
+// wall cabinets are kinds of their own: here they are a bed and a block given those kinds' heights.
 
 const LOFT = { h: { standard: 0.35 }, z: { standard: 1.45 } }; // 1.45–1.80
 const LIFT_UP = { h: { standard: 0.35 }, z: { standard: "ceiling" as const } };
 const cabinet = (z: number) => ({ w: { standard: 0.6 }, d: { standard: 0.35 }, h: { standard: 0.75 }, z: { standard: z } });
-const withCeiling = (doc: Document, height: number): Document => ({ ...doc, ceilings: { [CEILING_ID]: { id: CEILING_ID, height } } });
-const withTop = (doc: Document, wallId: string, top: Wall["top"]): Document => {
-  const w = doc.walls[wallId];
-  if (!w) throw new Error(`unknown wall ${wallId}`);
-  return { ...doc, walls: { ...doc.walls, [wallId]: { ...w, top } } };
-};
 const invariants = (doc: Document): string[] => {
   const r = validateDocument(doc);
   return r.ok ? [] : [...new Set(r.error.map((v) => v.invariant))].sort();
@@ -287,11 +282,11 @@ function deckStream(doc: Document, objects: readonly string[], ceiling: number, 
 }
 
 /** Runs `run` for both ceilings and checks agreement and that every reason in `reasons` occurs at least 20 times. */
-function fuzz(label: string, reasons: readonly string[], run: (doc: Document, objects: readonly string[], ceiling: number, t: Tally) => void): void {
+function fuzz(label: string, reasons: readonly string[], run: (doc: Document, objects: readonly string[], ceiling: number, t: Tally) => void, ceilings: readonly number[] = [2.5, 2.2]): void {
   const seen = new Map<string, number>();
   const disagreements: string[] = [];
   const t: Tally = { count: (k) => void seen.set(k, (seen.get(k) ?? 0) + 1), disagree: (line) => void disagreements.push(line) };
-  for (const ceiling of [2.5, 2.2]) {
+  for (const ceiling of ceilings) {
     const { doc, objects } = fuzzDoc(ceiling, label === "decks");
     expect(invariants(doc)).toEqual([]);
     run(doc, objects, ceiling, t);
@@ -307,14 +302,16 @@ describe("the agreement fuzz with heights", () => {
     fuzz("height", ["wall", "object", "ceiling", "room", "apart", "move object", "move null"], (doc, objects, ceiling, t) => floorStream(doc, objects, ceiling, random, 1500, t));
   });
 
-  it("with decks: placementFit and footprintFit agree with validation on the floor under and across decks and standing on them (decks.11)", () => {
+  // One case per ceiling, each from the seed, so each meets the 30 s limit inside the full suite (snags.20); each reason
+  // still occurs at least 20 times, now under each ceiling.
+  it.each([2.5, 2.2])("with decks under a %s m ceiling: placementFit and footprintFit agree with validation on the floor under and across decks and standing on them (decks.11)", (only) => {
     const random = rng(20261020);
     const reasons = ["wall", "deck", "object", "room", "null", "move deck", "move null", "on null", "on deckCentre", "on deckReach", "on object", "on ceiling", "on deck", "on wall", "on hung deck"];
     fuzz("decks", reasons, (doc, objects, ceiling, t) => {
       floorStream(doc, objects, ceiling, random, 1000, t);
       deckStream(doc, objects, ceiling, random, 1500, t);
-    });
-  }); // slow under load: the shared 30 s default covers it (snags.20)
+    }, [only]);
+  });
 });
 
 describe("refusal texts through execute (AC-08)", () => {

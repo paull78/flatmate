@@ -1,21 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { StoredDocument } from "@fm/protocol";
-import { emptyDocument, execute, fromStored, guardRuns, rectangleRoom, toStored, upgradeStored, type Command, type Document } from "../src";
+import { execute, fromStored, guardRuns, rectangleRoom, toStored, upgradeStored, type Command, type Document } from "../src";
+import { build, LOFT } from "./helpers";
 
 // A hole's own guard (edges.01, .02; AC-02, AC-04, AC-05): one kind and height for all its sides, chosen from its deck's
 // top when cut, set on its own; an older hole takes its deck's old guard on load.
 
-const LOFT = "l/k0";
 const HOLE = "h/h0";
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) {
-    const r = execute(doc, c);
-    if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-    doc = r.value.doc;
-  }
-  return doc;
-};
 /** An 8 × 6 room, 3.05 ceiling, a free 3 × 3 loft at (4, 3), top 2.15, with a 1 × 1 hole in its middle. */
 const room = (...more: Command[]): Document => build(
   ...rectangleRoom({ x: 0, y: 0 }, 8, 6, "c"), { type: "setCeiling", height: 3.05 },

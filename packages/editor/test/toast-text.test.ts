@@ -1,14 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { levelOf, motifDefaults, type Command, type Document, type Finish } from "@fm/domain";
+import { execute, levelOf, motifDefaults, type Command, type Document, type Finish } from "@fm/domain";
 import { noFloorAt, reasonOf, refusalText } from "../src/toast-text";
-import { roomDoc, wallBetween, withCommands } from "./builders";
+import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { south } from "./kit";
 
 // Refusal toasts in plain words (spec item 9, AC-20), for the command event too; Claude's MCP replies keep the domain's
 // IDs through the MCP server's own execute pre-check (arch-review R-09).
 // roomDoc's bottom wall runs from (0, 0) to (6, 0); the door d/d0 spans x 2.6–3.4 on it.
-const bottom = (doc: Document): string => wallBetween(doc, { x: 0, y: 0 }, { x: 6, y: 0 });
-const withOpening = (kind: "swing" | "window"): Document => withCommands(roomDoc(), { type: "addOpening", opId: "d", wall: bottom(roomDoc()), kind, offset: 2.6 });
+const withOpening = (kind: "swing" | "window"): Document => withCommands(roomDoc(), { type: "addOpening", opId: "d", wall: south(roomDoc()), kind, offset: 2.6 });
+
+describe("a wall edit that breaks a To ceiling window names the window's limit (sweep AC-05)", () => {
+  // roomDoc under a gable falling -y, eave 1.20, 45°: on the east wall (x 6) a To ceiling window at y 0.4–1.4 has its
+  // low end's top at 1.20 + 0.50 − 0.10 = 1.60 m over its 1.50 sill. Lowering the eave to 1.00 breaks it, with I12's
+  // plain words. A wall edit that does the same (a joint dropped to shrink the box) reports the same violation: its toast
+  // must say the window's limit, not "A wall can't end inside a window", since no opening is cut.
+  const east = (doc: Document): string => Object.entries(doc.walls).find(([, w]) => doc.joints[w.a]?.x === 6 && doc.joints[w.b]?.x === 6)?.[0] ?? "";
+  it("toasts \"The ceiling comes down below the window's sill at one end\", not a wall ending inside it", () => {
+    const gable = withCommands(roomDoc(), { type: "setCeiling", shape: "gable", falls: "-y", height: 1.2, pitch: 45 });
+    const wall = east(gable);
+    const a = gable.joints[gable.walls[wall]?.a ?? ""]?.y ?? 0;
+    const doc = withCommands(gable, { type: "addOpening", opId: "w", wall, kind: "window", offset: a === 0 ? 0.4 : 4 - 1.4, width: 1, sill: 1.5, head: "ceiling" });
+    const lower: Command = { type: "setCeiling", height: 1 };
+    const r = execute(doc, lower);
+    if (r.ok) throw new Error("the lower eave should be refused");
+    const plain = "The ceiling comes down below the window's sill at one end";
+    expect(refusalText(r.error, doc, lower)).toBe(plain);
+    const wallEdits: Command[] = [
+      { type: "addWall", opId: "x", from: { at: { x: 6, y: 4 } }, to: { at: { x: 7, y: 4 } } },
+      { type: "connectJoint", opId: "c", jointId: gable.walls[wall]?.b ?? "", to: { x: 6, y: 3 } },
+    ];
+    for (const cmd of wallEdits) expect(refusalText(r.error, doc, cmd)).toBe(plain);
+  });
+});
 
 describe("refusal toasts in plain words (AC-20)", () => {
   it('a door added over another door toasts "This door would overlap a door on this wall"', () => {
@@ -77,19 +101,19 @@ describe("refusal toasts in plain words (AC-20)", () => {
     shell.click({ x: 3.2, y: 0.05 });
     const text = shell.view().toast ?? "";
     expect(text).not.toContain("d/d0");
-    expect(text).not.toContain(bottom(shell.doc()));
+    expect(text).not.toContain(south(shell.doc()));
   });
 
   it("the command event toasts in plain words like any tool; Claude's replies keep the IDs through the MCP pre-check (arch-review R-09)", () => {
     const doc = withOpening("swing");
     const shell = FakeShell.withDocument(doc);
-    shell.send({ type: "command", command: { type: "addOpening", opId: "e", wall: bottom(doc), kind: "swing", offset: 3 } });
+    shell.send({ type: "command", command: { type: "addOpening", opId: "e", wall: south(doc), kind: "swing", offset: 3 } });
     expect(shell.view().toast).toBe("This door would overlap a door on this wall");
   });
 
   it("on a 2.03 m half wall a door dragged past the wall's end toasts that it doesn't fit, not a height text (decks.17, sills.02)", () => {
-    const low = withCommands(roomDoc(), { type: "setWallTop", wallId: bottom(roomDoc()), top: 2.03 });
-    const shell = FakeShell.withDocument(withCommands(low, { type: "addOpening", opId: "d", wall: bottom(roomDoc()), kind: "swing", offset: 2.6 }));
+    const low = withCommands(roomDoc(), { type: "setWallTop", wallId: south(roomDoc()), top: 2.03 });
+    const shell = FakeShell.withDocument(withCommands(low, { type: "addOpening", opId: "d", wall: south(roomDoc()), kind: "swing", offset: 2.6 }));
     shell.moveTo({ x: 3, y: 0 });
     shell.down({ x: 3, y: 0 });
     shell.moveTo({ x: 6.5, y: 0 });
@@ -99,7 +123,7 @@ describe("refusal toasts in plain words (AC-20)", () => {
 
   it("a wall with a door lowered to 2.19 m toasts the door's head and the new top; to 2.20 m it is lowered (sills.02)", () => {
     const shell = FakeShell.withDocument(withOpening("swing"));
-    const wallId = bottom(roomDoc());
+    const wallId = south(roomDoc());
     shell.send({ type: "command", command: { type: "setWallTop", wallId, top: 2.19 } });
     expect([shell.doc().walls[wallId]?.top, shell.view().toast]).toEqual(["ceiling", "A door's head must be at least 0.10 m under its wall's top, at 2.19 m"]);
     shell.send({ type: "command", command: { type: "setWallTop", wallId, top: 2.2 } });
@@ -124,7 +148,7 @@ describe("a finish refused by any command toasts the field's name", () => {
   const doc = withCommands(roomDoc(),
     { type: "labelZone", id: "main", at: { x: 3, y: 2 }, name: "Main", finish: null },
     { type: "setCeiling", shape: "shed" });
-  const wall = bottom(doc);
+  const wall = south(doc);
   const roofSmall: Finish = { ...motifDefaults("roofTiles"), size: 0.05 };
 
   it.each<[string, Command, string]>([

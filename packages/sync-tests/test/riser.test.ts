@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Command } from "@fm/domain";
-import { Net, sharedRoom, type Client } from "./net";
+import { Net, sharedRoom, type Client, run } from "./net";
 
 // A typed riser between two editors and the real server app (AC-10): both hold the same row, undo restores it for both,
 // and two edits on one stair at once settle with both clients equal.
 
-const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
 const ID = "st/o0";
 
 async function withStair(net: Net): Promise<{ alice: Client; bob: Client }> {

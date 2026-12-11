@@ -5,7 +5,7 @@ import type { Point } from "@fm/protocol";
 import { LAYOUT } from "../src/index";
 import { newRecords, pushPolygon } from "../src/records";
 
-// AC-04's earcut check (finishes.13, step 10): cement tiles' clipped shapes are drawn even-odd by Canvas2D, SVG and the
+// AC-04's earcut check (finishes.13): cement tiles' clipped shapes are drawn even-odd by Canvas2D, SVG and the
 // PDF, and through earcut by WebGL and WebGPU. A split ring's zero-area bridge must not make earcut cover more or less
 // than the even-odd area. (Clipped holes did: a hole clipped to a shape shares its vertices and edges with the clipped
 // ring, and earcut covered up to twice the area, so shapes meeting a hole are dropped.) The editor doesn't depend on

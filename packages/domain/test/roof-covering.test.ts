@@ -6,23 +6,19 @@ import { CEILING_ID, type Document } from "../src/model";
 import { deserialize, serialize } from "../src/serialize";
 import { parseCeiling } from "../src/shape";
 import { validateDocument } from "../src/validate";
-import { rectDoc } from "./helpers";
+import { rectDoc, refusal } from "./helpers";
 
-// The roof's covering (surfaces step 11, AC-06): on the one ceiling row, set under a shed or gable, kept while flat.
+// The roof's covering (AC-06): on the one ceiling row, set under a shed or gable, kept while flat.
 
 const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, cmd) => {
   const r = execute(d, cmd);
   if (!r.ok) throw new Error(r.error.message);
   return r.value.doc;
 }, doc);
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 const seam = motifDefaults("standingSeam");
 const gabled = (): Document => run(rectDoc(0, 0, 6, 4), { type: "setCeiling", shape: "gable" });
 
-describe("the roof's covering (step 11, AC-06)", () => {
+describe("the roof's covering (AC-06)", () => {
   it("a ceiling row without covering parses and round-trips; with one, too", () => {
     const doc = gabled();
     const row = doc.ceilings[CEILING_ID];

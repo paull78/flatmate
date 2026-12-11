@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Listing as DrawingSummary } from "./harness";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson, placementOf } from "./harness";
 
 // The tuck rule through Claude's tools (spec "Seating: the tuck rule", AC-05, AC-06; seating.27): place_object and
 // move_object land a tucked chair through the domain's landing call with the chair's tuck role, and get_drawing's free
@@ -26,10 +26,7 @@ afterEach(() => {
 });
 
 type Edited = DrawingSummary & { result: { object?: string; deck?: string } };
-function summary(r: Reply): Edited {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Edited => replyJson(r);
 
 async function room(): Promise<{ server: TestServer; tools: DrawingTools; alice: EditorSession }> {
   const server = new TestServer();
@@ -45,7 +42,6 @@ async function room(): Promise<{ server: TestServer; tools: DrawingTools; alice:
 
 const onFloor = (t: number) => ({ x: 2, y: 4.075 + t });
 const onPlatform = (t: number) => ({ x: 2, y: 0.925 - t });
-const placementOf = (s: DrawingSummary, object: string) => s.objects.find((o) => o.id === object)?.placements["s0"];
 
 /** The room with a desk against its top wall, on the floor. */
 async function floorDesk() {

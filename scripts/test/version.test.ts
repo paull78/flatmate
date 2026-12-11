@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { REPO_URL, versionOf } from "../src/version";
 
-// The demo's version (siteversion.02, .03, .07; siteversion step 01, AC-01, AC-02, AC-06): `git describe` output in, the
+// The demo's version (siteversion.02, .03, .07, AC-01, AC-02, AC-06): `git describe` output in, the
 // version as shown, whether it is exactly a published release, and what it links to.
 
 const MAIN = `${REPO_URL}/tree/main`;

@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { sheetDrawings, sheetsOf, type Command, type Document } from "@fm/domain";
-import { Net, sharedRoom, type Client } from "./net";
+import { sheetDrawings, sheetsOf, type Document } from "@fm/domain";
+import { Net, sharedRoom, type Client, run } from "./net";
 
 // Sheets through the real server (sheetset.02, .11; AC-02): a row per sheet, flat as the wire requires, so different
 // sheets both land and one sheet clashes like any other row.
-
-const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
 
 /** Alice and Bob on a room with the layouts Layout and Night, so two automatic sheets. */
 async function room(): Promise<{ net: Net; alice: Client; bob: Client; layout: string; night: string }> {

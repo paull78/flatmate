@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Part } from "../../src/view3d/parts/types";
-import { PARTS_KINDS, partsOf, type Size } from "./parts-fixtures";
+import { PARTS_KINDS, partsOf, size } from "./parts-fixtures";
+import { near } from "../numbers";
 
 // The range, cooker hood and tall pantry in 3D (spec pieces, AC-05; the mock-up, pieces.07). The every-kind rules
 // (inside the shape and range, filling the box, no overlaps) run on them through PARTS_KINDS.
 // Local frame: x across, y from the front (−d/2) to the back (d/2), z up from the bottom.
 
-const size = (w: number, d: number, h: number): Size => ({ config: "standard", w, d, h, label: `${w}×${d}×${h}` });
 const boxes = (parts: readonly Part[]) => parts.flatMap((p) => (p.shape === "box" ? [p] : []));
 const panels = (parts: readonly Part[]) => parts.flatMap((p) => p.panels ?? []);
-const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
 describe("the kitchen pieces in 3D", () => {
   it("are checked by the every-kind properties", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { searchPalette } from "../src/view/palette-search";
 
-// Quick add finds the lights by label and alias (lights.10, .13; lights step 04 on, AC-07). Each later row step adds its
+// Quick add finds the lights by label and alias (lights.10, .13, AC-07). Each later row step adds its
 // kinds' cases here.
 
 const first = (query: string): string | undefined => searchPalette(query)[0]?.kind;
@@ -46,7 +46,7 @@ describe("quick add finds the lights", () => {
   });
 });
 
-describe("the Chandelier is gone (lightlook step 01, AC-01)", () => {
+describe("the Chandelier is gone (AC-01)", () => {
   it("quick add finds nothing for chandelier", () => {
     expect(searchPalette("chandelier")).toEqual([]);
   });

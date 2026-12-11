@@ -7,13 +7,13 @@ import { distance, expectPixel, pixelAt } from "./support/pixels";
 import { storedDocument } from "./support/stored";
 import { SERVER } from "./support/server";
 import { pickCard } from "./support/palette";
+import { canvasOf } from "./support/app-driver";
 
 // Use-zone extents in the browser (furnish.14, .15, .20; AC-18..AC-21): a zone drag reaches a second browser and its
 // undo follows, a copied layout keeps it, the bed's 0.45 m head inset keeps a nightstand at the head clear, an end
 // handle trims a zone clear of a nightstand at the foot, and a project saved before this cycle (seeded by
 // playwright.config.ts) opens with the default zones.
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 const AWAY = { x: 8, y: -1 }; // keeps the cursor, its hover and the presence cursor away from the probes
 const ZONE_KEYS = ["front", "back", "left", "right"].flatMap((s) => [`${s}Depth`, `${s}Start`, `${s}End`]);
 

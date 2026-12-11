@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { dimensionPoints, emptyDocument, rectangleRoom, type Dimension, type Document } from "@fm/domain";
+import { dimensionPoints, emptyDocument, type Dimension, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { COLORS } from "../src/view/colors";
 import type { Primitive } from "../src/view/scene-types";
 import { jointAt, roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { smallRoom } from "./kit";
 
 // Anchored and free ends through the Dimension tool (AC-03 to AC-06). R is the AC-04 rectangle, 3.2 × 2 with 0.20 m
 // walls: inner face corners (0.1,0.1) (3.1,0.1) (3.1,1.9) (0.1,1.9). Zoom 80 unless said: tolerance 0.125 m, grid 0.2 m.
 
 const P = (x: number, y: number): Point => ({ x, y });
-const R = (): Document => withCommands(emptyDocument(), ...rectangleRoom({ x: 0, y: 0 }, 3.2, 2));
 /** L: walls (0,0)–(3,0) and (3,0)–(3,2). */
 const L = (): Document =>
   withCommands(
@@ -44,7 +44,7 @@ function expectNear(actual: Point | undefined, x: number, y: number, digits: num
 
 describe("anchored ends through the Dimension tool", () => {
   it("hovering an inner face corner shows the endpoint square and anchors the end there (AC-03)", () => {
-    const shell = armed(R());
+    const shell = armed(smallRoom());
     shell.moveTo(P(3.07, 0.13));
     expect(shell.state.snap?.kind).toBe("endpoint");
     expectNear(shell.state.snap?.point, 3.1, 0.1, 9);
@@ -65,13 +65,13 @@ describe("anchored ends through the Dimension tool", () => {
     expectNear(pts?.b, 0.1, 0.1, 9);
 
     // At zoom 50 the centre (0.042 away) beats the corner (0.099 away): an end on the joint itself.
-    const far = armed(R(), 50);
+    const far = armed(smallRoom(), 50);
     place(far, P(3.17, 0.03), P(1.6, 1.0), P(1.6, 1.5));
     expect(rows(far).map((d) => d.a)).toEqual([{ joint: jointAt(far.doc(), P(3.2, 0)), tx: 0, ty: 0 }]);
   });
 
   it("dragging a corner moves the anchored end with the mitre, writing no dimension row (AC-04)", () => {
-    const shell = armed(R());
+    const shell = armed(smallRoom());
     place(shell, P(0.12, 0.08), P(3.08, 0.12), P(1.6, 0.5));
     expect(texts(shell)).toEqual(["3.00"]);
     shell.key("v");
@@ -89,7 +89,7 @@ describe("anchored ends through the Dimension tool", () => {
   });
 
   it("free ends keep their coordinates when walls move (AC-05)", () => {
-    const shell = armed(R());
+    const shell = armed(smallRoom());
     place(shell, P(1.03, 1.02), P(2.03, 0.14), P(2.0, 1.2)); // grid (1,1), then the face point (2.03,0.1)
     const placed = rows(shell);
     expect(placed).toHaveLength(1);

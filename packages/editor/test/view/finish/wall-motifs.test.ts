@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { MOTIFS, MOTIF_IDS, finishIssue, motifDefaults, motifsFor, type MotifId } from "@fm/domain";
 import { finishGeometry } from "../../../src/view/finish/geometry";
+import { near } from "../../numbers";
 
-// The wall and roof motifs (surfaces step 06): their rows, surfaces and drawings. Sizes are whole units of each drawing,
+// The wall and roof motifs: their rows, surfaces and drawings. Sizes are whole units of each drawing,
 // so a line's offset is a whole number (finishes.18): Brick and Subway tiles measure their course, Board and batten its
 // batten's width, Roof tiles a tile's side.
 
 const square = (side: number) => [{ x: 0, y: 0 }, { x: side, y: 0 }, { x: side, y: side }, { x: 0, y: side }];
-const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 /** The distinct y of the horizontal lines, sorted. */
 const rowsOf = (motif: MotifId, side = 1, angle?: number) => {
   const g = finishGeometry(square(side), [], { ...motifDefaults(motif), angle: angle ?? motifDefaults(motif).angle });
@@ -18,7 +18,7 @@ const columnsOf = (motif: MotifId, side = 1) => {
   return [...new Set(g.lines.filter((l) => near(l.a.x, l.b.x)).map((l) => Math.round(l.a.x * 1e6) / 1e6))].sort((a, b) => a - b);
 };
 
-describe("the wall and roof motifs (step 06)", () => {
+describe("the wall and roof motifs", () => {
   it("the seven new rows follow the floor's, with their surfaces", () => {
     expect(MOTIF_IDS.slice(8)).toEqual(["brick", "subwayTiles", "boardAndBatten", "shingles", "standingSeam", "corrugated", "roofTiles"]);
     expect(motifsFor("wall")).toEqual(["planks", "widePlanks", "squareTiles", "largeTiles", "mosaic", "plain", "brick", "subwayTiles", "boardAndBatten", "shingles", "standingSeam", "corrugated"]);

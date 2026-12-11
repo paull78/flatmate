@@ -9,8 +9,9 @@ import { CANVAS_STYLE, PRESENTATION_STYLE } from "../src/view/plan-style";
 import type { Primitive } from "../src/view/scene-types";
 import { roomDoc } from "./builders";
 import { FakeShell } from "./fake-shell";
-import { place } from "./object-look-helpers";
+import { place, detailOf } from "./object-look-helpers";
 import { floorView } from "../src/view/plan-view";
+import { arcs, fullCircle, segments } from "./scene-readers";
 
 // The bathroom pieces' symbols (furnish.13, .22, AC-13): each its own detail set, inside its footprint and its shape.
 
@@ -18,10 +19,6 @@ type Segment = Extract<Primitive, { kind: "segment" }>;
 type Arc = Extract<Primitive, { kind: "arc" }>;
 
 /** The detail lines: the outline and the front take the line colour "L", so only the symbol's inner parts are "D". */
-const D = (kind: string, w: number, d: number) => objectLook(kind, "standard", w, d, { line: "L", frontPx: 1, detail: "D" }).filter((p) => p.color === "D");
-const segs = (ps: readonly Primitive[]): Segment[] => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
-const arcs = (ps: readonly Primitive[]): Arc[] => ps.flatMap((p) => (p.kind === "arc" ? [p] : []));
-const full = (a: Arc) => Math.abs(a.to - a.from - 2 * Math.PI) < 1e-12;
 const quarter = (a: Arc) => Math.abs(a.to - a.from - Math.PI / 2) < 1e-12;
 
 function expectPoint(p: { x: number; y: number } | undefined, x: number, y: number, label?: string) {
@@ -29,7 +26,7 @@ function expectPoint(p: { x: number; y: number } | undefined, x: number, y: numb
   expect(p?.y, label).toBeCloseTo(y, 6);
 }
 function expectFullArc(ps: readonly Primitive[], cx: number, cy: number, r: number) {
-  const round = arcs(ps).filter(full);
+  const round = arcs(ps).filter(fullCircle);
   expect(round).toHaveLength(1);
   expectPoint(round[0]?.center, cx, cy);
   expect(round[0]?.radius).toBeCloseTo(r, 6);
@@ -55,14 +52,14 @@ const BATH: [id: string, w: number, d: number, zone: number, counts: [segments: 
 describe("bathroom symbols (AC-13)", () => {
   it("each bathroom kind draws its own detail set (AC-13)", () => {
     for (const [id, w, d, , [s, a]] of BATH) {
-      const detail = D(id, w, d);
-      expect([segs(detail).length, arcs(detail).length], id).toEqual([s, a]);
+      const detail = detailOf(id, w, d);
+      expect([segments(detail).length, arcs(detail).length], id).toEqual([s, a]);
       expect(detail.length, id).toBe(s + a);
     }
   });
 
   it("toilet: from 0.60 m deep, a cistern band at the back and an oval bowl in front of it (symbols AC-02)", () => {
-    const detail = segs(D("toilet", 0.4, 0.65));
+    const detail = segments(detailOf("toilet", 0.4, 0.65));
     expect(detail[0]?.a).toEqual({ x: expect.closeTo(-0.192, 6), y: expect.closeTo(-0.17, 6) });
     expect(detail[0]?.b).toEqual({ x: expect.closeTo(0.192, 6), y: expect.closeTo(-0.17, 6) });
     expect(detail).toHaveLength(33);
@@ -75,14 +72,14 @@ describe("bathroom symbols (AC-13)", () => {
     const [w, d] = [0.36, 0.54];
     expect(kindOf("bidet")).toMatchObject({ outline: "pan", front: false });
     expect(kindOf("bidet")?.configs[0]).toMatchObject({ w, d, h: 0.42 });
-    const detail = D("bidet", w, d);
-    expect(segs(detail)).toHaveLength(32); // the oval
+    const detail = detailOf("bidet", w, d);
+    expect(segments(detail)).toHaveLength(32); // the oval
     expectFullArc(detail, 0, -0.6 * d, 0.03 * w); // the drain, in the oval
     const look = objectLook("bidet", "standard", w, d, { line: "L", frontPx: 9, detail: "D" });
     const lines = look.filter((p) => p.color === "L");
     const tap = arcs(lines);
     expect(tap).toHaveLength(1); // the tap's ring, in the outline's stronger line
-    const spout = segs(lines).filter((s) => Math.abs(s.a.x) < 1e-9 && Math.abs(s.b.x) < 1e-9);
+    const spout = segments(lines).filter((s) => Math.abs(s.a.x) < 1e-9 && Math.abs(s.b.x) < 1e-9);
     expect(spout).toHaveLength(1);
     expect(look.some((p) => p.kind === "segment" && "px" in p.width && p.width.px === 9)).toBe(false);
     for (const [ww, dd] of [[w, d], [0.4, 0.55], [0.1, 0.1], [3, 3]] as const) {
@@ -96,10 +93,10 @@ describe("bathroom symbols (AC-13)", () => {
   it("washbasin: a soft outline, a double-rim basin, a drain, and a tap with a spout, with no heavier front (symbols AC-05)", () => {
     const [w, d] = [0.6, 0.45];
     expect(kindOf("washbasin")).toMatchObject({ outline: "soft", front: false });
-    const detail = D("washbasin", w, d);
+    const detail = detailOf("washbasin", w, d);
     expect(arcs(detail).filter(quarter)).toHaveLength(8); // two rims of four corners
-    expect(arcs(detail).filter(full)).toHaveLength(1); // the drain
-    expect(segs(detail)).toHaveLength(8);
+    expect(arcs(detail).filter(fullCircle)).toHaveLength(1); // the drain
+    expect(segments(detail)).toHaveLength(8);
     const look = objectLook("washbasin", "standard", w, d, { line: "L", frontPx: 9, detail: "D" });
     expect(arcs(look.filter((p) => p.color === "L"))).toHaveLength(1); // the tap
     expect(look.some((p) => p.kind === "segment" && "px" in p.width && p.width.px === 9)).toBe(false);
@@ -113,21 +110,21 @@ describe("bathroom symbols (AC-13)", () => {
   // The shower tray and the bathtub were redrawn in the seating cycle: storage-bathroom-symbols.test.ts (seating.04).
 
   it("washing machine: a control strip and a round door", () => {
-    const detail = D("washingMachine", 0.6, 0.6);
+    const detail = detailOf("washingMachine", 0.6, 0.6);
     expectFullArc(detail, 0, -0.33, 0.18);
-    const strip = segs(detail);
+    const strip = segments(detail);
     expect(strip).toHaveLength(1);
     expect(strip.some((s) => joins(s, -0.3, -0.09, 0.3, -0.09))).toBe(true);
   });
 
   it("corner basin: the bowl sits in the triangle's incircle", () => {
-    expectFullArc(D("cornerBasin", 0.45, 0.45), -0.093198, -0.131802, 0.092261);
-    expectFullArc(D("cornerBasin", 0.6, 0.45), -0.15, -0.15, 0.105);
+    expectFullArc(detailOf("cornerBasin", 0.45, 0.45), -0.093198, -0.131802, 0.092261);
+    expectFullArc(detailOf("cornerBasin", 0.6, 0.45), -0.15, -0.15, 0.105);
   });
 
   it("corner shower: the rim curve and the drain", () => {
-    const detail = D("cornerShower", 0.8, 0.8);
-    const rim = segs(detail);
+    const detail = detailOf("cornerShower", 0.8, 0.8);
+    const rim = segments(detail);
     expect(rim).toHaveLength(8);
     expectPoint(rim[0]?.a, 0.28, 0);
     expectPoint(rim.at(-1)?.b, -0.4, -0.68);

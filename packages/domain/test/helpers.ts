@@ -1,5 +1,15 @@
+import { execute } from "../src/commands/execute";
+import { unwrap } from "@fm/protocol";
+import { expect } from "vitest";
+import { applyPatch, invertPatch } from "../src/patch";
+import type { GuardRun } from "../src";
+import { levels, type Level } from "../src/queries/levels";
+import { faceAt, zones } from "../src/queries/zones";
+import type { Command } from "../src/commands/types";
+import type { DomainPatch } from "../src/patch";
+import type { DomainError } from "../src/errors";
 import { OPENING_KINDS, defaultSides, defaultSize, kindOf, type OrCeiling, type Side, type Sides } from "../src/kinds";
-import { FLOOR_BASE, emptyDocument, guardFor, type Deck, type Document, type Opening, type Wall, sameGuards } from "../src/model";
+import { FLOOR_BASE, emptyDocument, guardFor, type Deck, type Document, type Opening, type Placement, type Sheet, type Wall, sameGuards } from "../src/model";
 import { defaultOpeningHeights, wallRange } from "../src/queries/vertical";
 import { nullZones, withZoneExtent, type ZoneExtent, type ZoneExtents } from "../src/use-zone";
 
@@ -198,3 +208,102 @@ export function rng(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Runs the commands in order; throws with the refused command's type and reason. */
+export function run(doc: Document, ...cmds: Command[]): Document {
+  return cmds.reduce((d, cmd) => {
+    const r = execute(d, cmd);
+    if (!r.ok) throw new Error(`${cmd.type}: ${r.error.message}`);
+    return r.value.doc;
+  }, doc);
+}
+
+/** As run, from a list. */
+export function runAll(doc: Document, cmds: readonly Command[]): Document {
+  return run(doc, ...cmds);
+}
+
+/** An empty document with the commands run in order. */
+export function build(...cmds: Command[]): Document {
+  return run(emptyDocument(), ...cmds);
+}
+
+/** An accepted command's document and patch; throws if it's refused. */
+export function accepted(doc: Document, cmd: Command): { doc: Document; patch: DomainPatch } {
+  return unwrap(execute(doc, cmd));
+}
+
+/** The reason a command is refused, or "accepted". */
+export function refusal(doc: Document, cmd: Command): string {
+  const r = execute(doc, cmd);
+  return r.ok ? "accepted" : r.error.message;
+}
+
+/** A refused command's error; throws if it's accepted. */
+export function refused(doc: Document, cmd: Command): DomainError {
+  const r = execute(doc, cmd);
+  if (r.ok) throw new Error("expected a refusal");
+  return r.error;
+}
+
+export const firstState = (doc: Document): string => Object.keys(doc.states).sort()[0] ?? "";
+
+export const nightRoom = (): Document => {
+  const doc = rectDoc(0, 0, 6, 5);
+  return { ...doc, states: { ...doc.states, night: { id: "night", name: "Night", order: 1 } } };
+};
+
+export const mm = (v: number): number => Math.round(v * 1000) / 1000;
+
+export const runLength = (r: GuardRun): number => Math.hypot(r.b.x - r.a.x, r.b.y - r.a.y);
+
+export const PLATFORM = { id: "plat", name: "Platform", at: [4.5, 1.25] as [number, number], w: 2, d: 1.4, top: 0.45, solid: true };
+
+export const ARM_RULE = "An arm must be 0.10 m or more and 0.10 m shallower than the side it runs across";
+
+export const withRows = (doc: Document, ...rows: Sheet[]): Document => ({ ...doc, sheets: Object.fromEntries(rows.map((r) => [r.id, r])) });
+
+export function asOnePatch(doc: Document, cmd: Command): Document {
+  const { doc: next, patch } = unwrap(execute(doc, cmd));
+  expect(unwrap(applyPatch(doc, patch))).toEqual(next);
+  expect(unwrap(applyPatch(next, invertPatch(patch)))).toEqual(doc);
+  return next;
+}
+
+function fail(message: string): never {
+  throw new Error(message);
+}
+
+export const floorOf = (doc: Document): Level => levels(doc)[0] ?? fail("no floor level");
+
+export const roomKey = (doc: Document): string => zones(doc)[0]?.face.key ?? fail("no room");
+
+export function areaAt(doc: Document, x: number, y: number): number {
+  const key = faceAt(doc, { x, y })?.key;
+  const z = zones(doc).find((r) => r.face.key === key);
+  if (!z || z.area === null) throw new Error(`no room with an area at (${x}, ${y})`);
+  return z.area;
+}
+
+type Place = Extract<Command, { type: "placeColumn" }>;
+
+export const placeColumn = (opId: string, x: number, y: number, extra: Partial<Place> = {}): Place => ({ type: "placeColumn", opId, at: { x, y }, width: 0.3, depth: 0.3, ...extra });
+
+export const copiesOf = (doc: Document, object: string): Placement[] => Object.values(doc.placements).filter((p) => p.object === object).sort((a, b) => (a.state < b.state ? -1 : 1));
+
+export const refusalWith = (doc: Document, make: (doc: Document) => Command): string | null => {
+  const r = execute(doc, make(doc));
+  return r.ok ? null : r.error.message;
+};
+
+export const runWith = (doc: Document, make: (doc: Document) => Command): Document => {
+  const r = execute(doc, make(doc));
+  if (!r.ok) throw new Error(r.error.message);
+  return r.value.doc;
+};
+
+/** The loft a test adds with opId "l". */
+export const LOFT = "l/k0";
+
+/** A 6 × 5 m room with a corner desk "k" in it. */
+export const withCornerDesk = (): Document => deepFreeze(place(rectDoc(0, 0, 6, 5), { object: "k", kind: "cornerDesk", at: [3, 4.9] }));

@@ -202,5 +202,31 @@
   "blocked": {
    "s0": []
   }
+ },
+ "Attic home": {
+  "zones": {
+   "bathroom/d0": null,
+   "bedroom/d0": null,
+   "living/d0": null,
+   "w-bath/d0": null,
+   "w-bed/d0": null,
+   "w-gable/d0": null,
+   "w-living/d0": null
+  },
+  "blocked": {
+   "s0": []
+  }
+ },
+ "Tree house": {
+  "zones": {
+   "bath/d0": null,
+   "w-east-floor/d0": null,
+   "w-east-high/d0": null,
+   "w-east/d0": null,
+   "w-west-loft/d0": null
+  },
+  "blocked": {
+   "s0": []
+  }
  }
 }

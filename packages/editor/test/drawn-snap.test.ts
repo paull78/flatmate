@@ -4,13 +4,13 @@ import type { Point } from "@fm/protocol";
 import type { ObjectGhost } from "../src/tools/types";
 import { roomDoc } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { ghost } from "./scene-readers";
 
-// Drawn corners catch other pieces (sizing step 13; spec "While a footprint is drawn", sizing.10, .34, .35). roomDoc is
+// Drawn corners catch other pieces (spec "While a footprint is drawn", sizing.10, .34, .35). roomDoc is
 // 6 × 4 (inner faces x 0.1–5.9, y 0.1–3.9); zoom 80, so the 10 px tolerance is 0.125 m. A fridge is 0.60 × 0.65.
 
 const place = (opId: string, kind: string, at: Point, rotation = 0, state = "s0"): Command => ({ type: "placeObject", linked: false, opId, state, object: { kind }, at, rotation, deck: null });
 const doc = (...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, roomDoc());
-const ghost = (shell: FakeShell): ObjectGhost | null => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
 /** A fridge against the back wall, its back at y 3.9: x 3.7–4.3, y 3.25–3.9. */
 const fridgeAt = (x: number, id = "f"): Command => place(id, "fridge", { x, y: 3.9 });
 
@@ -29,7 +29,7 @@ function draw(d: Document, kind: string, a: Point, b: Point, ctrl = false): { g:
 const right = (g: ObjectGhost | null) => (g ? g.at.x + (g.rotation % 180 === 0 ? g.w : g.d) / 2 : Number.NaN);
 const left = (g: ObjectGhost | null) => (g ? g.at.x - (g.rotation % 180 === 0 ? g.w : g.d) / 2 : Number.NaN);
 
-describe("drawn corners catch pieces (sizing step 13)", () => {
+describe("drawn corners catch pieces", () => {
   it("AC-10: a counter from the back wall towards a fridge, released 8 cm short of its side, lands flush and fits; with Ctrl it stays at the pointer", () => {
     const r = draw(doc(fridgeAt(4)), "counter", { x: 2.03, y: 3.87 }, { x: 3.62, y: 3.3 });
     expect(r.g?.fits).toBe(true);

@@ -48,24 +48,29 @@ function textOf(r: Awaited<ReturnType<Client["callTool"]>>): string {
 }
 
 describe("the MCP server (in memory, no stdio)", () => {
-  it("lists the fifty-four tools with their input schemas", async () => {
+  it("lists every tool with their input schemas", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([...TOOL_NAMES].sort());
-    expect(TOOL_NAMES).toHaveLength(56);
+    expect(TOOL_NAMES).toHaveLength(58);
     const look = tools.find((t) => t.name === "look");
     expect(look?.inputSchema.required).toBeUndefined();
     expect(Object.keys(look?.inputSchema.properties ?? {})).toEqual(["region", "view", "yaw", "tilt", "layout", "section", "roof", "centre", "zoom", "lofts"]);
     expect(look?.outputSchema).toBeUndefined();
     expect(tools.find((t) => t.name === "scale_underlay")?.inputSchema.required).toEqual(["a", "b", "distance"]);
-    // set_desk (seating.12): its text lives in its description, not the instructions (seating.31).
-    expect(tools.find((t) => t.name === "set_desk")?.inputSchema.required).toEqual(["object", "computer"]);
-    expect(tools.find((t) => t.name === "set_desk")?.description).toContain("monitor");
-    expect(tools.find((t) => t.name === "set_desk")?.annotations).toMatchObject({ idempotentHint: true, readOnlyHint: false });
-    // set_chairs (library.10): likewise, its text only in its description.
-    expect(tools.find((t) => t.name === "set_chairs")?.inputSchema.required).toEqual(["object", "round"]);
-    expect(tools.find((t) => t.name === "set_chairs")?.description).toContain("Round chairs");
-    expect(tools.find((t) => t.name === "set_chairs")?.annotations).toMatchObject({ idempotentHint: true, readOnlyHint: false });
+    // set_options (toolsreview AC-01, in place of set_desk, set_chairs and set_opens_into): the options' text lives in
+    // its description, not the instructions (seating.31).
+    const options = tools.find((t) => t.name === "set_options");
+    expect(options?.inputSchema.required).toEqual(["object"]);
+    expect(Object.keys(options?.inputSchema.properties ?? {})).toEqual(["object", "opensInto", "computer", "roundChairs"]);
+    expect(options?.description).toContain("monitor");
+    expect(options?.description).toContain("Round chairs");
+    expect(options?.annotations).toMatchObject({ idempotentHint: true, readOnlyHint: false });
+    for (const gone of ["set_desk", "set_chairs", "set_opens_into"]) expect(tools.find((t) => t.name === gone)).toBeUndefined();
+    // set_colour (colours.09): the material's swatch names are in its schema.
+    expect(tools.find((t) => t.name === "set_colour")?.inputSchema.required).toEqual(["objects", "colour"]);
+    expect(JSON.stringify(tools.find((t) => t.name === "set_colour")?.inputSchema)).toContain("fabric: White, Oat, Light grey");
+    expect(tools.find((t) => t.name === "set_colour")?.annotations).toMatchObject({ idempotentHint: true, readOnlyHint: false });
     expect(tools.find((t) => t.name === "add_dimension")?.inputSchema.required).toEqual(["from", "to", "offset"]);
     expect(tools.find((t) => t.name === "add_door")?.inputSchema.required).toEqual(["wall", "offset"]);
     expect(Object.keys(tools.find((t) => t.name === "add_door")?.inputSchema.properties ?? {})).toEqual(["wall", "offset", "width", "kind", "side", "hinge", "glazed", "height"]);
@@ -81,14 +86,14 @@ describe("the MCP server (in memory, no stdio)", () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     const tool = tools.find((t) => t.name === "set_finish");
-    expect(tool?.inputSchema.required).toBeUndefined(); // motif is optional: reset takes none (inherit step 03)
-    expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual(["label", "deck", "wall", "side", "wallsOf", "roof", "outside", "reset", "lower", "height", "motif", "colour", "strength", "size", "angle"]); // walls and the roof (surfaces step 14), outside and reset (inherit step 03)
+    expect(tool?.inputSchema.required).toBeUndefined(); // motif is optional: reset takes none
+    expect(Object.keys(tool?.inputSchema.properties ?? {})).toEqual(["label", "deck", "wall", "side", "wallsOf", "roof", "outside", "reset", "lower", "height", "motif", "colour", "strength", "size", "angle"]); // walls and the roof, outside and reset
     expect(tool?.inputSchema.properties?.["motif"]).toMatchObject({ enum: [...MOTIF_IDS, "none"] });
     const text = tool?.description ?? "";
     for (const part of [
       "planks: plank width 0.10–0.40 (default 0.20)", "mosaic: tile side 0.020–0.050 (default 0.025)", "largeTiles: short side 0.30–0.75 (default 0.60)",
       "keeps the colour and direction and takes its own size and strength", "reset", "outside", "wallsOf",
-      "the same motif keeps omitted fields", "label_room", '"none"',
+      "the same motif keeps the fields left out", "label_room", '"none"',
     ]) expect(text, part).toContain(part);
     for (const motif of MOTIF_IDS) expect(text, motif).toContain(`${motif}:`);
     expect(tool?.annotations).toMatchObject({ destructiveHint: true, idempotentHint: true });
@@ -103,7 +108,7 @@ describe("the MCP server (in memory, no stdio)", () => {
     expect(schema("set_configuration")?.required).toEqual(["layout", "object", "config"]);
     expect(schema("set_size")?.required).toEqual(["object"]);
     expect(schema("add_layout")?.required).toEqual(["name"]);
-    expect(schema("copy_layout")?.required).toEqual(["from", "name"]);
+    expect(schema("copy_layout")?.required).toEqual(["layout", "name"]);
     expect(schema("place_object")?.properties?.["kind"]).toMatchObject({ enum: expect.arrayContaining(["murphyBed", "builtInTable", "builtInDesk"]) });
     expect(JSON.stringify(schema("set_configuration")?.properties?.["config"])).toContain("folded");
     const width = JSON.stringify(schema("set_size")?.properties?.["width"]);
@@ -114,17 +119,17 @@ describe("the MCP server (in memory, no stdio)", () => {
     expect(JSON.stringify(schema("set_size")?.properties?.["backArm"])).toContain("An L piece's arm depth");
   });
 
-  it("set_zones, set_opens_into and the preset are in the schemas; the instructions and get_drawing speak of blocked zones (AC-10)", async () => {
+  it("set_zones, set_options and the preset are in the schemas; the instructions and get_drawing speak of blocked zones (AC-10)", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     const schema = (name: string) => tools.find((t) => t.name === name)?.inputSchema;
     expect(schema("set_zones")?.required).toEqual(["layout", "object"]);
-    expect(schema("set_opens_into")?.required).toEqual(["object", "into"]);
+    expect(schema("set_options")?.required).toEqual(["object"]);
     expect(Object.keys(schema("place_object")?.properties ?? {})).toContain("preset");
     expect(schema("place_object")?.properties?.["preset"]).toMatchObject({ enum: expect.arrayContaining(["US Queen", "King", "2 seats"]) });
     expect(JSON.stringify(schema("place_object"))).toContain("US Queen");
     expect(schema("set_size")?.properties?.["preset"]).toMatchObject({ enum: expect.arrayContaining(["King"]) });
-    expect(schema("set_opens_into")?.properties?.["into"]).toMatchObject({ enum: ["table", "desk", "bed"] });
+    expect(schema("set_options")?.properties?.["opensInto"]).toMatchObject({ enum: ["table", "desk", "bed"] });
     expect(client.getInstructions()).toContain("set_zones");
     expect(client.getInstructions()).toContain("blocked");
     expect(tools.find((t) => t.name === "get_drawing")?.description).toContain("blocked");
@@ -159,7 +164,7 @@ describe("the MCP server (in memory, no stdio)", () => {
     expect(tool("get_drawing")?.description).toContain("on and top: the decks it stands on and reaches");
     expect(tool("delete")?.description).toContain("columns");
     expect(tool("delete")?.description).toContain("heals");
-    // Every kind of id delete takes (mcp step 11, AC-16): holes, named areas and layouts too.
+    // Every kind of id delete takes (AC-16): holes, named areas and layouts too.
     for (const part of ["holes", "named areas", "a layout"]) expect(tool("delete")?.description, part).toContain(part);
     expect(client.getInstructions() ?? "").toMatch(/^Flatmate is a collaborative 2\.5D floor-plan editor/);
     expect(tool("get_drawing")?.description).toContain("columns (id, centre, width, depth, rotation, range");
@@ -167,6 +172,15 @@ describe("the MCP server (in memory, no stdio)", () => {
     expect(text.length).toBeLessThanOrEqual(CLAUDE_CODE_INSTRUCTIONS);
     expect(text).not.toContain("four walls");
     expect(text).toContain("add_column");
+  });
+
+  it("the instructions are at most 3,896 bytes in UTF-8, 200 under the cut, and point to look's tracing steps within their first 1,000 characters (toolsreview AC-06)", async () => {
+    const { client } = await connect();
+    const text = client.getInstructions() ?? "";
+    expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(CLAUDE_CODE_INSTRUCTIONS - 200);
+    const pointer = text.indexOf("Tracing a plan picture (the underlay): follow the steps in look's description.");
+    expect(pointer).toBeGreaterThan(0);
+    expect(pointer).toBeLessThan(1000);
   });
 
   it("the instructions say a piece may overhang a low deck by 0.30, its centre on it, within the cap (steps.10, AC-11)", async () => {
@@ -202,7 +216,7 @@ describe("the MCP server (in memory, no stdio)", () => {
     expect(description("place_object")).toContain("everyLayout");
     for (const part of ["objects", "turn", "all or none"]) expect(description("move_object"), part).toContain(part);
     for (const name of ["delete", "place_object", "move_object"]) expect(description(name).length, name).toBeLessThanOrEqual(CLAUDE_CODE_TOOL_DESCRIPTION);
-    expect(tools).toHaveLength(56);
+    expect(tools).toHaveLength(58);
   });
 
   it("place_object and move_object take reaches and say links are explicit; get_drawing lists the stair line (AC-12, AC-15)", async () => {
@@ -219,12 +233,12 @@ describe("the MCP server (in memory, no stdio)", () => {
     expect(tools.find((t) => t.name === "get_drawing")?.description).toContain("risers × riser, going, run; warnings");
   });
 
-  it("add_stair takes state, kind (stair kinds only), deck, at and shape; its description holds the stair sentence (stairdraw.16, AC-15)", async () => {
+  it("add_stair takes layout, kind (stair kinds only), reaches, at and shape; its description holds the stair sentence (stairdraw.16, AC-15)", async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     const add = tools.find((t) => t.name === "add_stair");
-    expect(Object.keys(add?.inputSchema.properties ?? {})).toEqual(["layout", "kind", "deck", "at", "shape", "handrail"]);
-    expect(add?.inputSchema.required).toEqual(["layout", "kind", "deck", "at"]);
+    expect(Object.keys(add?.inputSchema.properties ?? {})).toEqual(["layout", "kind", "reaches", "at", "shape", "handrail"]);
+    expect(add?.inputSchema.required).toEqual(["layout", "kind", "reaches", "at"]);
     const stairs = OBJECT_KINDS.filter((k) => k.stair !== null && !k.retired).map((k) => k.id);
     expect(stairs.length).toBeGreaterThan(1);
     expect(add?.inputSchema.properties?.["kind"]).toMatchObject({ enum: stairs });
@@ -232,7 +246,7 @@ describe("the MCP server (in memory, no stdio)", () => {
     for (const part of ["middle of the stair's back", "within 1 cm", "floor", "every layout", "result gives"]) {
       expect(add?.description, part).toContain(part);
     }
-    // The L (step 07): left and right, the landing, both refusals and the three ids.
+    // The L: left and right, the landing, both refusals and the three ids.
     for (const part of ["l-left puts the lower flight on the left", "solid square landing", "half the risers", "Only stair, openStair and storageStair turn", "doesn't turn", "two risers", "objects both flights", "deck the landing"]) {
       expect(add?.description, part).toContain(part);
     }
@@ -278,12 +292,12 @@ describe("the MCP server (in memory, no stdio)", () => {
     expect(tool("look")?.description).toContain("decks with their labels (a deck above the cut as a dashed outline)"); // the plan picture too (cleanup.09)
   });
 
-  it("the instructions fit Claude Code's cut and end with the Levels paragraph and the tracing pointer (AC-01)", async () => {
+  it("the instructions fit Claude Code's cut and end with the Levels paragraph (AC-01; the tracing pointer opens them, toolsreview AC-06)", async () => {
     const { client } = await connect();
     const text = client.getInstructions() ?? "";
     expect(text.length).toBeLessThanOrEqual(CLAUDE_CODE_INSTRUCTIONS);
     expect(text.indexOf("Levels:")).toBeGreaterThan(text.indexOf("Decks:"));
-    expect(text.endsWith("pass on with its deck id. Tracing a plan picture (the underlay): follow the steps in look's description.")).toBe(true);
+    expect(text.endsWith("to put a piece on a loft, pass on with its deck id.")).toBe(true);
     for (const gone of ["Dimension lines", "title block", "1) look", "A deck is refused unless"]) expect(text, gone).not.toContain(gone);
   });
 
@@ -291,6 +305,38 @@ describe("the MCP server (in memory, no stdio)", () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
     for (const t of tools) expect((t.description ?? "").length, t.name).toBeLessThanOrEqual(CLAUDE_CODE_TOOL_DESCRIPTION);
+  });
+
+  it('set_ceiling speaks of the eave and the low wall, and "knee wall" stays a wall on a loft', async () => {
+    const { client } = await connect();
+    const { tools } = await client.listTools();
+    const tool = (name: string) => tools.find((t) => t.name === name);
+    const setCeiling = tool("set_ceiling");
+    const ceilingText = `${setCeiling?.description ?? ""} ${JSON.stringify(setCeiling?.inputSchema ?? {})}`;
+    expect(ceilingText).toMatch(/\beaves?\b/); // a whole word: "leave" holds "eave" too
+    expect(ceilingText.toLowerCase()).not.toContain("knee wall");
+    // "Knee wall" means only a wall standing on a loft.
+    expect(tool("add_wall")?.description).toMatch(/loft[^.]*knee wall/);
+    expect(JSON.stringify(tool("add_walls")?.inputSchema ?? {})).toMatch(/knee wall[^.]*loft/);
+    const instructions = client.getInstructions() ?? "";
+    expect(instructions.toLowerCase()).not.toContain("knee wall");
+    expect(instructions.length).toBeLessThanOrEqual(CLAUDE_CODE_INSTRUCTIONS);
+    for (const t of tools) expect((t.description ?? "").length, t.name).toBeLessThanOrEqual(CLAUDE_CODE_TOOL_DESCRIPTION);
+    // The height's text: a flat ceiling keeps 1.00 to 10, a slope's eave goes down to 0.
+    const height: unknown = setCeiling?.inputSchema.properties?.height;
+    const heightText = typeof height === "object" && height !== null && "description" in height && typeof height.description === "string" ? height.description : "";
+    const lowSide = heightText.slice(heightText.indexOf("low side"));
+    expect(lowSide).toMatch(/^low side \([^)]*\beaves\)[^.]*\b0\.00 to 10\b/);
+    expect(lowSide).not.toContain("1.00 to 10");
+  });
+
+  it("get_drawing names areaAbove150 within the tool description cap (AC-06)", async () => {
+    const { client } = await connect();
+    const { tools } = await client.listTools();
+    const description = tools.find((t) => t.name === "get_drawing")?.description ?? "";
+    expect(description).toContain("areaAbove150");
+    expect(description).toContain("1.50 m");
+    expect(description.length).toBeLessThanOrEqual(CLAUDE_CODE_TOOL_DESCRIPTION);
   });
 
   it("each paragraph past the old cut lives in its tool's description (AC-02)", async () => {
@@ -310,7 +356,7 @@ describe("the MCP server (in memory, no stdio)", () => {
       ["add_dimension", "dimension lines are shared by every layout"],
       ["set_project_field", "client, address, revision"],
       ["look", "If look's caption starts with UNSCALED"],
-      ["look", "look after each batch, look at regions to check, and fix with set_wall_length and move_joint"],
+      ["look", "look after each batch, zoom on regions to check, fix with set_wall_length and move_joint"],
     ];
     for (const [name, sentence] of moved) {
       expect(description(name), name).toContain(sentence);
@@ -349,7 +395,7 @@ describe("the MCP server (in memory, no stdio)", () => {
     const hint = (name: string) => tools.find((t) => t.name === name)?.annotations;
     expect(tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name).sort()).toEqual(["get_drawing", "look", "read_report"]);
     expect(hint("get_drawing")?.title).toBe("Get drawing");
-    expect(hint("set_opens_into")?.title).toBe("Set opens into");
+    expect(hint("set_options")?.title).toBe("Set options");
     // list_projects closes the drawing (spec: mcp): not read-only, but nothing stored changes.
     expect(hint("list_projects")).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: true });
     expect(hint("delete")).toMatchObject({ destructiveHint: true, idempotentHint: true });

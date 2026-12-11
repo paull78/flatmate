@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { faces3d, hiddenWalls, STYLE_3D, view3dItems, wallSeams, type Face3d, type Point3 } from "@fm/editor";
 import { drawing, fixturePixels, index, yawOf } from "./fixture-pictures";
 
-// The seam pass on the frozen pictures (snags step 06, AC-05): drawn with and without it, every pixel that changes lies
+// The seam pass on the frozen pictures (AC-05): drawn with and without it, every pixel that changes lies
 // within 2 px of a wall edge the pass took out, so nothing but walls loses a line. The pictures are the real3d AC-16
 // fixtures, each with the camera it was frozen with.
 
@@ -18,12 +18,12 @@ const drawn = (f: Face3d): Seg[] =>
     ? [f.points, ...f.holes].flatMap((ring) => ring.map((a, i) => ({ a, b: ring[(i + 1) % ring.length] ?? a })))
     : (f.lines ?? []).filter((l) => l.color === STYLE_3D.edge).map(({ a, b }) => ({ a, b }));
 
-describe("the seam pass on the frozen pictures (snags step 06)", () => {
+describe("the seam pass on the frozen pictures", () => {
   for (const p of index.pictures) {
     it(`${p.file}: every changed pixel lies near a wall edge the pass took out`, () => {
       const doc = drawing(p.drawing);
       const hidden = hiddenWalls(doc, yawOf(p.turn));
-      const raw = view3dItems(doc, p.state, null, new Set(), true).flatMap((i) => (i.item === "wall" && hidden.has(i.wall) ? [] : faces3d(i, STYLE_3D)));
+      const raw = view3dItems(doc, p.state, { finishes: true }).flatMap((i) => (i.item === "wall" && hidden.has(i.wall) ? [] : faces3d(i, STYLE_3D)));
       const after = wallSeams(raw, STYLE_3D);
       const kept = new Set(after.flatMap(drawn).map(keyOf));
       const removed = raw.filter((f) => f.owner.startsWith("wall/")).flatMap(drawn).filter((s) => !kept.has(keyOf(s)));

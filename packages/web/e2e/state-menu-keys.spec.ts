@@ -4,6 +4,8 @@ import { startMcp } from "./support/mcp-stdio";
 import { SERVER } from "./support/server";
 import { deleteProjects, storedDocument } from "./support/stored";
 
+const NUDGE_MS = 400; // editor/src/tools/nudge.ts: a run of nudges saves after this rest
+
 // The layout menu keeps its keys (fixes AC-02): nothing pressed in it reaches the editor, so a selected piece can't nudge,
 // and the menu's items answer Enter and Space. A 6 × 4 room seeded over MCP, with a bed selected in the browser.
 
@@ -53,7 +55,7 @@ test("ArrowDown in the menu moves its focus and the selected bed stays where it 
   await expect(page.getByTestId("state-menu-rename")).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByTestId("state-menu-duplicate")).toBeFocused();
-  await page.waitForTimeout(800); // past the nudge run's rest, so a nudge would have saved
+  await page.waitForTimeout(NUDGE_MS * 2); // past the nudge run's rest, so a nudge would have saved
   await expect(page.locator('[data-action="undo"]')).toBeDisabled();
   expect(await placements(project)).toBe(before);
 });

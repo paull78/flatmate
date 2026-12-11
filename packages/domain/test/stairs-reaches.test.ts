@@ -1,24 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import { stairGeometry, stairRuleOf } from "../src";
 import type { Document, LayoutObject } from "../src/model";
 import { validateDocument } from "../src/validate";
-import { place, tinyHouse, withDeck } from "./helpers";
+import { place, tinyHouse, withDeck, refusal, run } from "./helpers";
 
 // A stair reaches a deck (stairs.10, .19, stairdraw.08): the link is set explicitly (`reaches`, setStairReaches,
 // placeStair), its height is the deck's top less its surface's, deck edits carry it, and it changes only when set again,
 // when cleared, or when the deck goes. Touching a deck's edge links nothing (AC-09).
-
-const run = (doc: Document, cmd: Command): Document => {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-};
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 
 /** The decks' tiny house under a 3.20 ceiling, with a hollow loft L over x 4.9–6.9 at +2.15 and a platform P. */
 function house(): Document {

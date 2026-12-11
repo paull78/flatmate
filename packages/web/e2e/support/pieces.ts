@@ -3,7 +3,7 @@ import { clickAt, type WorldPoint } from "./canvas";
 import { canvasOf, waitSaved } from "./app-driver";
 import { storedDocument } from "./stored";
 
-// Stored furniture and wall chains for the furnish e2e specs (steps 09 and 15): server mode, read back from the server.
+// Stored furniture and wall chains for the furnish e2e specs: server mode, read back from the server.
 
 export type Piece = { kind: string; w: number; d: number; at: WorldPoint; rotation: number };
 

@@ -16,9 +16,9 @@ function shades(top: string): { top: string; lit: string; shaded: string } {
   const scale = (f: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(top.slice(i, i + 2), 16) * f).toString(16).padStart(2, "0")).join("")}`;
   return { top, lit: scale(0.89), shaded: scale(0.775) };
 }
-const palette = (tops: Record<Exclude<keyof Slots, "plain" | "flame">, string>): Slots => ({
+const palette = (tops: Record<Exclude<keyof Slots, "plain" | "flame" | "well">, string>): Slots => ({
   wood: shades(tops.wood), dark: shades(tops.dark), fabric: shades(tops.fabric), linen: shades(tops.linen),
-  laminate: shades(tops.laminate), metal: shades(tops.metal), ceramic: shades(tops.ceramic), plain: STYLE_3D.slots.plain, flame: STYLE_3D.slots.flame,
+  laminate: shades(tops.laminate), metal: shades(tops.metal), ceramic: shades(tops.ceramic), plain: STYLE_3D.slots.plain, flame: STYLE_3D.slots.flame, well: STYLE_3D.slots.well,
 });
 
 export const PALETTES: Record<string, Slots> = {

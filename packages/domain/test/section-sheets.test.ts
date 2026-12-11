@@ -10,11 +10,10 @@ import { parseSheet } from "../src/shape";
 import { fromStored } from "../src/shape-tables";
 import { validateDocument } from "../src/validate";
 import { sheetProblem } from "../src/validate-sheets";
-import { rectDoc } from "./helpers";
+import { rectDoc, run, withRows, asOnePatch } from "./helpers";
 
 // A Section sheet in the document (section.10): a kind of its own, naming one section for 1 to 4 layouts at the floor.
 
-const run = (doc: Document, cmd: Command): Document => unwrap(execute(doc, cmd)).doc;
 const addSection = (y: number): Command => ({ type: "addSection", a: { x: 0, y }, b: { x: 6, y }, side: 1 });
 
 /** A room with the layouts Day and Night and the sections A and B. */
@@ -29,18 +28,11 @@ const NIGHT: SheetDrawing = { layout: "night", deck: null };
 const row = (id: string, kind: SheetKind, drawings: readonly SheetDrawing[], section: string | null): Sheet => ({
   id, kind, order: 0, inPdf: true, title: id, scale: null, split: "auto", cx: 0, cy: 0, finishes: true, marks: true, drawings: flatDrawings(drawings), text: "", size: "normal", section,
 });
-const withRows = (doc: Document, ...rows: Sheet[]): Document => ({ ...doc, sheets: Object.fromEntries(rows.map((r) => [r.id, r])) });
 
 const addSheet = (opId: string, section: string, drawings: readonly SheetDrawing[]): Command => ({ type: "addSheet", opId, after: null, kind: "section", drawings, section, title: opId });
 const stored = (doc: Document, id: string): Sheet | undefined => sheetsOf(doc).find((s) => s.id === id);
 
 /** Runs the command as one patch, checks the patch rebuilds its result and that inverting it (an undo) restores the input. */
-function asOnePatch(doc: Document, cmd: Command): Document {
-  const { doc: next, patch } = unwrap(execute(doc, cmd));
-  expect(unwrap(applyPatch(doc, patch))).toEqual(next);
-  expect(unwrap(applyPatch(next, invertPatch(patch)))).toEqual(doc);
-  return next;
-}
 
 describe("a stored sheet row", () => {
   /** The document as it was saved before Section sheets: its row has no `section` key. */

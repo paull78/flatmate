@@ -2,7 +2,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { COLORS } from "@fm/editor";
 import { isRecord } from "@fm/protocol";
 import { moveTo, toScreen, type WorldPoint } from "./support/canvas";
-import { waitSaved } from "./support/app-driver";
+import { waitSaved, canvasOf } from "./support/app-driver";
 import { startMcp } from "./support/mcp-stdio";
 import { distance, pixelAt } from "./support/pixels";
 import { deleteProjects, storedDocument } from "./support/stored";
@@ -13,7 +13,6 @@ import { card, pickCard } from "./support/palette";
 // the first, stored as two flights and a landing in every layout and drawn on the plan and in 3D; then a Stair that
 // is short of its run takes a fix from its chip, reached by a realistic mouse path after click 1 (stairdraw.48).
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 const hint = (page: Page) => page.getByTestId("command-bar").locator(".command-prompt");
 const AWAY = { x: 8, y: -1 };
 

@@ -63,7 +63,7 @@ describe("undo and redo (spec: collaboration; a local document runs the plain st
     expect(shell.doc()).toEqual(roomDoc());
   });
 
-  // Added in Task 3.13: whole-changeset undo of a delete that also removes joints, and of wall placements.
+  // Whole-changeset undo of a delete that also removes joints, and of wall placements.
   it("restores a deleted free-standing wall with its joints and IDs, and redo deletes all three again", () => {
     const original = wallDoc({ x: 0, y: 0 }, { x: 4, y: 0 });
     const shell = FakeShell.withDocument(original);

@@ -1,29 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, levels, rectangleRoom, type Command, type Document } from "../src";
+import { levels, rectangleRoom, type Command, type Document } from "../src";
 import { smokeWayShape, smokeWaysAt } from "../src/queries/smoke";
+import { build, firstState } from "./helpers";
 
 // What passes through a loft (chimney.03, .10; AC-03): a stove's pipe or a fireplace's stack whose piece stands below a
 // loft, its smoke way's centre under the loft's slab, shows at the loft's level as its outline; nothing at the floor's.
 // A 4 × 3 m room (inner faces x 0.1 / 3.9, y 0.1 / 2.9); a Loft (top 2.15, underside 2.03) over x 1–3, y 0.5–2.5.
 
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) {
-    const r = execute(doc, c);
-    if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-    doc = r.value.doc;
-  }
-  return doc;
-};
 const loft: Command = { type: "addDeck", opId: "loft", preset: "loft", at: { x: 2, y: 1.5 }, w: 2, d: 2, name: "Loft" };
 const put = (kind: string, at: { x: number; y: number }, deck: string | null = null): Command =>
   ({ type: "placeObject", opId: "p", state: "s0", object: { kind }, at, deck });
 const house = (...more: Command[]): Document => build(...rectangleRoom({ x: 0, y: 0 }, 4, 3, "c"), ...more);
-const S = (doc: Document): string => Object.keys(doc.states).sort()[0] ?? "";
 const atLevel = (doc: Document, i: number) => {
   const level = levels(doc)[i];
   if (!level) throw new Error(`no level ${i}`);
-  return smokeWaysAt(doc, level, S(doc));
+  return smokeWaysAt(doc, level, firstState(doc));
 };
 const bounds = (ring: readonly { x: number; y: number }[]) => {
   const xs = ring.map((p) => p.x);

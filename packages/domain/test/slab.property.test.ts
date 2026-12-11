@@ -4,7 +4,7 @@ import type { Point } from "@fm/protocol";
 import { inConvex, signedArea } from "../src/geometry";
 import type { Deck, DeckHole } from "../src/model";
 import { deckFrame, slabView } from "../src/queries/decks";
-import { rng } from "./helpers";
+import { rng, mm } from "./helpers";
 
 // The slab against a brute-force oracle (stairwell.15): random decks (off the grid, turned) with random holes that
 // don't overlap (notches against a side, holes touching each other), built through slabView as the rules see them.
@@ -12,7 +12,6 @@ import { rng } from "./helpers";
 // cells' area is the rectangle's less the holes'; every edge has slab 0.1 mm inside and none 0.1 mm outside (holes may be 1 mm apart).
 
 type Rect = { x0: number; y0: number; x1: number; y1: number };
-const mm = (v: number): number => Math.round(v * 1000) / 1000;
 const CASES = 500;
 
 function randomCase(next: () => number): { deck: Deck; holes: DeckHole[]; rects: Rect[] } {

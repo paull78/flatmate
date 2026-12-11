@@ -122,7 +122,7 @@ export type ViewModel = {
   activeTool: ToolName;
   commandBar: { prompt: string; value: string; unit: "m" | null; chips: readonly CommandChip[] }; // chips follow the prompt
   typing: boolean; // a typed value field is open (the Wall tool's length, a helper's value, the Scale distance): tidy.14
-  properties: { kind: "none" } | { kind: "group"; count: number; walls?: number; duplicate?: string } /* walls: how many of the group are walls, absent for furniture only; duplicate: why Duplicate is off (straight.24) */ | { kind: "wall" | "joint" | "zone" | "object" | "opening" | "dimension" | "deck" | "hole" | "column" | "section" | "area" | "roofWindow"; fields: Field[]; breakApart?: true; split?: true };
+  properties: { kind: "none" } | { kind: "group"; count: number; walls?: number; duplicate?: string } /* walls: how many of the group are walls, absent for furniture only; duplicate: why Duplicate is off (straight.24) */ | { kind: "wall" | "joint" | "zone" | "object" | "opening" | "dimension" | "dormer" | "deck" | "hole" | "column" | "section" | "area" | "roofWindow"; fields: Field[]; breakApart?: true; split?: true };
   cursor: "default" | "crosshair" | "move" | "pointer" | "grab" | "grabbing" | "ew-resize" | "ns-resize" | "nesw-resize" | "nwse-resize";
   snap: { kind: Exclude<SnapKind, "none">; at: Point } | null;
   presence: { clientId: string; name: string; color: string; at: Point | null }[];

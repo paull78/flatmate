@@ -2,7 +2,8 @@ import { memo } from "../memo";
 import { FLOOR_BASE, type Document } from "../model";
 import type { Point } from "@fm/protocol";
 import { deckLabel, deckUnder, deckViews, type DeckView } from "./decks";
-import { cutAt, cutHeight, openingRange, placementRange, relationToCut, wallRange, type CutRelation, type Range } from "./vertical";
+import { openingRange } from "./opening-outline";
+import { cutAt, cutHeight, placementRange, relationToCut, wallRange, type CutRelation, type Range } from "./vertical";
 import { shown, toMm } from "../format";
 
 // The one owner of levels (levels.16): the floor plus each distinct deck top at or above the floor's cut, tops equal to

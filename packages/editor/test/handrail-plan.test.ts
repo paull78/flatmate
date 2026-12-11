@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, flightHandrails, levels, rectangleRoom, type Command, type Document, type Level } from "@fm/domain";
+import { emptyDocument, flightHandrails, levels, rectangleRoom, type Command, type Document } from "@fm/domain";
 import { objectsLayer } from "../src/view/objects-layer";
-import { CANVAS_STYLE, PRESENTATION_STYLE, type PlanStyle } from "../src/view/plan-style";
-import { floorView, viewAt } from "../src/view/plan-view";
+import { CANVAS_STYLE, PRESENTATION_STYLE } from "../src/view/plan-style";
+import { viewAt } from "../src/view/plan-view";
 import type { Primitive } from "../src/view/scene-types";
 import { stairGhostPlan } from "../src/view/stair-plan";
 import { withCommands } from "./builders";
+import { atLoft, atFloor } from "./kit";
 
 // A handrail on the plan (AC-11): a thin line along an open long side, stopping at the break line as the flight's solid
 // lines do; from the level above, whole. The 8 × 6 room's loft is at x 0.1–2.1, y 1.5–4.5; the stair's back is at (2.1, 3),
@@ -19,13 +20,6 @@ const room = (...more: Command[]): Document => withCommands(
 );
 const place = (kind = "stair"): Command => ({ type: "placeStair", opId: "ps", state: "s0", kind, surface: null, deck: LOFT, at: { x: 2.1, y: 3 }, shape: "straight" });
 const rightWall: Command = { type: "addWall", opId: "wr", from: { at: { x: 2.1, y: 3.55 } }, to: { at: { x: 5.6, y: 3.55 } } };
-const loftLevel = (doc: Document): Level => {
-  const up = levels(doc).find((l) => l.deckIds.includes(LOFT));
-  if (!up) throw new Error("no level");
-  return up;
-};
-const atFloor = (doc: Document, style: PlanStyle = CANVAS_STYLE, selected = "") => objectsLayer(doc, floorView(doc, "s0"), style, selected, 80);
-const atLoft = (doc: Document) => objectsLayer(doc, viewAt("s0", loftLevel(doc)), CANVAS_STYLE, "", 80);
 type Segment = Extract<Primitive, { kind: "segment" }>;
 /** The lines along the run at world y `y`. */
 const linesAt = (ps: readonly Primitive[], y: number): Segment[] =>
@@ -69,7 +63,7 @@ describe("a handrail on the plan", () => {
   });
 
   it("from the loft looking down, runs the whole flight", () => {
-    const ps = atLoft(room(place()));
+    const ps = atLoft(room(place()), LOFT);
     for (const y of [LEFT, RIGHT]) {
       const [line] = linesAt(ps, y);
       const [x0, x1] = xs(line);
@@ -106,7 +100,7 @@ describe("a handrail on the plan", () => {
     expect(rest).toEqual([]);
     expect(xs(line)[0]).toBeCloseTo(BREAK_X, 3);
     expect(xs(line)[1]).toBeCloseTo(3.9, 2);
-    const [whole] = linesAt(atLoft(doc), RIGHT);
+    const [whole] = linesAt(atLoft(doc, LOFT), RIGHT);
     expect(xs(whole)[0]).toBeCloseTo(2.1, 3);
     expect(xs(whole)[1]).toBeCloseTo(3.9, 2);
   });
@@ -114,14 +108,14 @@ describe("a handrail on the plan", () => {
   it("with only a stretch above the break line, none at the floor", () => {
     const doc = room({ type: "addWall", opId: "wr", from: { at: { x: 3.2, y: 3.55 } }, to: { at: { x: 5.6, y: 3.55 } } }, place());
     expect(linesAt(atFloor(doc), RIGHT)).toEqual([]);
-    const [line] = linesAt(atLoft(doc), RIGHT);
+    const [line] = linesAt(atLoft(doc, LOFT), RIGHT);
     expect(xs(line)[0]).toBeCloseTo(2.1, 3);
     expect(xs(line)[1]).toBeCloseTo(3.2, 2);
   });
 
   it("an L's flights each have theirs", () => {
     const doc = room({ type: "placeStair", opId: "ps", state: "s0", kind: "stair", surface: null, deck: LOFT, at: { x: 2.1, y: 3 }, shape: "l-right" });
-    expect(linesAt(atLoft(doc), 3 - 0.43).length + linesAt(atLoft(doc), 3 + 0.43).length).toBeGreaterThanOrEqual(2);
+    expect(linesAt(atLoft(doc, LOFT), 3 - 0.43).length + linesAt(atLoft(doc, LOFT), 3 + 0.43).length).toBeGreaterThanOrEqual(2);
     // The flight below the floor's cut, x 3.458–4.358 wide, is whole at the floor: it runs y 3.45–4.808.
     const lower = atFloor(doc).filter((p): p is Segment => p.kind === "segment" && Math.abs(p.a.x - p.b.x) < 1e-6 && Math.abs(p.a.x - (3.908 + 0.43)) < 1e-6 && p.width !== undefined && "px" in p.width && p.width.px === CANVAS_STYLE.guard.line);
     expect(lower).toHaveLength(1);

@@ -2,11 +2,13 @@
 export { ok, err, unwrap, assertNever } from "@fm/protocol";
 export type { Point, Result } from "@fm/protocol";
 export * from "./model";
-export { guardPosts, guardRuns, missingGuards, type GuardRun, type MissingGuard } from "./queries/guards";
+export { guardPosts, guardRuns, missingGuards, type BelowSide, type GuardRun, type MissingGuard } from "./queries/guards";
 export { PLAN_SIDES, isPlanSide, sideAt, sideName, type PlanSide } from "./queries/deck-sides";
 export { flightHandrails, type Handrail, type RailKnot } from "./queries/handrails";
 export { spiralRails, type LandingRail, type SpiralRails } from "./queries/spiral-rails";
 export * from "./kinds";
+export { colourRefusal, isPieceColour } from "./colours";
+export { NEW_BELOW_GUARD, fromBelowOf, isBelowGuard, isFloorOnly, type BelowGuard } from "./stair-below";
 export { OBJECT_OPTIONS, OPTION_REFUSALS, hasOption, isObjectOption, type ObjectOption, type ObjectOptions } from "./options";
 export { MIN_SET_TABLE, SEATED_REACH, CHAIR_SIZE, CHAIR_W, deskSetDepth, diningChairsPerSide, diningEnds, diningSeats, diningTable, roundChairs, roundSetDiameter, roundSetTable, type Aggregate } from "./sets";
 export * from "./stairs";
@@ -19,6 +21,8 @@ export * from "./trailer";
 export * from "./finishes";
 export * from "./errors";
 export * from "./geometry";
+export { heightOnPlane, lowestOnPlanes, type PlaneLike } from "./planes";
+export { clipFloor, clipSegment, type ClipFloor, type SegmentPiece } from "./geometry-clip";
 export * from "./shape";
 export * from "./shape-tables";
 export * from "./shapes";
@@ -30,11 +34,15 @@ export * from "./patch";
 export * from "./graph";
 export * from "./commands/types";
 export { execute } from "./commands/execute";
+export { roofAfter } from "./commands/heights";
 export { stairFits, stairZonesFree } from "./commands/place-stair";
 export { stairShortfall, type StairShortfall } from "./commands/stair-shortfall";
 export { EDGE_TOLERANCE, STAIR_LANDING, spiralEntrySide, stairEdges, stairOnEdge, type StairEdge, type StairEdgeShape, type StairFlight, type StairLanding, type StairParts, type StairRequest } from "./queries/stair-edge";
 export { metres, shown, shownCm, toMm } from "./format";
-export { newOpeningId, newRoofWindowId, newWallId } from "./commands/created-ids";
+export { newDormerId, newOpeningId, newRoofWindowId, newWallId } from "./commands/created-ids";
+export { slopeAt } from "./queries/roof-windows";
+export { DORMER_MIN_RISE, DORMER_MIN_WIDTH, deletedWithDormers } from "./dormers";
+export { DORMER_HEIGHT, DORMER_PITCH, DORMER_RISE, DORMER_WIDTH, defaultDormerHeight, dormerCandidate, dormerView, dormerViews, type DormerView } from "./queries/dormers";
 export { resizedAnchor } from "./commands/resize-placement";
 export { flushEnd } from "./commands/wall-ends";
 export { jointOrder, wallCorners, wallOutlines, type WallEnd } from "./queries/outlines";
@@ -46,6 +54,7 @@ export { OVERHANG, PLATFORM_TOP, deckStanding, type DeckStanding } from "./queri
 export { winderTreads } from "./queries/winders";
 export { placementTuck, seatStrip, tuckRole, tucks, type Tuck, type TuckPose, type TuckRole } from "./queries/tucks";
 export { nearestObstacles, type ObstacleGap, type QuadSide, type SideGaps } from "./queries/nearest";
+export { BALCONY_LOWER_SHARE, BALCONY_ZONE_DEPTH, balconyLines, balconySashLine, balconyZone, type BalconyLines, balconyZones } from "./queries/balcony-window";
 export { FOLD_DEPTH, clearanceWarnings, foldedLength, swingZone, zoneBlocks, type Blocker, type ClearanceWarning, type ZoneBlock, type ZoneRef } from "./queries/clearance";
 export { freeFloor, furnishedRooms } from "./queries/free-floor";
 export { DOOR_FROM_FLOOR, geometryOf, openingDefaults, openingGeometry, openingHeightsFor, suggestOpening, wallReach, type OpeningGeometry, type Reach, type SuggestedOpening } from "./queries/openings";
@@ -59,16 +68,18 @@ export { inLine, isStraightJoint, kinkAngle, offAxisAngle, wallRunOf } from "./q
 export { nearSide, straightenPlans } from "./commands/straighten-walls";
 export { underlayRect } from "./underlay";
 export { logoOf } from "./logo";
-export { MAX_CEILING, MIN_CEILING, MIN_WALL_TOP, ceilingViolations } from "./ceiling";
+export { MAX_CEILING, MIN_CEILING, MIN_RIDGE, MIN_WALL_TOP, ceilingViolations } from "./ceiling";
 export {
-  DEFAULT_OVERHANG, DEFAULT_PITCH, FALLS, MAX_HIGH_SIDE, MAX_OVERHANG, MAX_PITCH, MIN_PITCH, ROOF_SHAPES, ceilingAlongSegment, ceilingAtPoint,
-  ceilingOverSpan, FALLS_LABELS, highSide, highestCeilingAlong, highestCeilingOver, planesOf, ROOF_PRESETS, roofBox, roofCovering, roofOf, roofPlanes, roofPresetOf, solveRoof,
-  type Falls, type Plane, type Roof, type RoofEdit, type RoofPreset, type RoofShape,
+  DEFAULT_OVERHANG, DEFAULT_PITCH, ENDS, FALLS, MAX_HIGH_SIDE, MAX_OVERHANG, MAX_PITCH, MIN_PITCH, ROOF_SHAPES, ceilingAlongSegment, ceilingAtPoint,
+  ceilingOverSpan, endsSides, FALLS_LABELS, highSide, highestCeilingAlong, highestCeilingOver, partsOf, planesOf, ROOF_PRESETS, roofBox, roofCovering, roofOf, roofOutline,
+  ridgeEnds, roofParts, roofPlanes, roofPresetOf, solveRoof,
+  type Crease, type Ends, type Falls, type Plane, type Roof, type RoofEdit, type RoofPart, type RoofParts, type RoofPreset, type RoofShape,
 } from "./roof";
 export { DECK_PRESETS, DECK_THICKNESS, DEFAULT_DECK_SIZE, MAX_DECK_TOP, MIN_DECK_SIZE, MIN_DECK_TOP, isDeckPreset, type DeckPreset } from "./presets";
 export { deckViolations } from "./decks";
 export { LOWEST_SHARE, lowerable, lowestHeight } from "./lowering";
 export { roomOver, type RoomOver } from "./queries/room-over";
+export { droppedElevation, type Dropped } from "./queries/dropped";
 export { landing, type LandingCandidate, type Landed } from "./queries/landing";
 export { clearStretch, doorSpans, SPAN_OVERHANG_M, type DoorSpan } from "./queries/door-spans";
 export { deckRelationAt, hiddenAt, isFloor, reachesLevel, levelDeckAt, levelHeight, levelOf, levels, ownsDeck, placementLevel, relationAt, openingShown, wallOpenableAt, shownAt, type Level } from "./queries/levels";
@@ -78,13 +89,14 @@ export { nextSectionLetter, sectionLabel, sectionSheetTitle, sectionsOf } from "
 export { areaM2, areaRing, areaRoom } from "./queries/areas";
 export { areaName, areasOverlap } from "./validate-areas";
 export { nextAreaName } from "./commands/areas";
-export { DEFAULT_ROOF_WINDOW, ROOF_WINDOW_PRESETS, ROOF_WINDOW_SIZES, roofWindowCandidate, roofWindowView, roofWindowViews, type Corner3, type RoofWindowPreset, type RoofWindowView } from "./queries/roof-windows";
+export { BALCONY_ROOF_WINDOW_PRESETS, DEFAULT_BALCONY_ROOF_WINDOW, DEFAULT_ROOF_WINDOW, ROOF_WINDOW_PRESETS, ROOF_WINDOW_SIZES, ROOF_WINDOW_TYPES, roofWindowCandidate, roofWindowPresets, roofWindowType, roofWindowView, roofWindowViews, type Corner3, type RoofWindowPreset, type RoofWindowType, type RoofWindowView } from "./queries/roof-windows";
 export { slabEdges, slabFills, type FrameRect } from "./queries/slab";
 export { carriedBy, deckFrame, deckLabel, deckUnder, deckView, deckViews, holeView, insideDeck, onSlab, overHole, overSlab, slabArea, type DeckFrame, type DeckView, type HoleView, type SlabEdge, type EdgeOwner } from "./queries/decks";
 export {
-  HEAD_CLEAR, MIN_OPENING_HEIGHT, defaultOpeningHeights, PLAN_CUT, ZONE_CLEAR_ABOVE, ceilingAlong, ceilingHeight, ceilingOver, wallTopAt, clearAbove, cutAt, cutHeight, deckRange, elevationOf, halfWallTop, heightsOf, openingRange, placementRange, rangeOf, stemTopOver, chimneyTop, CHIMNEY_ABOVE_ROOF, ROOF_THICKNESS,
+  HEAD_CLEAR, MIN_OPENING_HEIGHT, defaultOpeningHeights, PLAN_CUT, ZONE_CLEAR_ABOVE, ceilingAlong, ceilingHeight, ceilingOver, wallTopAt, clearAbove, cutAt, cutHeight, deckRange, elevationOf, halfWallTop, heightsOf, placementRange, rangeOf, stemTopOver, chimneyTop, CHIMNEY_ABOVE_ROOF, ROOF_THICKNESS,
   rangesOverlap, relationToCut, pickOrder, solids, stackOrder, surfaceTop, wallRange, type CutRelation, type Heights, type Range, type Solid, type Stacked,
 } from "./queries/vertical";
+export { ceilingOffHead, openingOutline, openingOutlineOf, openingRange, outlineTops, type OutlinePoint } from "./queries/opening-outline";
 export * from "./serialize";
 export { rectangleRoom } from "./scripts";
 export { clipHalfPlane } from "./geometry";
@@ -97,3 +109,7 @@ export { PLAIN_WHITE, defaultProblem, outsideOf, roomWallsOf, withOutside, withR
 export { sideFinishes, type FinishSource, type ShownSide, type ShownSides } from "./queries/side-finishes";
 export { roomWallSides } from "./queries/room-walls";
 export { STACK_D, STACK_W, smokeWayShape, smokeWaysAt, type SmokeShape, type SmokeWay } from "./queries/smoke";
+export { HEADROOM_HEIGHTS, areaAbove, headroomLinesAt, headroomPieces, headroomRegion, type HeadroomLines } from "./queries/headroom";
+export { SIT_HEADROOM, SIT_UP_ABOVE, SIT_UP_DEPTH, STAND_HEADROOM, sitUpArea, sitUpHeadroom, zoneHeadroom } from "./queries/zone-headroom";
+export { memberSize, MEMBER_NAMES, STRUCTURE_COLOURS, STRUCTURE_DEFAULTS, STRUCTURE_RANGES, parseRoofStructure, structureError, type MemberKind, type MemberSize, type RoofStructure, type StructureColour } from "./roof-structure";
+export { roofMembers, roofStructure, type Member, type Point3 as MemberPoint } from "./queries/roof-members";

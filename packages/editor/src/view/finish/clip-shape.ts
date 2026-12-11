@@ -1,6 +1,5 @@
-import { boxOf, clipHalfPlane, cross, dot, pointInPolygon, signedArea, sub } from "@fm/domain";
+import { boxOf, clipHalfPlane, cross, dot, pointInPolygon, signedArea, sub, type ClipFloor } from "@fm/domain";
 import type { Point } from "@fm/protocol";
-import type { ClipFloor } from "./clip";
 
 // A filled convex shape against a floor with holes (finishes.13): Sutherland–Hodgman with the floor ring as subject and
 // the shape as the clip polygon. A ring the shape splits keeps its pieces joined by zero-area edges, which fill nothing

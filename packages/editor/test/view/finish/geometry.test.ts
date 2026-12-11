@@ -209,7 +209,7 @@ describe.skipIf(!PERF)("finishGeometry's speed, with FM_PERF=1", () => {
   });
 });
 
-describe("finishGeometry's shapes (step 10)", () => {
+describe("finishGeometry's shapes", () => {
   /**
    * Cement tiles written out independently: which diamond p lies in ("mid", "corner" or ""), how near its edge, and the
    * diamond in drawing coordinates.

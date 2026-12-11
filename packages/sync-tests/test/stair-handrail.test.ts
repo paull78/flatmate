@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { validateDocument, type Command } from "@fm/domain";
-import { Net, sharedRoom, type Client } from "./net";
+import { validateDocument } from "@fm/domain";
+import { Net, sharedRoom, type Client, run } from "./net";
 
 // A stair's handrail setting between two editors and the real server app (AC-13, guards.28): both hold the same value
 // from the moment it's placed, a change reaches the other, undo restores it for both, and two changes at once settle equal.
 // The shared room is 6 × 4 m, inner faces at x 0.1 / 5.9, y 0.1 / 3.9; the loft is x 4.1–5.9, top 2.15.
 
-const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
 const ID = "st/o0";
 const LOFT = "loft/k0";
 

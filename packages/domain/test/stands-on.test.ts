@@ -1,4 +1,3 @@
-import { unwrap } from "@fm/protocol";
 import { describe, expect, it } from "vitest";
 import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
@@ -8,6 +7,7 @@ import { landing } from "../src/queries/landing";
 import { levelOf } from "../src/queries/levels";
 import { rectangleRoom } from "../src/scripts";
 import { validateDocument } from "../src/validate";
+import { runAll } from "./helpers";
 
 // A piece overhanging a platform's edge (steps.06, .11, AC-08): it still stands on the platform (top at most 0.76)
 // when, in order, no part is over a hole, its centre is on the slab, it lies inside the deck grown by 0.30 m in the
@@ -17,11 +17,10 @@ import { validateDocument } from "../src/validate";
 // The Studio-like room: 7 × 2.5 (inner x 0.1–6.9, y 0.1–2.4), ceiling 3.05; the hollow platform at +0.45 over
 // x 2.6–4.6, y 1.3–2.4 (as the sample Studio's); its front edge is y 1.30.
 
-const run = (doc: Document, cmds: readonly Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const PLAT = "plat/k0";
 
 function studio(...more: Command[]): Document {
-  return run(emptyDocument(), [
+  return runAll(emptyDocument(), [
     ...rectangleRoom({ x: 0, y: 0 }, 7, 2.5, "st"),
     { type: "setCeiling", height: 3.05 },
     { type: "addDeck", opId: "plat", preset: "platform", at: { x: 3.6, y: 1.85 }, w: 2, d: 1.1, top: 0.45, solid: false },
@@ -48,7 +47,7 @@ describe("overhanging a platform (AC-08)", () => {
   it("bar over the bed: a bar table 0.20 m past the front edge, over a 0.30 m bed on the floor, is accepted", () => {
     const doc = studio(placeCmd({ kind: "block", at: { x: 3.6, y: 1.3 }, w: 0.85, d: 0.85, deck: null }, "bed"), { type: "setObjectSize", objectId: "bed/o0", w: 0.85, d: { standard: 0.85 }, h: { standard: 0.3 } });
     expect(both(doc, bar(1.7))).toEqual({ message: null, fit: null });
-    expect(validateDocument(run(doc, [placeCmd(bar(1.7))]))).toEqual({ ok: true, value: undefined });
+    expect(validateDocument(runAll(doc, [placeCmd(bar(1.7))]))).toEqual({ ok: true, value: undefined });
   });
 
   it("reach: 0.35 m past the edge (a 0.80 deep piece, its centre still on the slab) is refused", () => {
@@ -75,7 +74,7 @@ describe("overhanging a platform (AC-08)", () => {
       const doc = studio({ type: "addWall", opId: "pw", from: { at: { x: 5, y: 0 } }, to: { at: { x: 5, y: 2.5 } } }, { type: "addDeck", opId: "side", preset: "platform", at: { x: 4.35, y: 0.6 }, w: 1, d: 0.8, top: 0.45, solid: true });
       const onX5 = (j: string): boolean => Math.abs((doc.joints[j]?.x ?? 0) - 5) < 1e-9;
       const wall = Object.values(doc.walls).find((w) => onX5(w.a) && onX5(w.b));
-      return top === null || !wall ? doc : run(doc, [{ type: "setWallTop", wallId: wall.id, top }]);
+      return top === null || !wall ? doc : runAll(doc, [{ type: "setWallTop", wallId: wall.id, top }]);
     };
     // Turned 90° (front toward +x): its back edge at x 4.53, its front 0.75 further, at x 5.13 (0.28 past 4.85).
     const piece: Ask = { kind: "block", at: { x: 4.38, y: 0.6 }, rotation: 90, w: 0.5, d: 0.75, deck: "side/k0" };
@@ -105,7 +104,7 @@ describe("overhanging a platform (AC-08)", () => {
 
   it("turned deck: on a platform turned 30°, 0.25 m past its edge in its own frame passes, 0.35 m doesn't", () => {
     const c = { x: 3.5, y: 1.2 };
-    const doc = run(emptyDocument(), [
+    const doc = runAll(emptyDocument(), [
       ...rectangleRoom({ x: 0, y: 0 }, 7, 2.5, "st"),
       { type: "addDeck", opId: "t", preset: "platform", at: c, w: 1.6, d: 1.2, rotation: 30, top: 0.45, solid: true },
     ]);

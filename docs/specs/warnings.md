@@ -71,7 +71,7 @@ A ghost lowered to fit shows a note plate (`notePlate`), with no rest and never 
 
 ## Standing warnings
 
-Three things warn and never refuse: a blocked use zone ([furniture.md](furniture.md)), a blocked door swing ([openings.md](openings.md)) and a missing guard ([guards.md](guards.md)). The domain gives them as queries: `zoneBlocks(doc, layout)` in `packages/domain/src/queries/clearance.ts` groups `clearanceWarnings` by zone, with several walls kept as one "a wall"; `missingGuards(doc)` lists the guards.
+Three things warn and never refuse: a blocked use zone ([furniture-use.md](furniture-use.md#use-zones)), a blocked door swing ([openings.md](openings.md)) and a missing guard ([guards.md](guards.md)). The domain gives them as queries: `zoneBlocks(doc, layout)` in `packages/domain/src/queries/clearance.ts` groups `clearanceWarnings` by zone, with several walls kept as one "a wall"; `missingGuards(doc)` lists the guards.
 
 **One owner.** `shownWarnings(doc, view)` and `shownGuards` in `packages/editor/src/view/warnings.ts` say what is shown in this layout at this level. The amber layer, the marks, the count and the list all read them, so they can't disagree. During a drag they read the preview's document, the one the scene draws.
 
@@ -79,7 +79,7 @@ Three things warn and never refuse: a blocked use zone ([furniture.md](furniture
 
 **The count and the list** (`WarningsPill` in `packages/web/src/panels/WarningsPill.tsx`). Beside the layout tabs, "1 warning" or "3 warnings", hidden at zero. It opens a list with one row per mark (`warningRows`):
 
-- "Sofa's front is blocked by Coffee table", "Door's swing is blocked by Chair". A nameless piece reads "Object", a wall "a wall", a column "a column"; two blockers are joined by "and", three or more read "A, B and 1 more". Guard rows are in [guards.md](guards.md).
+- "Sofa's front is blocked by Coffee table", "Door's swing is blocked by Chair". "Bed's sit-up room is blocked by the roof" ([headroom.md](headroom.md#headroom-per-use)). A nameless piece reads "Object", a wall "a wall", a column "a column", the roof "the roof"; two blockers are joined by "and", three or more read "A, B and 1 more". Guard rows are in [guards.md](guards.md).
 - A row selects the piece or the door, or for a guard the deck or the hole (`selectEntity`): it picks the Select tool and leaves the camera alone. It selects nothing where the viewed level can't select that piece.
 - The list stays open after a row. Esc closes it, keeps the selection and gives the focus back to the count. A click elsewhere closes it.
 

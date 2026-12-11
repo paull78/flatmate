@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { execute, levelOf, unwrap, type Document } from "@fm/domain";
 import { contactPlace } from "../src/snapping/contact";
-import type { ObjectGhost } from "../src/tools/types";
 import { roomDoc } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { ghost } from "./scene-readers";
 
-// The Object tool's ghost and its click pass the new piece's heights to the fit (heights.12, step 03): a desk fits
+// The Object tool's ghost and its click pass the new piece's heights to the fit (heights.12): a desk fits
 // under a raised bed, a wardrobe does not.
-
-const ghost = (shell: FakeShell): ObjectGhost | null => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
 
 /** The 6 × 4 room with a 1.60 × 2.00 bed on the top wall (x 2.2–3.8, y 1.9–3.9) raised to 1.45–1.80 as a loft. */
 function loftDoc(): Document {

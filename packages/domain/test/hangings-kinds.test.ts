@@ -5,7 +5,7 @@ import { MIN_OBJECT_SIZE, kindOf } from "../src/kinds";
 import type { Document } from "../src/model";
 import { docOf } from "./helpers";
 
-// The hung pieces and the coat stand (hangings step 01, AC-01, AC-02, AC-04): seven kinds with presets that give width,
+// The hung pieces and the coat stand (AC-01, AC-02, AC-04): seven kinds with presets that give width,
 // depth, height and elevation; the towel rail's presets; pieces as thin as 2 cm (hangings.02, .03).
 
 const NEW = ["picture", "mirror", "clock", "wallTv", "pegboard", "coatHooks", "coatStand"] as const;
@@ -24,7 +24,7 @@ function placed(kind: string, preset?: string): { doc: Document; object: string 
   return { doc: r.value.doc, object: "p/o0" };
 }
 
-describe("the hung pieces and the coat stand (step 01, AC-01)", () => {
+describe("the hung pieces and the coat stand (AC-01)", () => {
   it("each new kind's presets give width, depth, height and elevation, and its default size is one of them", () => {
     for (const id of NEW) {
       const k = kindOf(id);
@@ -63,7 +63,7 @@ describe("the hung pieces and the coat stand (step 01, AC-01)", () => {
   });
 });
 
-describe("the towel rail's presets (step 01, AC-04)", () => {
+describe("the towel rail's presets (AC-04)", () => {
   it("offers 50 × 80, 50 × 120 and 60 × 150 at 0.15, 50 × 120 its default", () => {
     const presets = kindOf("towelRail")?.presets ?? [];
     expect(presets.map((p) => [p.w, p.h?.standard, p.z?.standard])).toEqual([[0.5, 0.8, 0.15], [0.5, 1.2, 0.15], [0.6, 1.5, 0.15]]);
@@ -72,7 +72,7 @@ describe("the towel rail's presets (step 01, AC-04)", () => {
   });
 });
 
-describe("pieces as thin as 2 cm (step 01, AC-02, hangings.03)", () => {
+describe("pieces as thin as 2 cm (AC-02, hangings.03)", () => {
   it("the minimum is 0.02; 0.02 deep places, 0.019 is refused naming 0.02", () => {
     expect(MIN_OBJECT_SIZE).toBe(0.02);
     const { doc, object } = placed("picture");

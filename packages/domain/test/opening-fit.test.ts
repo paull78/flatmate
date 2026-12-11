@@ -1,17 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { unwrap } from "@fm/protocol";
 import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import type { Violation } from "../src/errors";
 import type { Document, Opening } from "../src/model";
 import { validateDocument } from "../src/validate";
-import { rectDoc, withOpening } from "./helpers";
+import { rectDoc, withOpening, run } from "./helpers";
 
-// An opening fits in its wall, and openings stack (sills step 02, AC-02, AC-05; sills.02, .04): sill ≥ 0, a door's
+// An opening fits in its wall, and openings stack (AC-02, AC-05; sills.02, .04): sill ≥ 0, a door's
 // sill 0, at least 0.30 m tall, 0.10 m of wall above the head, and two openings sharing a stretch of wall keep 0.10 m
 // of wall between them. The 2.00 m wall rule is gone. The 6 × 4 room: W1 runs (0, 0) → (6, 0).
 
-const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 type O = Partial<Opening> & { id: string; offset: number };
 const room = (ceiling = 2.5): Document => run(rectDoc(0, 0, 6, 4), { type: "setCeiling", height: ceiling });
 const on = (doc: Document, ...os: O[]): Document => os.reduce((d, o) => withOpening(d, { wall: "W1", ...o }), doc);
@@ -25,7 +23,7 @@ const refusal = (doc: Document, cmd: Command): Violation[] => {
   return r.ok ? [] : r.error.violations.filter((v) => v.invariant === "I12");
 };
 
-describe("an opening fits in its wall (sills step 02, AC-02)", () => {
+describe("an opening fits in its wall (AC-02)", () => {
   it("keeps 0.10 m of wall above its head: a 1.60 m wall holds a 1.40 m door, not a 1.55 m one", () => {
     const low = run(room(), { type: "setWallTop", wallId: "W1", top: 1.6 });
     expect(i12(on(low, { id: "d", offset: 1, head: 1.4 }))).toEqual([]);
@@ -71,7 +69,7 @@ describe("an opening fits in its wall (sills step 02, AC-02)", () => {
   });
 });
 
-describe("openings stack on a wall (sills step 02, AC-05)", () => {
+describe("openings stack on a wall (AC-05)", () => {
   it("a window 2.40–2.90 over a door 0–2.10 on the same stretch is accepted under 3.05", () => {
     expect(i12(on(room(3.05), { id: "d", offset: 1 }, { id: "w", offset: 1, kind: "window", width: 0.8, sill: 2.4, head: 2.9 }))).toEqual([]);
   });

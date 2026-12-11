@@ -7,12 +7,13 @@ import type { SnapStep } from "../src/types";
 import { bed160x200, roomDoc, underlayDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { selectKind } from "./scene-readers";
 
 // The duplicate's ghost moves like a furniture drag (ghost.02, ghost.07; AC-05 as amended): the snap step from the
 // original's place, the alignment guides of the other furniture (the originals included), live distances, and Ctrl
 // turning off the step and the guides but not the distances. roomDoc: inner faces at x 0.1 / 5.9, y 0.1 / 3.9. Zoom 80
 // unless said: tolerance 10 px = 0.125 m, Auto step 0.2 m. `at` is the middle of a piece's back edge.
-const place = (opId: string, kind: string, at: Point): Command => ({ type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at });
+const place = (opId: string, selectKind: string, at: Point): Command => ({ type: "placeObject", deck: null, opId, state: "s0", object: { kind: selectKind }, at });
 
 /** bed/p0 at (1.53, 3): x 0.73–2.33, y 1–3, centre (1.53, 2); off the 0.25 and 0.2 lattices on purpose (direct.35). */
 const bedDoc = (): Document => withCommands(roomDoc(), place("bed", "bed", { x: 1.53, y: 3 }), bed160x200("bed/o0"));
@@ -51,7 +52,6 @@ const copies = (shell: FakeShell): { at: Point; rotation: number }[] =>
     })
     .sort((a, b) => a.at.x - b.at.x);
 
-const kind = (shell: FakeShell): string | null => (shell.state.tool.name === "select" ? shell.state.tool.state.kind : null);
 const s0Count = (shell: FakeShell): number => Object.values(shell.doc().placements).filter((p) => p.state === "s0").length;
 
 function guides(shell: FakeShell): Extract<Primitive, { kind: "segment" }>[] {
@@ -232,7 +232,7 @@ describe("ghost parity", () => {
     r.shell.moveTo({ x: 4, y: 2.1 });
     expect(guideLines(r.shell)).toEqual(["y 1 0.73–4.73", "y 2 0.73–4.73", "y 3 0.73–4.73"]);
     r.remote({ type: "placeObject", deck: null, opId: "bob", state: "s0", object: { kind: "block" }, at: { x: 5.15, y: 3.9 } }); // x 4.85–5.45, y 3.3–3.9
-    expect(kind(r.shell)).toBe("copying");
+    expect(selectKind(r.shell)).toBe("copying");
     expect(guideLines(r.shell).filter((g) => g.startsWith("x"))).toEqual(["x 4.85 1–3.9"]);
     r.shell.click({ x: 4, y: 2.1 });
     expect(r.submits()).toHaveLength(1);

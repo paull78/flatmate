@@ -100,7 +100,7 @@ describe("tiling the pattern", () => {
   });
 });
 
-describe("tiling shapes (step 10)", () => {
+describe("tiling shapes", () => {
   const P = (x: number, y: number): Point => ({ x, y });
   /** A diamond across the cell's origin, sticking out of the cell on every side. */
   const CORNER: MotifShape = { points: [P(0, -0.25), P(0.25, 0), P(0, 0.25), P(-0.25, 0)], shade: 0.8 };

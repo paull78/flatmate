@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { Command, Document } from "@fm/domain";
-import type { ViewModel } from "../src/view/view-model";
+import type { Document } from "@fm/domain";
 import { roomDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { fields } from "./scene-readers";
+import { placeXY } from "./kit";
 
 // "With computer" in Properties (AC-09, seating.12): a switch in the Object section for the desk and the desk with
 // chair only, one undo step through `setOption`, shared with the other client. roomDoc: a 6 × 4 room.
@@ -13,13 +14,11 @@ import { FakeShell } from "./fake-shell";
 //   1.2 │ [desk with chair]            │
 //   0.1 └──────────────────────────────┘
 
-const fields = (vm: ViewModel) => ("fields" in vm.properties ? vm.properties.fields : []);
 const computerField = (shell: FakeShell) => fields(shell.view()).find((f) => f.id === "computer");
-const place = (opId: string, kind: string, x: number, y: number): Command => ({ type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at: { x, y } });
 
 /** desk/o0 at x 1.4–2.6, y 3.3–3.9; unit/o0 (folded) at x 3.3–5.7 against the top wall; chair/o0 at x 4.775–5.225, y 1.55–2; set/o0 at x 1.4–2.6, y 0.5–1.2. */
 const furnished = (): Document =>
-  withCommands(roomDoc(), place("desk", "desk", 2, 3.9), place("unit", "builtInDesk", 4.5, 3.9), place("chair", "chair", 5, 2), place("set", "deskSet", 2, 1.2));
+  withCommands(roomDoc(), placeXY("desk", "desk", 2, 3.9), placeXY("unit", "builtInDesk", 4.5, 3.9), placeXY("chair", "chair", 5, 2), placeXY("set", "deskSet", 2, 1.2));
 
 describe("the computer switch in Properties (AC-09, seating.12)", () => {
   it("Properties shows the switch for desk and desk set only", () => {

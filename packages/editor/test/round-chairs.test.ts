@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SEATED_REACH, CHAIR_SIZE, MAX_OBJECT_SIZE, MIN_OBJECT_SIZE, SEAT_BACK, defaultSides, emptyDocument, footprintQuad, inConvex, nullZones, rotateAbout, roundSetDiameter, type Document, type ObjectOptions } from "@fm/domain";
 import type { Point } from "@fm/protocol";
-import { aggregateLayout, chairRing, roundChairRing, type AggregateLayout } from "../src/view/aggregate";
+import { aggregateLayout, chairRing, roundChairRing } from "../src/view/aggregate";
 import { fillRings, shapedFills } from "../src/view/shapes";
 import { appearanceOf } from "../src/view3d/parts";
 import { chair, roundChair } from "../src/view3d/parts/sit-and-eat";
@@ -13,6 +13,7 @@ import { floorView } from "../src/view/plan-view";
 import type { Primitive } from "../src/view/scene-types";
 import { chairSymbol, roundChairBack, roundChairSymbol } from "../src/view/symbols/sit-and-eat";
 import { reach } from "./object-look-helpers";
+import { layoutOf } from "./kit";
 
 // Round chairs (AC-05, library.07, .09): with the set's "Round chairs" option its chairs draw a rounded seat and a
 // curved back band in their back 0.10 m, inside a rounded ring that is both the chair's fill and its outline; cards
@@ -26,12 +27,6 @@ const SIZES = [MIN_OBJECT_SIZE, 0.3, 0.45, 0.5, 0.9, 1.2, 3, MAX_OBJECT_SIZE];
 
 const sizesOf = (kind: string): [number, number][] =>
   kind === "seatedRound" ? [0.9, 1.2, 1.5].map((t) => [roundSetDiameter(t, SEATED_REACH), roundSetDiameter(t, SEATED_REACH)]) : kind === "seatedDining" ? [[1.2, 2], [2.6, 2.1], [3.8, 2.1]] : [[1.2, 0.7]];
-
-function layoutOf(kind: string, w: number, d: number): AggregateLayout {
-  const layout = aggregateLayout(kind, w, d);
-  if (!layout) throw new Error(`${kind} is not an aggregate`);
-  return layout;
-}
 
 /** One set placed at AT, turned by TURN, with these options. */
 function docOf(kind: string, w: number, d: number, options?: ObjectOptions): Document {

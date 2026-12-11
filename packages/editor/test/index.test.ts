@@ -4,7 +4,7 @@ import type * as api from "../src/index";
 import { FakeHost } from "./fake-shell";
 
 // Every type the public index exports, written once; the typecheck fails if one goes missing. The README `@fm/editor`
-// contract and the phase 4 web shell import most of them. Module-internal contract types (Moves, SnapContext,
+// contract and the web shell import most of them. Module-internal contract types (Moves, SnapContext,
 // SnapPolicy, CommandOutcome, CommitInputWithoutId) are not public.
 // Exported only so lint counts it as used.
 export type PublicTypes = [
@@ -48,7 +48,7 @@ describe("@fm/editor public API", () => {
     for (const t of Object.values(editor.UNDERLAY_REFUSALS)) expect(t).toContain("PNG, JPEG, WebP or GIF");
   });
 
-  it("exports the helper placement and area format for other hosts (phase 8's Playwright driver)", () => {
+  it("exports the helper placement and area format for other hosts (the Playwright driver)", () => {
     expect(typeof editor.helperLabelAt).toBe("function");
     expect(typeof editor.steppedValue).toBe("function");
     expect(editor.formatArea(10.64)).toBe("10.64 m²");

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { unwrap } from "@fm/protocol";
 import { execute } from "../src/commands/execute";
 import { nearSide, straightenPlans } from "../src/commands/straighten-walls";
 import type { Command } from "../src/commands/types";
@@ -32,7 +33,7 @@ describe("straightenWalls", () => {
   it("any piece of the side gives the same result", () => {
     const a = execute(kinkedHouseDoc(), straighten("w372a"));
     const b = execute(kinkedHouseDoc(), straighten("wdb4fb"));
-    expect(a.ok && b.ok && a.value.doc.joints).toEqual(b.ok && b.value.doc.joints);
+    expect(unwrap(a).doc.joints).toEqual(unwrap(b).doc.joints);
   });
 
   it("takes the line most of the side holds, and the other one when a piece is in the way", () => {
@@ -66,6 +67,7 @@ describe("straightenWalls", () => {
   it("is one patch, depending on the moved joints and their walls", () => {
     const r = execute(kinkedHouseDoc(), straighten("w372a"));
     if (!r.ok) throw new Error(r.error.message);
+    expect(r.value.patch.puts.length).toBeGreaterThan(0);
     expect(r.value.patch.puts.every((p) => p.table === "joints")).toBe(true);
     const deps = r.value.patch.dependencies.map((d) => `${d.table}/${d.id}`);
     expect(deps.filter((d) => d.startsWith("joints/")).length).toBeGreaterThan(0);

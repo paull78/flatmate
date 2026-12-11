@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { expect, test, type Page } from "@playwright/test";
 import { clickAt, drawRectRoom } from "./support/canvas";
-import { openProject, waitSaved } from "./support/app-driver";
+import { openProject, waitSaved, frames } from "./support/app-driver";
 import { SERVER } from "./support/server";
 import { deleteProjects, storedDocument } from "./support/stored";
 import { makeFileInPage, type PictureSpec } from "./support/underlay";
@@ -12,6 +12,7 @@ import { makeFileInPage, type PictureSpec } from "./support/underlay";
 // The sheet list by hand (sheetset.13, .14; AC-03, AC-12): focus, the menu and native drag, which web tests can't reach
 // without a DOM (layout-states.38). No server: a local drawing, whose list is in memory.
 
+const HAND_REST_MS = 50; // a hand resting mid-drag: the browser repeats dragover meanwhile, Playwright sends one per move
 const ROW = '[data-testid="sheet-row"]';
 
 async function openList(page: Page, layouts = 3): Promise<void> {
@@ -41,7 +42,7 @@ async function dragRow(page: Page, from: string, to: string, part: number): Prom
   await page.mouse.move(end.x, end.y, { steps: 8 });
   // A browser repeats dragover while a hand rests; Playwright sends one per move, and an early one can be all that lands.
   for (let i = 1; i <= 3; i++) {
-    await page.waitForTimeout(50);
+    await page.waitForTimeout(HAND_REST_MS);
     await page.mouse.move(end.x + i, end.y);
   }
 }
@@ -231,7 +232,7 @@ test("a row selects and scrolls to its page; a page selects its row and keeps it
   if (!partly) throw new Error("no page");
   await page.mouse.click(partly.x + 40, partly.y + partly.height - 20); // by hand: Playwright's own click would scroll to it
   await expect(row(page, "auto/2")).toHaveAttribute("aria-selected", "true");
-  await page.waitForTimeout(100);
+  await frames(page);
   expect(await top()).toBe(before);
   await expect(page.locator('[data-sheet-id="auto/2"]')).toHaveClass(/picked/);
 });
@@ -834,7 +835,7 @@ test("Tab walks through Project filling each field: focus moves on through each 
   await openShared(page, newName("Tabbing"), 1);
   await page.keyboard.press("Escape");
   const section = page.getByTestId("project-section");
-  await openSection(section); // closed until opened (inherit step 06)
+  await openSection(section); // closed until opened
   const box = (key: string) => section.locator(`[data-field-id="project.${key}"]`);
   await box("studioName").click();
   for (const [key, next, value] of [["studioName", "studioAddress", "Atelier Bruni"], ["studioAddress", "studioContact", "Via Roma 1"]] as const) {
@@ -859,7 +860,7 @@ test("studio details and a date typed in Project reach the saved PDF, and a blan
   await openList(page, 1);
   await page.keyboard.press("Escape");
   const section = page.getByTestId("project-section");
-  await openSection(section); // closed until opened (inherit step 06)
+  await openSection(section); // closed until opened
   const fill = async (key: string, value: string): Promise<void> => {
     const box = section.locator(`[data-field-id="project.${key}"]`);
     await box.fill(value);
@@ -1039,7 +1040,7 @@ test("Escape leaves the box and keeps its text, the next one closes, and Edit in
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("sheets-view")).toBeHidden();
 
-  await openSection(page.getByTestId("project-section")); // closed until opened (inherit step 06)
+  await openSection(page.getByTestId("project-section")); // closed until opened
   const line = page.locator('[data-field-id="project.report"]');
   await expect(line).toHaveValue("Studio **plan**"); // as a heading prints it (sheetset.50)
   await page.getByTestId("project-report-edit").click();
@@ -1061,7 +1062,7 @@ test("closing the view, or picking another sheet, with text in the box keeps it,
   await typeAll(page, "Typed, then closed");
   await page.getByTestId("sheets-close").click();
   await expect(page.getByTestId("sheets-view")).toBeHidden();
-  await openSection(page.getByTestId("project-section")); // closed until opened (inherit step 06)
+  await openSection(page.getByTestId("project-section")); // closed until opened
   await page.getByTestId("project-report-edit").click();
   await expect(box).toHaveValue("Typed, then closed");
   await page.keyboard.press("ControlOrMeta+z");
@@ -1186,7 +1187,7 @@ async function chooseLogo(page: Page, spec: PictureSpec): Promise<void> {
       }),
     file,
   );
-  await openSection(page.getByTestId("project-section")); // the logo sits in Project, closed until opened (inherit step 06)
+  await openSection(page.getByTestId("project-section")); // the logo sits in Project, closed until opened
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByTestId("logo-choose").click()]);
   await chooser.setFiles({ name: spec.name, mimeType: spec.type, buffer: Buffer.from(b64, "base64") });
 }
@@ -1222,7 +1223,7 @@ test("choose a JPEG, and the PDF holds an image", async ({ page }) => {
   await expect.poll(() => redAt(thumb, 297, middle)).toBe(true);
   // It painted itself when decoded: no page drew again for it, and nothing keeps drawing.
   const settled = await draws(canvas);
-  await page.waitForTimeout(300);
+  await frames(page);
   expect(await draws(canvas)).toBe(settled);
 
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("sheets-save-pdf").click()]);
@@ -1263,7 +1264,7 @@ test("what isn't a picture is refused in the underlay's words, and changes nothi
   await expect(page.getByTestId("logo-state")).toHaveText("None");
 });
 
-// The closing walk (step 15), on a shared project, each edit saved before the next, as a person works.
+// The closing walk, on a shared project, each edit saved before the next, as a person works.
 
 const newName = (what: string): string => `${what} ${Date.now()} ${Math.random().toString(36).slice(2, 8)}`;
 
@@ -1444,7 +1445,7 @@ test("a second browser sees a reorder, by Alt + arrows and by drag, its numbers 
   await deleteProjects([name]);
 });
 
-// The rest of what only unit tests held (step 15): AC-02, AC-03, AC-10, AC-12 and AC-13 by hand, in a browser and a file.
+// The rest of what only unit tests held: AC-02, AC-03, AC-10, AC-12 and AC-13 by hand, in a browser and a file.
 
 const titlesOf = (p: Page) => p.getByTestId("sheet-row").locator(".sheets-row-title").allTextContents();
 

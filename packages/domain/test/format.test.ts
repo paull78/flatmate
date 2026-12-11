@@ -19,6 +19,7 @@ describe("shown", () => {
     expect(shown(12.35, 1)).toBe("12.4");
     expect(shown(-0.001)).toBe("0.00"); // never "-0.00"
     expect((2.675).toFixed(2)).toBe("2.67"); // the float fact the rule exists for
+    expect(shown(2.15 + 0.175)).toBe("2.33"); // an unrounded sum, 2.32499…, where toFixed gives "2.32"
   });
 
   it("shownCm is the centimetre the text shows; toMm the millimetre", () => {

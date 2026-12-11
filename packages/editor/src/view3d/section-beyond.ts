@@ -14,7 +14,7 @@ import { stairFaces } from "./stair-faces";
 import { STYLE_3D } from "./style";
 import type { DeckItem, Face3d, GuardItem, Item3d, Opening3d, PieceItem, Point3, Ring, WallItem } from "./types";
 import { uniqueSorted } from "./wall-faces";
-import { slopedWall, type SectionPlane } from "./section-roof";
+import { slopedWall, type SectionPlane, type SectionRaised } from "./section-roof";
 import { wallPaint } from "./section-finish";
 import { MIN_SPACING_3D } from "./pattern-faces";
 
@@ -32,7 +32,7 @@ import { MIN_SPACING_3D } from "./pattern-faces";
 const EPS = 1e-9;
 
 /** The section's strip and the picture's inks. */
-type View = { frame: SectionFrame; sides: readonly ((p: Point) => number)[]; ink: PlanStyle["section"]; roof: readonly SectionPlane[] | null; minSpacing: number };
+type View = { frame: SectionFrame; sides: readonly ((p: Point) => number)[]; ink: PlanStyle["section"]; roof: readonly SectionPlane[] | null; raised: readonly SectionRaised[]; minSpacing: number };
 /** A solid past the plane, ready to order and draw. */
 export type BeyondSolid = Solid & { drawn: readonly Primitive[] };
 /** A face flat in the picture, and how deep it is on average. */
@@ -67,7 +67,7 @@ function prismSolid(view: View, key: string, ringsOnPlan: readonly Ring[], botto
   // A full wall under a slope: its top follows the ceiling over its depth (roofs.14), else a rectangle.
   const depths = rings.flat().map((p) => p.y);
   const outlineOf = ([lo, hi]: Span): Point[] => (sloped && view.roof
-    ? slopedWall(view.roof, lo, hi, bottom, Math.min(...depths), Math.max(...depths))
+    ? slopedWall(view.roof, lo, hi, bottom, Math.min(...depths), Math.max(...depths), view.raised)
     : [{ x: lo, y: bottom }, { x: hi, y: bottom }, { x: hi, y: top }, { x: lo, y: top }]);
   const shape = (span: Span): Primitive[] => {
     const points = outlineOf(span);
@@ -78,10 +78,15 @@ function prismSolid(view: View, key: string, ringsOnPlan: readonly Ring[], botto
   return [{ key, rings, spans, bottom, top, drawn }];
 }
 
-/** A door or window as the rectangle on its wall's centre line. */
+/** A door or window as the rectangle on its wall's centre line; a To ceiling window as its outline (gablewin.14). */
 function openingShape(view: View, o: Opening3d): Primitive[] {
   const { beyondPartWidth, beyondWall, door, glass } = view.ink;
-  const quad: Point3[] = [{ ...o.start, z: o.bottom }, { ...o.end, z: o.bottom }, { ...o.end, z: o.top }, { ...o.start, z: o.top }];
+  const top: Point3[] = o.head ? [...o.head].reverse() : [{ ...o.end, z: o.top }, { ...o.start, z: o.top }];
+  const ring: Point3[] = [{ ...o.start, z: o.bottom }, { ...o.end, z: o.bottom }, ...top];
+  const quad = ring.filter((p, i) => {
+    const q = ring[(i + 1) % ring.length] ?? p;
+    return Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) > EPS;
+  });
   return [...flatten(view, quad).flatMap((f) => outlinedShape(f.points, o.glass ? glass : door, beyondWall, beyondPartWidth)), ...dressingShapes(view, o)];
 }
 
@@ -131,33 +136,36 @@ function facesViewer(view: View, face: Face3d): boolean {
   return n.x * view.frame.seen.x + n.y * view.frame.seen.y < -EPS;
 }
 
-/** A stair or a plant as one unit: its faces, clipped, flat and far first. */
-function stairSolid(view: View, item: PieceItem, faces: readonly Face3d[]): BeyondSolid[] {
-  const rings = inStrip(view, [item.ring]);
+/** A stair, a plant or a roof's member as one unit (rafters.04): its faces, clipped, flat and far first. */
+function facesSolid(view: View, key: string, ring: Ring, faces: readonly Face3d[]): BeyondSolid[] {
+  const rings = inStrip(view, [ring]);
   const spans = spansOf(rings);
   if (spans.length === 0) return [];
   const flats = faces.flatMap((f) => flatten(view, f.points)).sort((a, b) => b.depth - a.depth);
   const zs = flats.flatMap((f) => f.points.map((p) => p.y));
   const { beyond, beyondPart, beyondPartWidth } = view.ink;
-  return [{ key: itemKey(item), rings, spans, bottom: Math.min(...zs), top: Math.max(...zs), drawn: flats.flatMap((f) => outlinedShape(f.points, beyond, beyondPart, beyondPartWidth)) }];
+  return [{ key, rings, spans, bottom: Math.min(...zs), top: Math.max(...zs), drawn: flats.flatMap((f) => outlinedShape(f.points, beyond, beyondPart, beyondPartWidth)) }];
 }
 
 function pieceSolids(view: View, item: PieceItem): BeyondSolid[] {
   const owner = itemKey(item);
   const own = stairFaces(owner, item, STYLE_3D.stair, STYLE_3D.glass) ?? ownFaces(owner, item, STYLE_3D); // a stair's, a plant's or a clock's own faces
-  if (own !== null) return stairSolid(view, item, own);
+  if (own !== null) return facesSolid(view, itemKey(item), item.ring, own);
   const { beyond, beyondPanel, beyondPanelWidth, beyondPart, beyondPartWidth } = view.ink;
   return partSolids(owner, item, STYLE_3D).flatMap((part) => prismSolid(view, part.key, [part.ring], part.bottom, part.top, beyondPart, beyondPartWidth, () =>
     part.panels.filter((f) => facesViewer(view, f)).flatMap((f) => flatten(view, f.points)).flatMap((f) => outlinedShape(f.points, beyond, beyondPanel, beyondPanelWidth))));
 }
 
+/** A unit drawn from its own faces, not an item: a roof's member (rafters.04). */
+export type FacesUnit = { key: string; ring: Ring; faces: readonly Face3d[] };
+
 /** Everything past the plane within the depth, in no order. */
-export function beyondSolids(frame: SectionFrame, depth: number | null, items: readonly Item3d[], style: PlanStyle, roof: readonly SectionPlane[] | null = null, zoom?: number): BeyondSolid[] {
+export function beyondSolids(frame: SectionFrame, depth: number | null, items: readonly Item3d[], style: PlanStyle, roof: readonly SectionPlane[] | null = null, zoom?: number, units: readonly FacesUnit[] = [], raised: readonly SectionRaised[] = []): BeyondSolid[] {
   // A wall's pattern shows where it isn't too fine at the drawing's scale, as on the plan (finishes.16, surfaces step 13).
   // A style without floor finishes (look's, finishes.10) still paints walls, its patterns to 4 drawing units, the screen's.
   const minSpacing = zoom === undefined ? MIN_SPACING_3D : (style.finish?.minSpacing ?? 4) / zoom;
-  const view: View = { frame, sides: stripSides(frame, depth), ink: style.section, roof, minSpacing };
-  return items.flatMap((item): BeyondSolid[] => {
+  const view: View = { frame, sides: stripSides(frame, depth), ink: style.section, roof, raised, minSpacing };
+  return [...units.flatMap((u) => facesSolid(view, u.key, u.ring, u.faces)), ...items.flatMap((item): BeyondSolid[] => {
     switch (item.item) {
       case "wall": return wallSolids(view, item);
       case "deck": return deckSolids(view, item);
@@ -166,9 +174,9 @@ export function beyondSolids(frame: SectionFrame, depth: number | null, items: r
       case "guard": return guardSolids(view, item);
       default: return assertNever(item);
     }
-  });
+  })];
 }
 
 /** What lies past the cut as a picture in metres: x along the line, y up, far to near. */
-export const sectionBeyond = (frame: SectionFrame, depth: number | null, items: readonly Item3d[], style: PlanStyle, roof: readonly SectionPlane[] | null = null, zoom?: number): Primitive[] =>
-  farToNear(beyondSolids(frame, depth, items, style, roof, zoom)).order.flatMap((s) => s.drawn);
+export const sectionBeyond = (frame: SectionFrame, depth: number | null, items: readonly Item3d[], style: PlanStyle, roof: readonly SectionPlane[] | null = null, zoom?: number, units: readonly FacesUnit[] = [], raised: readonly SectionRaised[] = []): Primitive[] =>
+  farToNear(beyondSolids(frame, depth, items, style, roof, zoom, units, raised)).order.flatMap((s) => s.drawn);

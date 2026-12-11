@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { placementCentre, type Command, type Document, type EntityRef } from "@fm/domain";
-import { cabinDoc, roomDoc, withCommands } from "./builders";
+import { cabinDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { shellWith } from "./kit";
 
 // What's under the pointer (AC-06, riser.20): the right button, or a Ctrl-click, lists what the viewed level can select
 // there. Hover marks a row, a click selects it, Esc or a press elsewhere closes it. It never starts during a gesture.
 
 const LOFT = "loft/k0";
 const box = (opId: string, x: number, y: number, w = 1, d = 1): Command => ({ type: "placeObject", opId, state: "s0", object: { kind: "block", size: { w, d, h: 0.5 } }, at: { x, y }, rotation: 0, deck: null });
-const shellWith = (...cmds: Command[]): FakeShell => FakeShell.withDocument(withCommands(roomDoc(), ...cmds));
 const centre = (d: Document, id: string): { x: number; y: number } => {
   const p = d.placements[id];
   const c = p ? placementCentre(d, p) : null;

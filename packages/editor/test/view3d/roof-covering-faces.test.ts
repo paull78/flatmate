@@ -1,27 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { CEILING_ID, motifDefaults, type Ceiling, type Document, type Finish } from "@fm/domain";
+import { motifDefaults, type Document, type Finish } from "@fm/domain";
 import { roofFaces } from "../../src/view3d/roof-faces";
 import { STYLE_3D, finishShades } from "../../src/view3d/style";
 import type { Face3d } from "../../src/view3d/types";
-import { roomDoc } from "../builders";
 import { normal } from "./visible";
+import { roofed } from "../kit";
 
-// The roof's covering in 3D (surfaces step 12, AC-06): the slab's top and edges in the covering, its pattern laid from
+// The roof's covering in 3D (AC-06): the slab's top and edges in the covering, its pattern laid from
 // the eave along it and up the slope; the underside stays slate. roomDoc's box is 6.2 × 4.2 with a 0.30 m overhang.
 
-const roofed = (c: Omit<Ceiling, "id">): Document => ({ ...roomDoc(), ceilings: { [CEILING_ID]: { id: CEILING_ID, ...c } } });
 const gable = (covering?: Finish): Document => roofed({ height: 2.3, shape: "gable", pitch: 35, falls: "-y", overhang: 0.3, ...(covering ? { covering } : {}) });
 const tops = (faces: readonly Face3d[]) => faces.filter((f) => f.outline !== false && normal(f.points).z > 0.5);
 const unders = (faces: readonly Face3d[]) => faces.filter((f) => normal(f.points).z < -0.5);
 
-describe("the roof's covering in 3D (step 12)", () => {
+describe("the roof's covering in 3D", () => {
   it("standing seam on a gable: the tops in its colour, seams running down each slope 0.45 apart", () => {
     const seam = motifDefaults("standingSeam");
     const faces = roofFaces(gable(seam), STYLE_3D, true);
     const top = tops(faces);
     expect(top).toHaveLength(2);
     for (const f of top) expect(f.color).toBe(seam.colour);
-    const lines = top.flatMap((f) => f.lines ?? []);
+    // The ridge's line is the crease's, in the shaded colour, not a seam (attic.57).
+    const lines = top.flatMap((f) => f.lines ?? []).filter((l) => l.color !== finishShades(seam.colour).shaded);
     expect(lines.length).toBeGreaterThan(10);
     // Falling toward ±y, each seam runs straight down its slope: constant x along the line.
     for (const l of lines) expect(Math.abs(l.a.x - l.b.x)).toBeLessThan(1e-6);

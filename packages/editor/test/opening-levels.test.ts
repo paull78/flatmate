@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Document } from "@fm/domain";
 import { FakeShell } from "./fake-shell";
-import { LOFT_ROOM_LOFT, loftRoomDoc, wallBetween, withCommands } from "./builders";
+import { LOFT_ROOM_LOFT, loftRoomDoc, withCommands } from "./builders";
+import { north } from "./kit";
 
-// Picking openings at a level (sills step 08, AC-11; sills.12): an opening is selectable at every level that draws it,
+// Picking openings at a level (AC-11; sills.12): an opening is selectable at every level that draws it,
 // crossed by the cut or dashed above it; the shell's walls and joints stay unselectable from a loft. loftRoomDoc: the
 // 6 × 4 shell (north wall at y 4, faces 3.9 and 4.1) under 3.05; the loft at 2.15 (cut 2.60) over x 1.3–3.7, y 1.4–3.8.
 // On the north wall, a window 2.40–2.90 at x 2.0–3.0 (the loft's cut crosses it) and one 0.90–2.10 at x 4.5–5.5.
 
-const north = (doc: Document): string => wallBetween(doc, { x: 6, y: 4 }, { x: 0, y: 4 });
 function room(): Document {
   const doc = loftRoomDoc();
   const wall = north(doc);
@@ -25,7 +25,7 @@ const atLoft = (): FakeShell => {
   return shell;
 };
 
-describe("picking openings at a level (sills step 08)", () => {
+describe("picking openings at a level", () => {
   it("at the loft, the window its cut crosses is picked, shown in Properties and deleted", () => {
     const shell = atLoft();
     shell.click({ x: 2.5, y: 4 });

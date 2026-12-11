@@ -16,6 +16,7 @@ test("each seeded sample opens", async ({ page }) => {
   const names: Record<string, string> = {
     "studio-20ft": "20 ft studio", "two-lofts-28ft": "28 ft two lofts", "gooseneck-30ft": "30 ft gooseneck",
     "notched-cottage": "Notched cottage", "tokyo-loft": "Tokyo loft",
+    "attic-home": "Attic home", "tree-house": "Tree house",
   };
   for (const slug of SEEDED_SLUGS) {
     await page.goto(`${DEMO_URL}?sample=${slug}`);
@@ -54,7 +55,7 @@ for (const size of [{ width: 1280, height: 800 }, { width: 900, height: 600 }]) 
   });
 }
 
-// The demo line ends with the demo's version, linked to GitHub (siteversion.03; siteversion step 02, AC-01).
+// The demo line ends with the demo's version, linked to GitHub (siteversion.03, AC-01).
 test("the demo line shows the demo's version", async ({ page }) => {
   await page.goto(`${DEMO_URL}?sample=studio-20ft`);
   const version = page.getByTestId("demo-line").getByTestId("demo-version");

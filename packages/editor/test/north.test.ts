@@ -5,7 +5,9 @@ import { MARGIN_MM, columnMm } from "../src/export/paper";
 import { sheetPages, type SheetPage } from "../src/export/sheet";
 import type { Primitive } from "../src/view/scene-types";
 import { roomDoc, withCommands } from "./builders";
-import { FakeHost, FakeShell } from "./fake-shell";
+import { FakeShell } from "./fake-shell";
+import { pageStrings } from "./scene-readers";
+import { datedHost } from "./kit";
 
 // The project's north (sheetset.15, .18; AC-10): degrees clockwise from up on the plan, drawn beside the scale bar.
 //
@@ -18,18 +20,12 @@ const nightAndCompare: Command[] = [
   { type: "addSheet", opId: "c", after: null, kind: "compare", title: "Compare", drawings: [{ layout: "s0", deck: null }, { layout: "n/s0", deck: null }] },
 ];
 
-function host(): FakeHost {
-  const h = new FakeHost();
-  h.today = () => "2026-10-13";
-  return h;
-}
-const pages = (doc: Document): SheetPage[] => sheetPages(doc, { projectName: "Flat", paper: "A4", scale: 50, host: host(), finishes: true }).pages;
+const pages = (doc: Document): SheetPage[] => sheetPages(doc, { projectName: "Flat", paper: "A4", scale: 50, host: datedHost(), finishes: true }).pages;
 const firstPage = (doc: Document): SheetPage => {
   const [page] = pages(doc);
   if (!page) throw new Error("no page");
   return page;
 };
-const texts = (page: SheetPage): string[] => page.primitives.flatMap((p) => (p.kind === "text" ? [p.text] : []));
 /** What's in the title block column: plan arcs and polygons are all left of it. */
 const inColumn = (page: SheetPage): Primitive[] => {
   const left = page.widthMm - MARGIN_MM - columnMm("A4");
@@ -73,7 +69,7 @@ describe("north on the page (AC-10)", () => {
   it("unset: no arrow, no \"N\" in the page", () => {
     const page = firstPage(roomDoc());
     expect(page.primitives.length).toBeGreaterThan(0);
-    expect(texts(page)).not.toContain("N");
+    expect(pageStrings(page)).not.toContain("N");
     expect(inColumn(page).filter((p) => p.kind === "arc" || (p.kind === "polygon" && p.points.length === 3))).toEqual([]);
     expect(sheetSetNorth(roomDoc())).toBeNull();
   });
@@ -100,8 +96,8 @@ describe("north on the page (AC-10)", () => {
     const report: Command = { type: "addSheet", opId: "r", after: null, kind: "report", title: "Report", drawings: [], text: "Words" };
     const all = pages(withCommands(roomDoc(), report, north("45")));
     expect(all).toHaveLength(2);
-    expect(texts(all[0] ?? firstPage(roomDoc()))).toContain("N");
-    expect(texts(all[1] ?? firstPage(roomDoc()))).not.toContain("N");
+    expect(pageStrings(all[0] ?? firstPage(roomDoc()))).toContain("N");
+    expect(pageStrings(all[1] ?? firstPage(roomDoc()))).not.toContain("N");
     expect(all[1]?.primitives.some((p) => p.kind === "polygon" && p.points.length === 3)).toBe(false);
   });
 
@@ -117,7 +113,7 @@ describe("north on the page (AC-10)", () => {
   it("the bar's end label never reaches the N, on any paper at any scale, with the N on the bar's side", () => {
     for (const paper of PAPER_NAMES) {
       for (const scale of SHEET_SCALES) {
-        const [page] = sheetPages(withCommands(roomDoc(), north("270")), { projectName: "Flat", paper, scale, host: host(), finishes: true }).pages;
+        const [page] = sheetPages(withCommands(roomDoc(), north("270")), { projectName: "Flat", paper, scale, host: datedHost(), finishes: true }).pages;
         const end = page?.primitives.find((p) => p.kind === "text" && /^[\d.]+ m$/.test(p.text));
         const n = page?.primitives.find((p) => p.kind === "text" && p.text === "N");
         if (end?.kind !== "text" || n?.kind !== "text") throw new Error("no bar or N");
@@ -185,7 +181,7 @@ describe("setting north (AC-10)", () => {
 
   it("is never printed as a field in the title block", () => {
     const page = firstPage(withCommands(roomDoc(), north("45")));
-    expect(texts(page).some((t) => /north/i.test(t) || t === "45")).toBe(false);
+    expect(pageStrings(page).some((t) => /north/i.test(t) || t === "45")).toBe(false);
     expect(PROJECT_FIELDS.map((f) => f.key)).not.toContain("north");
   });
 });

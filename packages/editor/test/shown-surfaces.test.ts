@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { collisionMessage, emptyDocument, rectangleRoom, zones } from "@fm/domain";
 import { roomSizeText } from "../src/view/tags";
-import type { ViewModel } from "../src/view/view-model";
 import { withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { fields } from "./scene-readers";
 
 // 2.675 m reads "2.68" on every surface (cleanup.13, AC-15). toFixed(2) reads the stored 2.67499… as "2.67". The level
 // strip's chip is pinned in level-rows.test.ts ("Cut +2.68").
-
-const fields = (vm: ViewModel) => ("fields" in vm.properties ? vm.properties.fields : []);
 
 describe("2.675 m reads 2.68 (AC-15)", () => {
   it("in Properties: a joint at x 2.675", () => {

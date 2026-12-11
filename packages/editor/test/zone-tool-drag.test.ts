@@ -1,21 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { execute, unwrap, type Command, type Document } from "@fm/domain";
+import type { Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { REST_TIMER } from "../src/plate";
 import { COLORS } from "../src/view/colors";
 import { handles } from "../src/view/handles";
 import type { Primitive } from "../src/view/scene-types";
-import { roomDoc } from "./builders";
+import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
 
-// The Zone tool's drag (areas step 05, areas.06, .15, AC-05, AC-07): a drag of at least 0.30 m both ways draws a named
+// The Zone tool's drag (areas.06, .15, AC-05, AC-07): a drag of at least 0.30 m both ways draws a named
 // area with the Deck tool's snapping, red with its reason where refused; anything smaller is a click. roomDoc: a 6 × 4
 // room of 0.20 m walls, faces x 0.1–5.9, y 0.1–3.9.
 
 type Segment = Extract<Primitive, { kind: "segment" }>;
 const overlays = (shell: FakeShell): Segment[] =>
   (shell.scene().layers.find((l) => l.name === "overlays")?.primitives ?? []).flatMap((p) => (p.kind === "segment" ? [p] : []));
-const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const areas = (shell: FakeShell) => Object.values(shell.doc().areas).map(({ id: _id, ...a }) => a);
 
 function zone(doc: Document = roomDoc()): FakeShell {
@@ -101,7 +100,7 @@ describe("the Zone tool's drag (AC-05)", () => {
 });
 
 describe("refused drags (AC-07)", () => {
-  const withKitchen = (): Document => run(roomDoc(), { type: "addArea", opId: "k", at: { x: 1.1, y: 2 }, w: 2, d: 3.8, name: "Kitchen" });
+  const withKitchen = (): Document => withCommands(roomDoc(), { type: "addArea", opId: "k", at: { x: 1.1, y: 2 }, w: 2, d: 3.8, name: "Kitchen" });
 
   it("a drag into another area previews red, says Overlaps Kitchen at the pointer after a rest, and adds nothing", () => {
     const shell = zone(withKitchen());

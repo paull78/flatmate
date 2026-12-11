@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 /** Phrases whose numbers are prose, not rules, each with why. */
 const PROSE: readonly [RegExp, string][] = [
-  [/\b(?:2\.5|[23])[dD]\b/g, "2D, 2.5D (what Flatmate is, mcp step 11), 3D and the view name 3d"],
+  [/\b(?:2\.5|[23])[dD]\b/g, "2D, 2.5D (what Flatmate is), 3D and the view name 3d"],
   [/\b\d+\.\d+\.\d+\b/g, "the server's version string (semver)"],
   [/\(0\.00\)/g, "the floor's height, the origin of every range"],
   [/(?:rotation|at|default) 0(?![.\d])/g, "rotation zero, the reference direction"],

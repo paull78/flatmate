@@ -4,6 +4,7 @@ import type { Point } from "@fm/protocol";
 import { deckLabelsLayer, decksLayer, overheadsLayer } from "./decks-layer";
 import { roofEdge, roofLines } from "./roof-layer";
 import { dimensionLine } from "./dimension-layout";
+import { headroomLayer } from "./headroom-layer";
 import { dimensionsLayer } from "./dimensions-layer";
 import { floorsLayer } from "./finishes-layer";
 import { piecesStyle } from "./floor-look";
@@ -20,7 +21,7 @@ export { CANVAS_STYLE, LOOK_STYLE, PRESENTATION_STYLE, presentationStyle, type P
 
 /**
  * The picture of a document in a layout (export.01, arch-review L1): its floors, ghost walls, decks, objects, overhead
- * lines, walls, openings, deck labels, tags, dimensions and section marks, drawn from the document alone with a style. `zoom` is drawing
+ * lines, walls, openings, headroom lines, deck labels, tags, dimensions and section marks, drawn from the document alone with a style. `zoom` is drawing
  * units per metre: screen pixels on the canvas, paper millimetres in an export (1000 / scale). The canvas Scene takes
  * these layers from the same builders, so canvas and paper cannot drift.
  */
@@ -33,6 +34,7 @@ export type PlanPicture = {
   overheads: readonly Primitive[]; // over the pieces: drafting draws overhead lines on top
   walls: readonly Primitive[];
   openings: readonly Primitive[];
+  headroom: readonly Primitive[]; // the 1.50 and 2.00 m lines (attic.25), at every level: over the walls and openings, under the roof's lines and the labels
   roof: readonly Primitive[]; // the roof's overhead lines (roofs.11), over the walls and openings so a door never cuts an arrow; a card leaves it out
   deckLabels: readonly Primitive[]; // over the walls, so a partition under a loft never hides its label
   tags: readonly Primitive[];
@@ -56,8 +58,9 @@ export function planPicture(doc: Document, view: PlanView, style: PlanStyle, zoo
     deckFloors: deckFloors(doc, view, style, zoom, finishes), // decks the level owns (deck-floors.06)
     decks: decksLayer(doc, view.level, style, NONE, deckFloorIds(doc, view, style, finishes)),
     objects: objectsLayer(doc, view, piecesStyle(doc, style, finishes), NONE, zoom),
-    overheads: overheadsLayer(doc, view.level, style, NONE, null),
+    overheads: overheadsLayer(doc, view.level, style, NONE, null, view.layout),
     roof: roofLines(doc, style),
+    headroom: headroomLayer(doc, view.level, style),
     walls: wallsLayer(doc, view.level, style, NONE, null, NONE, null),
     openings: openingsLayer(doc, view.level, style, NONE, finishes, spanVisible(doc, style, zoom), openingsDetailed(style, zoom)),
     deckLabels: deckLabelsLayer(doc, view.level, style, zoom),
@@ -69,7 +72,7 @@ export function planPicture(doc: Document, view: PlanView, style: PlanStyle, zoo
 
 /** The picture's primitives in drawing order, as the canvas layers stack them. */
 export function pictureLayers(p: PlanPicture): Primitive[] {
-  return [...p.floors, ...p.ghosts, ...p.deckFloors, ...p.decks, ...p.objects, ...p.overheads, ...p.walls, ...p.openings, ...p.roof, ...p.deckLabels, ...p.tags, ...p.dimensions, ...p.marks];
+  return [...p.floors, ...p.ghosts, ...p.deckFloors, ...p.decks, ...p.objects, ...p.overheads, ...p.walls, ...p.openings, ...p.headroom, ...p.roof, ...p.deckLabels, ...p.tags, ...p.dimensions, ...p.marks];
 }
 
 const BOUNDS_MARGIN_M = 0.5;
@@ -114,7 +117,7 @@ export function drawnBounds(doc: Document, layout: string | null, level: Level =
   for (const [id, quad] of footprints(doc)) if (doc.placements[id]?.state === layout && shownAt(doc, id, level)) points.push(...quad);
   points.push(...swingPoints(doc, level));
   if (isFloor(level)) points.push(...labelPoints(doc), ...dimensionPointsOf(doc));
-  points.push(...roofEdge(doc)); // the roof's overhang at every level (roofs.11)
+  points.push(...roofEdge(doc)); // the roof's outline at every level (roofs.11): the box plus the overhang, cut along eaves and hipped ends
   return boundsOf(points);
 }
 

@@ -5,7 +5,7 @@ import { PALETTE } from "../src/view/palette";
 import { searchPalette } from "../src/view/palette-search";
 import type { Primitive } from "../src/view/scene-types";
 
-// The hung pieces' and the coat stand's plan symbols, palette cards and aliases (hangings step 02, AC-01, AC-03):
+// The hung pieces' and the coat stand's plan symbols, palette cards and aliases (AC-01, AC-03):
 // inside the footprint at every preset, a detail beyond the outline, in Basic and Storage, found by quick add.
 
 const NEW = ["picture", "mirror", "clock", "wallTv", "pegboard", "coatHooks", "coatStand"] as const;
@@ -19,7 +19,7 @@ const points = (p: Primitive): P[] => {
   }
 };
 
-describe("the new kinds' symbols (step 02, AC-03)", () => {
+describe("the new kinds' symbols (AC-03)", () => {
   it("draw inside the footprint, with a detail beyond the outline, at every preset", () => {
     for (const id of NEW) {
       for (const p of kindOf(id)?.presets ?? []) {
@@ -46,7 +46,7 @@ describe("the new kinds' symbols (step 02, AC-03)", () => {
   });
 });
 
-describe("the palette and quick add (step 02, AC-01)", () => {
+describe("the palette and quick add (AC-01)", () => {
   it("Basic holds Picture, Mirror and Clock; Storage the Wall TV, Pegboard, Coat hooks and Coat stand", () => {
     const group = (name: string) => PALETTE.find((g) => g.group === name)?.cards.map((c) => c.kind) ?? [];
     for (const id of ["picture", "mirror", "clock"]) expect(group("Basic"), id).toContain(id);

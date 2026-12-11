@@ -60,7 +60,7 @@ A room's free floor subtracts each piece's area, so a tucked seat and its table 
 
 ### Warnings
 
-A seat never blocks a use zone of a piece you sit at, tucked or not. It blocks other pieces' zones and warns in a door swing like any piece. Zones are in [furniture.md](furniture.md), warnings in [warnings.md](warnings.md).
+A seat never blocks a use zone of a piece you sit at, tucked or not. It blocks other pieces' zones and warns in a door swing like any piece. Zones are in [furniture-use.md](furniture-use.md#use-zones), warnings in [warnings.md](warnings.md).
 
 ### Drawing and picking
 
@@ -188,7 +188,7 @@ The full list and reply format are in [mcp.md](mcp.md).
 | Tool | Takes | Does |
 |---|---|---|
 | `place_object`, `move_object` | as for any piece | accept a tucked seat by the tuck rule; no snap, so the position and rotation given must already fit |
-| `set_chairs` | `object`, `round` | turns Round chairs on or off through `setOption`; refused for a kind that does not list it |
+| `set_options` | `object`, `roundChairs` (and `computer`, `opensInto` for other kinds) | turns Round chairs on or off through `setOption`; refused for a kind that does not list it |
 | `break_apart` | `object` | Break apart, as one edit; refused for any other piece |
 | `place_set` | `set`, `layout`, `centre`, `rotation` (default 0) | places a set with its overall box centred on `centre`, with no snapping, all or none |
 

@@ -1,33 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import { incidentWalls } from "../src/graph";
 import type { Document } from "../src/model";
 import { zones } from "../src/queries/zones";
-import { docOf, rectDoc } from "./helpers";
+import { docOf, rectDoc, refusal, run, wallRow } from "./helpers";
 import { kinkedHouseDoc } from "./fixtures/kinked-house";
 
-// connectJoint (straight.06, .18, step 13): a joint dropped on a joint merges into it, on a wall's body splits it and
+// connectJoint (straight.06, .18): a joint dropped on a joint merges into it, on a wall's body splits it and
 // joins; anywhere else it is a plain move. Explicit refusals; dimensions on the dropped joint re-pointed.
 
 const connect = (jointId: string, x: number, y: number, opId = "c"): Command => ({ type: "connectJoint", opId, jointId, to: { x, y } });
-
-function run(doc: Document, cmd: Command): Document {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-}
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 
 /** The 6 × 4 room plus a free wall inside it from (1, 1) to (3, 1), its end F loose. */
 const withFree = (): Document => {
   const doc = rectDoc(0, 0, 6, 4);
   doc.joints.E = { id: "E", x: 1, y: 1 };
   doc.joints.F = { id: "F", x: 3, y: 1 };
-  doc.walls.FW = { id: "FW", a: "E", b: "F", thickness: 0.2, top: "ceiling", base: "floor", column: false };
+  doc.walls.FW = wallRow("FW", "E", "F");
   return doc;
 };
 
@@ -55,7 +44,7 @@ describe("connectJoint", () => {
   it("refuses a drop that would make two walls between the same joints", () => {
     const doc = rectDoc(0, 0, 6, 4);
     doc.joints.F = { id: "F", x: 3, y: 2 };
-    doc.walls.FW = { id: "FW", a: "J1", b: "F", thickness: 0.2, top: "ceiling", base: "floor", column: false };
+    doc.walls.FW = wallRow("FW", "J1", "F");
     expect(refusal(doc, connect("F", 6, 0))).toBe("Walls can't overlap"); // onto J2: W1 already runs J1 → J2
   });
 
@@ -66,7 +55,7 @@ describe("connectJoint", () => {
     if (!cj) throw new Error("no column joint");
     base.joints.F = { id: "F", x: 1, y: 3 };
     base.joints.G = { id: "G", x: 1, y: 3.5 };
-    base.walls.FW = { id: "FW", a: "G", b: "F", thickness: 0.2, top: "ceiling", base: "floor", column: false };
+    base.walls.FW = wallRow("FW", "G", "F");
     expect(refusal(base, connect("F", cj.x + 0.0005, cj.y))).toMatch(/Column k\/w0/);
   });
 

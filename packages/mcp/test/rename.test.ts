@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { EditorSession } from "../src/session";
 import { TOOL_NAMES } from "../src/server";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer } from "./harness";
+import { TestServer, ok } from "./harness";
 
-// What a person can do, Claude can (mcp step 08, AC-13, AC-14, mcp.07): one rename for a room label, a layout or a
+// What a person can do, Claude can (AC-13, AC-14, mcp.07): one rename for a room label, a layout or a
 // piece; delete takes a layout, on its own.
 
 const sessions: EditorSession[] = [];
@@ -19,10 +19,6 @@ type Listing = {
   decks: { id: string }[];
 };
 
-function ok(r: Reply): string {
-  expect(r.isError, r.text).toBe(false);
-  return r.text;
-}
 const listing = async (tools: DrawingTools): Promise<Listing> => JSON.parse(ok(await tools.getDrawing({})));
 const resultOf = (r: Reply): Record<string, unknown> => JSON.parse(ok(r)).result ?? {};
 
@@ -35,7 +31,7 @@ async function flat(): Promise<{ tools: DrawingTools; day: string; night: string
   ok(await tools.createProject({ name: "Rename" }));
   ok(await tools.drawRoom({ corner: { x: 0, y: 0 }, width: 6, depth: 4 }));
   ok(await tools.labelRoom({ point: { x: 3, y: 2 }, name: "Room" }));
-  const night = (resultOf(await tools.addLayout({ name: "Night" })).layout as { id: string }).id;
+  const night = String(resultOf(await tools.addLayout({ name: "Night" })).layout);
   const day = (await listing(tools)).layouts[0]?.id ?? "";
   const sofa = String(resultOf(await tools.placeObject({ layout: day, kind: "sofa", centre: { x: 3, y: 3.45 } })).object);
   const chair = String(resultOf(await tools.placeObject({ layout: night, kind: "chair", centre: { x: 1, y: 1 } })).object);
@@ -74,7 +70,7 @@ describe("rename (AC-13)", () => {
   it("rename replaces rename_room, and the tool count stays", () => {
     expect(TOOL_NAMES).toContain("rename");
     expect(TOOL_NAMES).not.toContain("rename_room");
-    expect(TOOL_NAMES).toHaveLength(56);
+    expect(TOOL_NAMES).toHaveLength(58);
   });
 });
 

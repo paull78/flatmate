@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deckView, emptyDocument, levelOf, pointInPolygon, rectangleRoom, wallOutlines, type Command, type Document } from "@fm/domain";
+import { planView } from "../src/levels";
 import type { Point } from "@fm/protocol";
 import { COLORS } from "../src/view/colors";
 import { deckLabelsLayer, decksLayer, overheadsLayer } from "../src/view/decks-layer";
@@ -11,6 +12,7 @@ import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
 import { floorView } from "../src/view/plan-view";
 import { textWidth } from "../src/view/fonts";
+import { segments, polygons, widthPx } from "./scene-readers";
 
 // The decks layer (spec "The plan", decks.07, .19; AC-08): every deck classified by the cut like walls and pieces.
 // Below it a tinted fill and a solid outline, above it a dashed outline and no fill, crossing it the fill and an outline
@@ -38,7 +40,7 @@ const ZOOM = 80; // drawing units per metre
  */
 const drawn = (doc: Document, style: PlanStyle = CANVAS_STYLE, selected = NONE, zoom = ZOOM): Primitive[] => [
   ...decksLayer(doc, floorView(doc, null).level, style, selected, ""),
-  ...overheadsLayer(doc, floorView(doc, null).level, style, selected, null),
+  ...overheadsLayer(doc, floorView(doc, null).level, style, selected, null, null),
   ...deckLabelsLayer(doc, floorView(doc, null).level, style, zoom).filter((p) => p.kind === "text"),
 ];
 /**
@@ -58,13 +60,9 @@ const near = (ps: readonly Primitive[], x0: number, x1: number, y0: number, y1: 
     const pts = p.kind === "polygon" ? p.points : p.kind === "segment" ? [p.a, p.b] : p.kind === "text" ? [p.at] : [];
     return pts.length > 0 && pts.every((q) => q.x >= x0 - 1e-6 && q.x <= x1 + 1e-6 && q.y >= y0 - 1e-6 && q.y <= y1 + 1e-6);
   });
-type Segment = Extract<Primitive, { kind: "segment" }>;
-const segments = (ps: readonly Primitive[]): Segment[] => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
-const polygons = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "polygon" ? [p] : []));
 const texts = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "text" ? [p] : []));
 /** The labels' title lines, without the area line each deck's label adds under its title (areas.10). */
 const titles = (ps: readonly Primitive[]) => texts(ps).filter((t) => !t.text.endsWith(" m²"));
-const px = (s: Segment): number => ("px" in s.width ? s.width.px : NaN);
 const platform = (ps: readonly Primitive[]) => near(ps, 0.5, 2.5, 0.5, 1.9);
 const loft = (ps: readonly Primitive[]) => near(ps, 3.5, 5.5, 2.1, 3.5);
 const step = (ps: readonly Primitive[]) => near(ps, 0.5, 2.5, 2.3, 3.7);
@@ -80,7 +78,7 @@ describe("the decks layer (AC-08)", () => {
     for (const s of edges) {
       expect(s.dash).toBeUndefined();
       expect(s.color).toBe(CANVAS_STYLE.deck.line.color);
-      expect(px(s)).toBe(CANVAS_STYLE.deck.line.width);
+      expect(widthPx(s)).toBe(CANVAS_STYLE.deck.line.width);
     }
     expect(edges.map((s) => s.a)).toEqual(ring);
     // Two corners share the smallest x (0.5): the higher one, (0.5, 1.9), is the top-left.
@@ -98,7 +96,7 @@ describe("the decks layer (AC-08)", () => {
     for (const s of edges) {
       expect(s.dash).toEqual([...CANVAS_STYLE.deck.dash]);
       expect(s.color).toBe(CANVAS_STYLE.deck.line.color);
-      expect(px(s)).toBe(CANVAS_STYLE.deck.line.width);
+      expect(widthPx(s)).toBe(CANVAS_STYLE.deck.line.width);
     }
     expect(titles(ps).map((t) => [t.text, t.at, t.align])).toEqual([["Loft +2.15", closeTo(labelPoint({ x: 4.5, y: 2.8 }, 2, 1.4, 0, -1, 1, CANVAS_STYLE.deck.label.size, ZOOM)), "left"]]);
   });
@@ -111,7 +109,7 @@ describe("the decks layer (AC-08)", () => {
     expect(edges).toHaveLength(4);
     for (const s of edges) {
       expect(s.dash).toBeUndefined();
-      expect(px(s)).toBe(CANVAS_STYLE.deck.cutLine);
+      expect(widthPx(s)).toBe(CANVAS_STYLE.deck.cutLine);
     }
     expect(titles(ps).map((t) => t.text)).toEqual(["Step +1.30"]);
   });
@@ -120,19 +118,19 @@ describe("the decks layer (AC-08)", () => {
     // Fixtures that change the answer with the ceiling: a hollow 1.18–1.30 crosses the 1.20 cut and lies above 1.10;
     // a solid 0.00–1.15 lies below 1.20 and crosses 1.10.
     const hollow = (ceiling: number) => step(drawn(decksDoc(extra(1.3, false), { type: "setCeiling", height: ceiling })));
-    expect(segments(hollow(2.5)).map((s) => [px(s), s.dash])).toEqual(Array(4).fill([CANVAS_STYLE.deck.cutLine, undefined]));
+    expect(segments(hollow(2.5)).map((s) => [widthPx(s), s.dash])).toEqual(Array(4).fill([CANVAS_STYLE.deck.cutLine, undefined]));
     expect(polygons(hollow(2.5))).toHaveLength(1);
     expect(segments(hollow(2.2)).map((s) => s.dash)).toEqual(Array(4).fill([...CANVAS_STYLE.deck.dash]));
     expect(polygons(hollow(2.2))).toEqual([]);
     const solid = (ceiling: number) => step(drawn(decksDoc(extra(1.15, true), { type: "setCeiling", height: ceiling })));
-    expect(segments(solid(2.5)).map(px)).toEqual(Array(4).fill(CANVAS_STYLE.deck.line.width));
-    expect(segments(solid(2.2)).map(px)).toEqual(Array(4).fill(CANVAS_STYLE.deck.cutLine));
+    expect(segments(solid(2.5)).map(widthPx)).toEqual(Array(4).fill(CANVAS_STYLE.deck.line.width));
+    expect(segments(solid(2.2)).map(widthPx)).toEqual(Array(4).fill(CANVAS_STYLE.deck.cutLine));
     expect(titles(solid(2.2)).map((t) => t.text)).toEqual(["Step +1.15"]);
   });
 
   it("a deck whose top sits exactly at the cut is below it; 1 cm higher, it crosses", () => {
-    expect(segments(step(drawn(decksDoc(extra(1.2, true))))).map(px)).toEqual(Array(4).fill(CANVAS_STYLE.deck.line.width));
-    expect(segments(step(drawn(decksDoc(extra(1.21, true))))).map(px)).toEqual(Array(4).fill(CANVAS_STYLE.deck.cutLine));
+    expect(segments(step(drawn(decksDoc(extra(1.2, true))))).map(widthPx)).toEqual(Array(4).fill(CANVAS_STYLE.deck.line.width));
+    expect(segments(step(drawn(decksDoc(extra(1.21, true))))).map(widthPx)).toEqual(Array(4).fill(CANVAS_STYLE.deck.cutLine));
   });
 
   it("a deck with a blank name is labelled \"Deck\", as refusals name it", () => {
@@ -215,20 +213,20 @@ describe("the decks layer (AC-08)", () => {
 
   it("the overheads layer: only the dashed outlines of decks above the cut, the selected one in blue", () => {
     const doc = decksDoc(extra(1.3, true));
-    const over = overheadsLayer(doc, floorView(doc, null).level, CANVAS_STYLE, NONE, null);
+    const over = overheadsLayer(doc, floorView(doc, null).level, CANVAS_STYLE, NONE, null, null);
     expect(over).toEqual(loft(over));
     expect(segments(over)).toHaveLength(4);
     expect(over.every((p) => p.kind === "segment" && p.dash !== undefined)).toBe(true);
-    expect(segments(overheadsLayer(doc, floorView(doc, null).level, CANVAS_STYLE, "l/k0", null)).map((s) => s.color)).toEqual(Array(4).fill(COLORS.wallSelected));
+    expect(segments(overheadsLayer(doc, floorView(doc, null).level, CANVAS_STYLE, "l/k0", null, null)).map((s) => s.color)).toEqual(Array(4).fill(COLORS.wallSelected));
     expect(segments(loft(decksLayer(doc, floorView(doc, null).level, CANVAS_STYLE, "l/k0", "")))).toEqual([]); // nor a second outline below the pieces
-    expect(overheadsLayer(roomDoc(), floorView(roomDoc(), null).level, CANVAS_STYLE, NONE, null)).toEqual([]);
+    expect(overheadsLayer(roomDoc(), floorView(roomDoc(), null).level, CANVAS_STYLE, NONE, null, null)).toEqual([]);
   });
 
   it("each style draws in its own units and inks; the tint differs from room floors and furniture", () => {
     for (const style of [CANVAS_STYLE, PRESENTATION_STYLE, LOOK_STYLE]) {
       const ps = drawn(decksDoc(), style);
       expect(polygons(ps).map((p) => p.color)).toEqual([style.deck.tint]);
-      expect(new Set(segments(ps).map(px))).toEqual(new Set([style.deck.line.width]));
+      expect(new Set(segments(ps).map(widthPx))).toEqual(new Set([style.deck.line.width]));
       expect(texts(ps).map((t) => t.size)).toEqual(Array(4).fill(style.deck.label.size)); // titles and area lines
       expect(style.deck.tint).not.toBe(style.objectFill);
     }
@@ -240,7 +238,7 @@ describe("the decks layer (AC-08)", () => {
     const doc = decksDoc();
     expect(deckLabelsLayer(doc, floorView(doc, null).level, CANVAS_STYLE, ZOOM)).toBe(deckLabelsLayer(doc, floorView(doc, null).level, CANVAS_STYLE, ZOOM));
     expect(decksLayer(doc, floorView(doc, null).level, CANVAS_STYLE, NONE, "")).toBe(decksLayer(doc, floorView(doc, null).level, CANVAS_STYLE, NONE, ""));
-    expect(overheadsLayer(doc, floorView(doc, null).level, CANVAS_STYLE, NONE, null)).toBe(overheadsLayer(doc, floorView(doc, null).level, CANVAS_STYLE, NONE, null));
+    expect(overheadsLayer(doc, floorView(doc, null).level, CANVAS_STYLE, NONE, null, null)).toBe(overheadsLayer(doc, floorView(doc, null).level, CANVAS_STYLE, NONE, null, null));
   });
 });
 
@@ -339,9 +337,10 @@ describe("the decks layer on the canvas (decks.19)", () => {
     expect(LAYER_ORDER.indexOf("overheads")).toBeLessThan(LAYER_ORDER.indexOf("walls"));
   });
 
-  it("LAYER_ORDER puts deck labels after openings and before tags", () => {
+  it("LAYER_ORDER puts deck labels after openings and the headroom lines, and before tags", () => {
     const i = LAYER_ORDER.indexOf("deckLabels");
-    expect(LAYER_ORDER[i - 1]).toBe("openings");
+    expect(LAYER_ORDER[i - 1]).toBe("headroom"); // attic.25: openings → headroom → roof (merged into deckLabels) → labels
+    expect(LAYER_ORDER[i - 2]).toBe("openings");
     expect(LAYER_ORDER[i + 1]).toBe("tags");
   });
 
@@ -350,7 +349,7 @@ describe("the decks layer on the canvas (decks.19)", () => {
     const layer = (name: "decks" | "overheads" | "deckLabels"): readonly Primitive[] => shell.scene().layers.find((l) => l.name === name)?.primitives ?? [];
     expect(layer("decks")).toBe(decksLayer(shell.doc(), floorView(shell.doc(), null).level, CANVAS_STYLE, NONE, ""));
     expect(layer("deckLabels")).toBe(deckLabelsLayer(shell.doc(), floorView(shell.doc(), null).level, CANVAS_STYLE, shell.state.camera.zoom));
-    expect(layer("overheads")).toBe(overheadsLayer(shell.doc(), floorView(shell.doc(), null).level, CANVAS_STYLE, NONE, null));
+    expect(layer("overheads")).toBe(overheadsLayer(shell.doc(), floorView(shell.doc(), null).level, CANVAS_STYLE, NONE, null, planView(shell.state)?.layout ?? null));
     shell.state = { ...shell.state, selection: [{ table: "decks", id: "p/k0" }, { table: "decks", id: "l/k0" }] };
     expect(segments(platform(layer("decks"))).map((s) => s.color)).toEqual(Array(4).fill(COLORS.wallSelected));
     expect(segments(layer("overheads")).map((s) => s.color)).toEqual(Array(4).fill(COLORS.wallSelected));

@@ -10,6 +10,7 @@ import { buildScene } from "../src/view/scene";
 import { tagObstacles } from "../src/view/tag-spot";
 import { labelledDoc, roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { ghost } from "./scene-readers";
 
 // Placing and dragging over a rug (catalog.15, .24): the ghost, the drag and the commit agree that a piece stands on a
 // rug; a rug's faces don't attract other pieces, nor do room tags keep off it. roomDoc: a 6 × 4 room, inner faces x 0.1 /
@@ -18,7 +19,6 @@ import { FakeShell } from "./fake-shell";
 const place = (opId: string, kind: string, at: Point, size?: { w: number; d: number }): Command => ({ type: "placeObject", deck: null, opId, state: "s0", object: size ? { kind, size } : { kind }, at });
 /** A 2.00 × 1.40 rug or block at x 2–4, y 1.3–2.7, 0.01 m high. */
 const sheetDoc = (kind: string): Document => withCommands(roomDoc(), place("r", kind, { x: 3, y: 2.7 }, { w: 2, d: 1.4 }), { type: "setObjectSize", objectId: "r/o0", w: 2, d: { standard: 1.4 }, h: { standard: 0.01 } });
-const ghostOf = (shell: FakeShell) => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
 const overlays = (shell: FakeShell) => buildScene(shell.state).layers.find((l) => l.name === "overlays")?.primitives ?? [];
 const reds = (shell: FakeShell) => overlays(shell).filter((p) => p.kind === "polygon" && p.color === COLORS.invalidFill);
 
@@ -27,7 +27,7 @@ describe("a piece on a rug (catalog.24)", () => {
     const shell = FakeShell.withDocument(sheetDoc("rug"));
     shell.ui({ type: "pickKind", kind: "sofa" });
     shell.moveTo({ x: 3, y: 2 });
-    expect(ghostOf(shell)).toMatchObject({ kind: "sofa", fits: true });
+    expect(ghost(shell)).toMatchObject({ kind: "sofa", fits: true });
     expect(reds(shell)).toEqual([]);
     shell.click({ x: 3, y: 2 });
     expect(Object.values(shell.doc().placements)).toHaveLength(2);
@@ -37,7 +37,7 @@ describe("a piece on a rug (catalog.24)", () => {
     const shell = FakeShell.withDocument(sheetDoc("block"));
     shell.ui({ type: "pickKind", kind: "sofa" });
     shell.moveTo({ x: 3, y: 2 });
-    expect(ghostOf(shell)).toMatchObject({ kind: "sofa", fits: false });
+    expect(ghost(shell)).toMatchObject({ kind: "sofa", fits: false });
     expect(reds(shell).length).toBeGreaterThan(0);
   });
 
@@ -106,7 +106,7 @@ describe("a rug's faces attract nothing (the plan's call, kept by test)", () => 
       const shell = FakeShell.withDocument(withCommands(sheetDoc(kind)));
       shell.ui({ type: "pickKind", kind: "armchair" });
       shell.moveTo(cursor);
-      return ghostOf(shell)?.at ?? null;
+      return ghost(shell)?.at ?? null;
     };
     // Below the sheet, where the armchair fits either way: only the guide can change x. Its left edge is pulled to the box's left edge, x 2.
     const cursor = { x: 2.47, y: 0.8 };

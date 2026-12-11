@@ -202,13 +202,13 @@ describe("buildViewModel", () => {
           id: "ceiling.preset", label: "Preset", section: "Ceiling", value: "custom", unit: null, readOnly: false, select: true,
           options: [
             { value: "tinyShed", label: "Tiny house shed" }, { value: "tinyGable", label: "Tiny house gable" }, { value: "smallShed", label: "Small home shed" },
-            { value: "smallGable", label: "Small home gable" }, { value: "custom", label: "Custom", disabled: true },
+            { value: "smallGable", label: "Small home gable" }, { value: "aFrame", label: "A-frame" }, { value: "custom", label: "Custom", disabled: true },
           ],
         },
         { id: "ceiling.shape", label: "Shape", section: "Ceiling", value: "flat", unit: null, readOnly: false, options: [{ value: "flat", label: "Flat" }, { value: "shed", label: "Shed" }, { value: "gable", label: "Gable" }] },
         { id: "ceiling.height", label: "Height", section: "Ceiling", value: "2.50", unit: "m", readOnly: false, step: 0.05 },
       ],
-      outside: expect.arrayContaining([expect.objectContaining({ id: "row:outside.finish", section: "Outside walls", value: "None" })]), // inherit step 06
+      outside: expect.arrayContaining([expect.objectContaining({ id: "row:outside.finish", section: "Outside walls", value: "None" })]), 
       trailer: null,
       sectionMarks: null,
       frames: { height: 0.46, larger: false, sectionShare: 0.56, sectionFirst: true, docked: false, side: false },
@@ -231,7 +231,7 @@ describe("buildViewModel", () => {
       { id: "toCeiling", label: "To ceiling", section: "Wall", value: "true", unit: null, readOnly: false, toggle: true },
       { id: "top", label: "Top", section: "Wall", value: "2.50", unit: "m", readOnly: true },
     ]);
-    // Then a section per side, named by what it faces: what it shows and Customize (surfaces step 04, inherit step 05).
+    // Then a section per side, named by what it faces: what it shows and Customize.
     const sides = props.fields.filter((f) => f.section !== "Wall");
     expect(sides.map((f) => f.id).sort()).toEqual(["left.customize", "left.shows", "right.customize", "right.shows"]);
     expect([...new Set(sides.map((f) => f.section))].sort()).toEqual(["Outside", "Room side"]);
@@ -275,7 +275,7 @@ describe("buildViewModel", () => {
       ["Storage", ["wardrobe", "drawers", "storageChest", "shelf", "glassCabinet", "halfGlassCabinet", "tvUnit", "cornerWardrobe", "wallTv", "pegboard", "coatHooks", "coatStand"]],
       ["Sets", ["bedAndNightstands", "sofaAndRug"]],
       ["Basic", ["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "fireplace", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]],
-      ["Stairs", ["stair", "openStair", "storageStair", "storageSteps", "winderStair", "shipsLadder", "alternatingTread", "rungLadder", "spiralStair"]],
+      ["Stairs", ["stair", "openStair", "storageStair", "storageSteps", "winderStair", "shipsLadder", "alternatingTread", "rungLadder", "spiralStair", "stairFromBelow"]],
     ]);
     const cards = palette.flatMap((g) => g.cards);
     const kinds = kindsOf(cards);
@@ -333,7 +333,7 @@ describe("buildScene: spec rules", () => {
   const colored = (ps: readonly Primitive[], color: string): Primitive[] => ps.filter((p) => "color" in p && p.color === color);
 
   it("orders the layers as spec: editor lists them", () => {
-    expect([...LAYER_ORDER]).toEqual(["grid", "ghosts", "finishes", "zoneFills", "deckFloors", "decks", "objects", "overheads", "warnings", "walls", "openings", "deckLabels", "tags", "dimensions", "marks", "annotations", "overlays", "presence"]);
+    expect([...LAYER_ORDER]).toEqual(["grid", "ghosts", "finishes", "zoneFills", "deckFloors", "decks", "objects", "overheads", "warnings", "walls", "openings", "headroom", "deckLabels", "tags", "dimensions", "marks", "annotations", "overlays", "presence"]);
   });
 
   it("draws an ok drag attempt's document normally", () => {
@@ -429,14 +429,14 @@ describe("buildScene: spec rules", () => {
     const scene = buildScene(stateWith(roomDoc(), { snap: { point: { x: 3, y: 3 }, kind: "angle", guides } }));
     const lines = colored(layer(scene, "overlays"), COLORS.snapGuide);
     expect(lines.map((p) => p.kind === "segment" && [p.a, p.b])).toEqual([[guides[0], { x: 3, y: 3 }], [guides[1], { x: 3, y: 3 }]]);
-    expect(colored(layer(scene, "overlays"), COLORS.snap).filter((p) => p.kind !== "text").map((p) => p.kind === "disc" && p.center)).toEqual([{ x: 3, y: 3 }]); // the word beside it is text (straight step 22)
+    expect(colored(layer(scene, "overlays"), COLORS.snap).filter((p) => p.kind !== "text").map((p) => p.kind === "disc" && p.center)).toEqual([{ x: 3, y: 3 }]); // the word beside it is text
   });
 
   it("draws a perpendicular snap as a right-angle mark at the foot, turned to the wall", () => {
     // Origin (2, 0) below the foot (2, 4): one leg towards the origin, one along the wall.
     const state = stateWith(roomDoc(), { snap: { point: { x: 2, y: 4 }, kind: "perpendicular", guides: [{ x: 2, y: 0 }] } });
     const r = 5 / state.camera.zoom;
-    const marks = colored(layer(buildScene(state), "overlays"), COLORS.snap).filter((p) => p.kind !== "text"); // the word beside it is text (straight step 22)
+    const marks = colored(layer(buildScene(state), "overlays"), COLORS.snap).filter((p) => p.kind !== "text"); // the word beside it is text
     expect(marks.map((p) => p.kind === "segment" && [p.a, p.b])).toEqual([
       [{ x: 2, y: 4 - r }, { x: 2 + r, y: 4 - r }],
       [{ x: 2 + r, y: 4 - r }, { x: 2 + r, y: 4 }],

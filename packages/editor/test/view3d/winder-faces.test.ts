@@ -1,21 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { STAIR_RULES, execute, stairGeometry, unwrap, winderTreads, type Command, type Document } from "@fm/domain";
+import { STAIR_RULES, stairGeometry, winderTreads, type Command, type Document } from "@fm/domain";
 import { faces3d } from "../../src/view3d/faces";
 import { handrailFaces } from "../../src/view3d/handrail-faces";
 import { placer } from "../../src/view3d/local-frame";
 import { STYLE_3D } from "../../src/view3d/style";
 import { view3dItems } from "../../src/view3d/items";
 import type { Face3d, PieceItem } from "../../src/view3d/types";
-import { roomDoc } from "../builders";
+import { roomDoc, withCommands } from "../builders";
 
 // A Winder stair in 3D (steps.04, AC-04, AC-06): three winder blocks topped by the treads' outlines at 1, 2 and 3
 // risers, then the straight blocks; "Enters from the left" mirrors them; its handrails start where the straight part
 // does. Its back edge's middle at (3, 3.8), front toward −y: 0.90 wide (x 2.55–3.45), 3.07 deep (y 0.73–3.80), 12 risers.
 
-const ok = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const winder: Command = { type: "placeObject", deck: null, opId: "w", state: "s0", object: { kind: "winderStair" }, at: { x: 3, y: 3.8 }, rotation: 0 };
 const itemOf = (doc: Document): PieceItem => {
-  const item = view3dItems(doc, "s0", null, new Set(), false).find((i): i is PieceItem => i.item === "piece");
+  const item = view3dItems(doc, "s0").find((i): i is PieceItem => i.item === "piece");
   if (!item) throw new Error("no piece");
   return item;
 };
@@ -31,7 +30,7 @@ const key = (ps: readonly { x: number; y: number }[]): string[] => ps.map((p) =>
 
 describe("a winder's faces (AC-06)", () => {
   it("three winder blocks whose tops are the treads' outlines at 1, 2 and 3 risers, then 8 straight blocks", () => {
-    const faces = faces3d(body(itemOf(ok(roomDoc(), winder))));
+    const faces = faces3d(body(itemOf(withCommands(roomDoc(), winder))));
     const world = winderTreads(0.9, false).map((ring) => ring.map((p) => ({ x: 3 + p.x, y: 3.8 - D + p.y })));
     world.forEach((ring, i) => {
       const tops = topAt(faces, (i + 1) * R);
@@ -45,14 +44,14 @@ describe("a winder's faces (AC-06)", () => {
   });
 
   it("Enters from the left mirrors the winder blocks across the stair", () => {
-    const left = ok(roomDoc(), winder, { type: "setOption", objectId: "w/o0", option: "leftEntry", on: true });
+    const left = withCommands(roomDoc(), winder, { type: "setOption", objectId: "w/o0", option: "leftEntry", on: true });
     const faces = faces3d(body(itemOf(left)));
     const mirrored = winderTreads(0.9, true).map((ring) => ring.map((p) => ({ x: 3 + p.x, y: 3.8 - D + p.y })));
     expect(topAt(faces, R).map((t) => key(t.points))).toContainEqual(key(mirrored[0] ?? []));
   });
 
   it("its handrails start where the straight part starts", () => {
-    const item = itemOf(ok(roomDoc(), winder));
+    const item = itemOf(withCommands(roomDoc(), winder));
     const g = stairGeometry(STAIR_RULES.winder, item.w, item.d, item.top - item.bottom, null);
     const rails = handrailFaces("piece/w/p0", item, STYLE_3D.stair, g, placer(item), STYLE_3D.glass);
     expect(rails.length).toBeGreaterThan(0);

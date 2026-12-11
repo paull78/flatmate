@@ -1,6 +1,7 @@
 import { columnTools } from "./column-tools";
 import { holeTools } from "./hole-tools";
 import { roofWindowTools } from "./roof-window-tools";
+import { dormerTools } from "./dormer-tools";
 import { areaTools } from "./area-tools";
 import { lookTools } from "./look-tools";
 import { objectTools } from "./object-tools";
@@ -36,5 +37,5 @@ function inTurns(session: EditorSession, tools: DrawingTools): DrawingTools {
 
 export function createTools(session: EditorSession): DrawingTools {
   const kit = createKit(session);
-  return inTurns(session, { ...shellTools(kit), ...holeTools(kit), ...roofWindowTools(kit), ...areaTools(kit), ...columnTools(kit), ...objectTools(kit), ...stairTools(kit), ...openingTools(kit), ...lookTools(kit), ...sectionTools(kit), ...sheetTools(kit) });
+  return inTurns(session, { ...shellTools(kit), ...holeTools(kit), ...roofWindowTools(kit), ...dormerTools(kit), ...areaTools(kit), ...columnTools(kit), ...objectTools(kit), ...stairTools(kit), ...openingTools(kit), ...lookTools(kit), ...sectionTools(kit), ...sheetTools(kit) });
 }

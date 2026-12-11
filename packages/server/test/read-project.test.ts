@@ -4,7 +4,7 @@ import { domainValidator } from "../src/adapters/domain-validator";
 import { createInMemoryRepository } from "../src/app/testing";
 import { setup } from "./helpers";
 
-// Reading a project's drawing without opening it (cards step 01, AC-12).
+// Reading a project's drawing without opening it (AC-12).
 
 const UNDERLAY = { id: "underlay", data: "abc" };
 const JOINT = { id: "j1", x: 1, y: 2 };

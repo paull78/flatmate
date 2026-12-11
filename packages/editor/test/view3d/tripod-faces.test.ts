@@ -3,7 +3,7 @@ import { tripodFaces } from "../../src/view3d/tripod-faces";
 import { STYLE_3D } from "../../src/view3d/style";
 import type { Face3d, PieceItem } from "../../src/view3d/types";
 
-// A tripod lamp in 3D (lights.12; lights step 14, AC-06): its drum from its parts, and three wood legs of its own faces,
+// A tripod lamp in 3D (lights.12, AC-06): its drum from its parts, and three wood legs of its own faces,
 // splayed from near its rim at the floor to under the drum, inside its round footprint and its height.
 
 function tripod(w = 0.55, h = 1.55, bottom = 0): PieceItem {

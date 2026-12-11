@@ -3,7 +3,7 @@ import { fanFaces } from "../../src/view3d/fan-faces";
 import { STYLE_3D } from "../../src/view3d/style";
 import type { Face3d, PieceItem } from "../../src/view3d/types";
 
-// A ceiling fan in 3D (lights.12; lights step 06, AC-06): its parts but the blades' disc (bowl, hub, downrod and the
+// A ceiling fan in 3D (lights.12, AC-06): its parts but the blades' disc (bowl, hub, downrod and the
 // stem), and five wood blades of its own faces, pitched, each drawn both ways, inside its round footprint and its height.
 
 function fan(w = 1.32, h = 0.4, bottom = 2.1, stemTop?: number): PieceItem {

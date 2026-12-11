@@ -10,8 +10,8 @@ import { entranceRooms } from "./livable";
 import { seeded } from "./seeded";
 
 // The samples show main's finishes and hung pieces (showcase AC-01 to AC-04), for each house in SHOWCASED: a house
-// joins the list when its seed is furnished (steps 03 to 07).
-const SHOWCASED: readonly string[] = SAMPLES.map((s) => s.name); // every sample (steps 03 to 07)
+// joins the list when its seed is furnished.
+const SHOWCASED: readonly string[] = SAMPLES.map((s) => s.name); // every sample
 
 const FLOOR_TILES = new Set(["squareTiles", "largeTiles", "mosaic", "cementTiles"]);
 const WALL_TILES = new Set(["subwayTiles", "squareTiles", "largeTiles", "mosaic"]);

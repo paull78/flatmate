@@ -9,6 +9,8 @@ import type { Primitive } from "../src/view/scene-types";
 import { roomDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeHost, FakeShell } from "./fake-shell";
+import { exportOpened, pageTexts } from "./scene-readers";
+import { projectField } from "./kit";
 
 // Studio details, the date of issue and the accent (sheetset.18, .21; AC-13): stored in the project, so every client
 // prints the same. None of them is a title block field, so a project without them prints as it did.
@@ -22,9 +24,8 @@ import { FakeHost, FakeShell } from "./fake-shell";
 //   | fields, rooms  |
 
 const CUSTOM = "#0a7d55";
-const field = (key: string, value: string): Command => ({ type: "setProjectField", key, value });
-const STUDIO: Command[] = [field("studioName", "Atelier Bruni"), field("studioAddress", "Via Roma 1, Milano"), field("studioContact", "ciao@bruni.example")];
-const accent = (value: string): Command => field("accent", value);
+const STUDIO: Command[] = [projectField("studioName", "Atelier Bruni"), projectField("studioAddress", "Via Roma 1, Milano"), projectField("studioContact", "ciao@bruni.example")];
+const accent = (value: string): Command => projectField("accent", value);
 
 function hostOn(today: string): FakeHost {
   const h = new FakeHost();
@@ -38,19 +39,13 @@ const firstPage = (doc: Document, today?: string): SheetPage => {
   return page;
 };
 type Text = Extract<Primitive, { kind: "text" }>;
-const texts = (page: SheetPage): Text[] => page.primitives.flatMap((p) => (p.kind === "text" ? [p] : []));
-const words = (page: SheetPage): string[] => texts(page).map((t) => t.text);
+const words = (page: SheetPage): string[] => pageTexts(page).map((t) => t.text);
 const columnLeft = (page: SheetPage): number => page.widthMm - MARGIN_MM - columnMm("A4");
-const inColumn = (page: SheetPage): Text[] => texts(page).filter((t) => t.at.x >= columnLeft(page));
+const inColumn = (page: SheetPage): Text[] => pageTexts(page).filter((t) => t.at.x >= columnLeft(page));
 const textOf = (page: SheetPage, text: string): Text => {
-  const found = texts(page).find((t) => t.text === text);
+  const found = pageTexts(page).find((t) => t.text === text);
   if (!found) throw new Error(`no "${text}" in ${words(page).join(" | ")}`);
   return found;
-};
-const opened = (doc: Document): FakeShell => {
-  const shell = FakeShell.withDocument(doc);
-  shell.ui({ type: "openExport" });
-  return shell;
 };
 const view = (shell: FakeShell) => {
   const v = shell.view().sheetsView;
@@ -78,7 +73,7 @@ describe("details print in the column, for all clients (AC-13)", () => {
   });
 
   it("the same document and date print the same pages, whoever saves them", () => {
-    const doc = withCommands(roomDoc(), ...STUDIO, field("issueDate", "1 May 2026"), accent(CUSTOM));
+    const doc = withCommands(roomDoc(), ...STUDIO, projectField("issueDate", "1 May 2026"), accent(CUSTOM));
     expect(pages(doc, "2026-10-13")).toEqual(pages(doc, "2031-01-01"));
   });
 
@@ -92,12 +87,12 @@ describe("details print in the column, for all clients (AC-13)", () => {
   it("no studio details: nothing above the project name, and a date of issue moves nothing", () => {
     const page = firstPage(roomDoc());
     expect(textOf(page, "Flat").at.y).toBeCloseTo(page.heightMm - MARGIN_MM - 3 - (5.5 * 1.3) / 2, 9);
-    expect(firstPage(withCommands(roomDoc(), field("issueDate", "2026-10-13")))).toEqual(page);
+    expect(firstPage(withCommands(roomDoc(), projectField("issueDate", "2026-10-13")))).toEqual(page);
   });
 
   it("a long one ends in … and stays in the column", () => {
     const long = "A studio with a very long name that goes on and on and on, past where it fits".slice(0, 80);
-    const page = firstPage(withCommands(roomDoc(), field("studioName", long), field("studioAddress", long), field("studioContact", long)));
+    const page = firstPage(withCommands(roomDoc(), projectField("studioName", long), projectField("studioAddress", long), projectField("studioContact", long)));
     const right = page.widthMm - MARGIN_MM;
     const details = inColumn(page).filter((t) => long.startsWith(t.text.replace(/…$/, "")) || long.includes(t.text.replace(/…$/, "")));
     expect(details.length).toBeGreaterThanOrEqual(3);
@@ -106,24 +101,24 @@ describe("details print in the column, for all clients (AC-13)", () => {
   });
 
   it("a column they fill takes the rooms table away and the status notes it; the page still saves", () => {
-    const fields = PROJECT_FIELDS.map((f) => field(f.key, "Field value long enough to wrap ".repeat(3).slice(0, f.maxLength)));
+    const fields = PROJECT_FIELDS.map((f) => projectField(f.key, "Field value long enough to wrap ".repeat(3).slice(0, f.maxLength)));
     const long = "Studio detail long enough to wrap over two lines, cut with an ellipsis at the end".slice(0, 80);
     const rooms: Command[] = [...Array(5).keys()].flatMap((i): Command[] => [
       ...(i > 0 ? [{ type: "addWall", opId: `d${i}`, from: { at: { x: i, y: 0 } }, to: { at: { x: i, y: 1 } } } satisfies Command] : []),
       { type: "labelZone", id: `L${i}`, at: { x: i + 0.5, y: 0.5 }, name: `R${i}`, finish: null },
     ]);
     const bare = withCommands(emptyDocument(), ...rectangleRoom({ x: 0, y: 0 }, 5, 1, "row"), ...rooms, ...fields);
-    const filled = withCommands(bare, field("studioName", long), field("studioAddress", long), field("studioContact", long));
+    const filled = withCommands(bare, projectField("studioName", long), projectField("studioAddress", long), projectField("studioContact", long));
     const set = (doc: Document) => sheetPages(doc, { projectName: "Flat", paper: "A4", scale: 50, host: hostOn("2026-10-13"), finishes: true });
     expect(set(bare).columnFull).toBe(false);
     expect(set(filled).columnFull).toBe(true);
     expect(set(filled).pages).toHaveLength(1);
-    expect(view(opened(filled)).note).toMatch(/^Title block too full for A4/);
+    expect(view(exportOpened(filled)).note).toMatch(/^Title block too full for A4/);
     expect(words(set(filled).pages[0] ?? firstPage(filled))).not.toContain("ROOM");
   });
 
   it("a character the PDF can't show warns, as the other fields do", () => {
-    expect(view(opened(withCommands(roomDoc(), field("studioName", "工作室")))).warning).toMatch(/characters the PDF can't show/);
+    expect(view(exportOpened(withCommands(roomDoc(), projectField("studioName", "工作室")))).warning).toMatch(/characters the PDF can't show/);
   });
 
   it("are typed in Project in Properties, undone like its other fields, and aren't title block fields", () => {
@@ -149,21 +144,21 @@ describe("the date of issue (AC-13)", () => {
   it("a typed date prints as typed; blank prints today's", () => {
     const blank = firstPage(roomDoc(), "2026-10-13");
     expect(words(blank)).toContain("2026-10-13");
-    const typed = firstPage(withCommands(roomDoc(), field("issueDate", "14 sept. 2026, rev B")), "2026-10-13");
+    const typed = firstPage(withCommands(roomDoc(), projectField("issueDate", "14 sept. 2026, rev B")), "2026-10-13");
     expect(words(typed)).toContain("14 sept. 2026, rev B");
     expect(words(typed)).not.toContain("2026-10-13");
   });
 
   it("clearing it goes back to today's", () => {
-    const doc = withCommands(roomDoc(), field("issueDate", "1 May 2026"), field("issueDate", ""));
+    const doc = withCommands(roomDoc(), projectField("issueDate", "1 May 2026"), projectField("issueDate", ""));
     expect(words(firstPage(doc, "2026-10-13"))).toContain("2026-10-13");
   });
 
   it("a date too long for its line ends in … and never reaches the paper's name", () => {
     const long = "the fourteenth day of September in the year two thousand and twenty-six".slice(0, 80);
-    const page = firstPage(withCommands(roomDoc(), field("issueDate", long)));
+    const page = firstPage(withCommands(roomDoc(), projectField("issueDate", long)));
     const paper = textOf(page, "A4");
-    const date = texts(page).find((t) => t.at.y === paper.at.y && t !== paper);
+    const date = pageTexts(page).find((t) => t.at.y === paper.at.y && t !== paper);
     if (!date) throw new Error("no date");
     expect(date.text.endsWith("…")).toBe(true);
     expect(date.at.x - helveticaWidth(date.text, date.size)).toBeGreaterThan(paper.at.x + helveticaWidth("A4", paper.size));
@@ -216,7 +211,7 @@ describe("the accent colours the name, cover band and title rule (AC-13)", () =>
   });
 
   it("a saved SVG follows", () => {
-    const shell = opened(doc());
+    const shell = exportOpened(doc());
     shell.ui({ type: "download", format: "svg" });
     const save = shell.effectsOf("saveFile").at(-1);
     if (save?.content.kind !== "svg") throw new Error("no SVG");
@@ -228,11 +223,11 @@ describe("the accent colours the name, cover band and title rule (AC-13)", () =>
   it("unset, the set prints in brick red", () => {
     expect(sheetSetAccent(roomDoc())).toBeNull();
     expect(presentationStyle(roomDoc())).toBe(PRESENTATION_STYLE);
-    expect(view(opened(roomDoc())).accent).toBe(PRESENTATION_STYLE.accent);
+    expect(view(exportOpened(roomDoc())).accent).toBe(PRESENTATION_STYLE.accent);
   });
 
   it("the view offers four swatches and holds what's stored, a custom colour included", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     expect(view(shell).accents.map((a) => a.value)).toEqual(["#b3261e", "#1d4ed8", "#0f766e", "#1d1d1f"]);
     shell.ui({ type: "setSheetSetting", key: "accent", value: CUSTOM });
     expect(view(shell).accent).toBe(CUSTOM);
@@ -241,7 +236,7 @@ describe("the accent colours the name, cover band and title rule (AC-13)", () =>
   it("the same doc and accent reuse the derived style object and its layers", () => {
     const d = doc();
     expect(presentationStyle(d)).toBe(presentationStyle(d));
-    const other = withCommands(d, field("client", "Rossi")); // another document, the same accent
+    const other = withCommands(d, projectField("client", "Rossi")); // another document, the same accent
     expect(presentationStyle(other)).toBe(presentationStyle(d));
     const picture = () => planPicture(d, floorView(d, "s0"), presentationStyle(d), 20, true);
     const [a, b] = [picture(), picture()];
@@ -263,7 +258,7 @@ describe("the accent colours the name, cover band and title rule (AC-13)", () =>
   });
 
   it("a kept page changes with the accent", () => {
-    const shell = opened(withCommands(labelled(), ...STUDIO));
+    const shell = exportOpened(withCommands(labelled(), ...STUDIO));
     const row = () => view(shell).sheets[0];
     expect(row()?.pages()[0]?.primitives.some((p) => p.color === CUSTOM)).toBe(false);
     shell.ui({ type: "setSheetSetting", key: "accent", value: CUSTOM });
@@ -274,7 +269,7 @@ describe("the accent colours the name, cover band and title rule (AC-13)", () =>
 
 describe("an invalid accent is refused (AC-13)", () => {
   it.each(["red", "#fff", "#GGGGGG", "#B3261E", "b3261e", "#b3261e ", "#b3261e00", "url(#x)", "#b3261\n"])("%j", (value) => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     shell.ui({ type: "setSheetSetting", key: "accent", value });
     expect(shell.view().toast).toMatch(/^Accent must|^Accent must be one line/);
     expect(shell.doc().projectFields).toEqual({});
@@ -295,7 +290,7 @@ describe("undo restores each (AC-13)", () => {
     ["studioContact", "ciao@bruni.example"],
     ["issueDate", "1 May 2026"],
   ])("%s, typed in Project", (key, value) => {
-    const shell = opened(withCommands(roomDoc(), field(key, "before")));
+    const shell = exportOpened(withCommands(roomDoc(), projectField(key, "before")));
     shell.ui({ type: "setField", fieldId: `project.${key}`, value });
     expect(shell.doc().projectFields[key]?.value).toBe(value);
     shell.ui({ type: "undo" });
@@ -305,7 +300,7 @@ describe("undo restores each (AC-13)", () => {
   });
 
   it("the accent, one step each, back to unset", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     shell.ui({ type: "setSheetSetting", key: "accent", value: "#1d4ed8" });
     shell.ui({ type: "setSheetSetting", key: "accent", value: CUSTOM });
     expect(view(shell).accent).toBe(CUSTOM);

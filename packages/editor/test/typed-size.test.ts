@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "@fm/protocol";
-import type { ObjectGhost } from "../src/tools/types";
 import { roomDoc, studioDoc } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { ghost } from "./scene-readers";
 
-// A typed width and depth while a kind is armed (sizing step 02; spec "The typed size", sizing.06, .08, .11, .19, .20,
+// A typed width and depth while a kind is armed (spec "The typed size", sizing.06, .08, .11, .19, .20,
 // .23). roomDoc is 6 × 4 (inner faces x 0.1–5.9, y 0.1–3.9) under a 2.50 ceiling; its middle is free floor.
 
 const MIDDLE: Point = { x: 3, y: 2 };
 
-const ghost = (shell: FakeShell): ObjectGhost | null => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
 const objects = (shell: FakeShell) => Object.values(shell.doc().objects);
 const fields = (shell: FakeShell) => shell.view().sizeFields;
 const picker = (shell: FakeShell) => shell.view().sizePicker;
@@ -34,7 +33,7 @@ function propertiesAt(shell: FakeShell, at: Point): { width?: string; depth?: st
   return { ...(width === undefined ? {} : { width }), ...(depth === undefined ? {} : { depth }) };
 }
 
-describe("a typed width and depth (sizing step 02)", () => {
+describe("a typed width and depth", () => {
   it("AC-01: typing 0.83 and 0.55 for Wardrobe sizes the ghost, the list reads Custom, and a click places it", () => {
     const shell = armed("wardrobe");
     type(shell, "wardrobe", { width: "0.83" });
@@ -178,7 +177,7 @@ describe("a typed width and depth (sizing step 02)", () => {
   });
 });
 
-describe("the click places exactly the ghost, with a typed size (sizing step 02)", () => {
+describe("the click places exactly the ghost, with a typed size", () => {
   it("fuzz (seeded): a typed width and depth over five kinds in the Studio", () => {
     let seed = 23;
     const rand = (): number => {

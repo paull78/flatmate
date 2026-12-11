@@ -3,7 +3,7 @@ import { signedArea } from "../src/geometry";
 import { emptyDocument, MAX_WALL_THICKNESS, MIN_WALL_THICKNESS, type Document } from "../src/model";
 import { zones, type Zone } from "../src/queries/zones";
 import { validateDocument } from "../src/validate";
-import { A, docOf, rectLoop, rng, type Spec } from "./helpers";
+import { A, docOf, rectLoop, rng, type Spec, wallRow } from "./helpers";
 
 // AC-11 (holes.07): rooms with holes checked against exact formulas, no sampling. Random nests of rectangles, up
 // to three levels, axis-aligned and rotated, with mixed wall thicknesses and every body apart from every other;
@@ -153,7 +153,7 @@ function buildDoc(nest: Nest, alpha: number, tx: number, ty: number): Document {
       const id = `${n.id}.w${k}`;
       const from = `${n.id}.j${k}`;
       const to = `${n.id}.j${(k + 1) % 4}`;
-      doc.walls[id] = n.reversed[k] ? { id, a: to, b: from, thickness, top: "ceiling", base: "floor", column: false } : { id, a: from, b: to, thickness, top: "ceiling", base: "floor", column: false };
+      doc.walls[id] = n.reversed[k] ? wallRow(id, to, from, thickness) : wallRow(id, from, to, thickness);
     });
   }
   return doc;

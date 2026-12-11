@@ -6,6 +6,7 @@ import { hitTest } from "../src/tools/hit-test";
 import { HANDLE_HIT_PX, handles } from "../src/view/handles";
 import { clearRoomDoc, roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { rng } from "./numbers";
 
 // Selecting and editing decks on the canvas (spec "The Deck tool and editing", decks.06, .13, .19, stairwell.37; AC-10). roomDoc: a
 // 6 × 4 room, wall faces x 0.1–5.9, y 0.1–3.9.
@@ -221,16 +222,6 @@ describe("editing decks on the canvas (AC-10)", () => {
 });
 
 /** mulberry32, as packages/domain/test/helpers.ts `rng`: a failure reproduces from its seed. */
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 describe("deck grips at any size, angle and zoom (fuzz)", () => {
   const SIDES = ["right", "left", "front", "back"] as const;

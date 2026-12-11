@@ -2,12 +2,18 @@ import { describe, expect, it } from "vitest";
 import type { Point } from "@fm/protocol";
 import type { Outline } from "../src/kinds";
 import { footprintQuad } from "../src/queries/footprints";
+import { signedArea } from "../src/geometry";
 import { outlineOf, shapeRing } from "../src/shapes";
+import { isConvexCcw } from "./ring-helpers";
 
 // The four outline shapes inside a w × d footprint (furnish.12, .18, .22; moved from the editor, shapefit.01): footprint
 // space, back edge y = 0, front y = −d, left x = −w/2.
 
-const OUTLINES: readonly Outline[] = ["rect", "round", "quarter", "corner"];
+const OUTLINES: readonly Outline[] = ["rect", "round", "quarter", "corner", "soft", "pan"];
+/** Sizes across what a piece can be: square, thin, small, usual and large (the soft and pan shapes' symbols.01 list among them). */
+const SIZES: readonly (readonly [number, number])[] = [
+  [0.6, 0.6], [1.2, 0.6], [0.1, 0.1], [10, 0.1], [0.1, 10], [0.3, 0.3], [0.36, 0.54], [0.4, 0.65], [0.45, 0.4], [0.45, 0.6], [0.6, 0.45], [2, 1], [10, 10],
+];
 
 const expectPoints = (got: readonly Point[], want: [number, number][], digits: number) => {
   expect(got).toHaveLength(want.length);
@@ -16,13 +22,6 @@ const expectPoints = (got: readonly Point[], want: [number, number][], digits: n
     expect(got[i]?.y, `point ${i} y`).toBeCloseTo(y, digits);
   });
 };
-
-/** The shoelace area: positive for a counter-clockwise ring. */
-const signedArea = (ring: readonly Point[]): number =>
-  ring.reduce((t, a, i) => {
-    const b = ring[(i + 1) % ring.length] ?? a;
-    return t + (a.x * b.y - b.x * a.y) / 2;
-  }, 0);
 
 describe("outline shapes (furnish.12, .22)", () => {
   it("rect ring is the footprint rectangle", () => {
@@ -55,12 +54,13 @@ describe("outline shapes (furnish.12, .22)", () => {
     expectPoints(shapeRing("corner", 0.45, 0.45), [[-0.225, 0], [-0.225, -0.45], [0.225, 0]], 12);
   });
 
-  it("every ring is counter-clockwise, inside its rectangle and touches all four sides", () => {
+  it("every ring is counter-clockwise, convex, inside its rectangle and touches all four sides, at every size", () => {
     for (const o of OUTLINES) {
-      for (const [w, d] of [[0.6, 0.6], [1.2, 0.6], [0.1, 0.1], [10, 0.1]] as const) {
+      for (const [w, d] of SIZES) {
         const ring = shapeRing(o, w, d);
         const where = `${o} ${w}×${d}`;
         expect(signedArea(ring), where).toBeGreaterThan(0);
+        expect(isConvexCcw(ring), `${where} convex`).toBe(true);
         for (const p of ring) {
           expect(p.x >= -w / 2 - 1e-9 && p.x <= w / 2 + 1e-9 && p.y >= -d - 1e-9 && p.y <= 1e-9, `${where} (${p.x}, ${p.y})`).toBe(true);
         }

@@ -1,26 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { sameGuards } from "../src/model";
 import { execute } from "../src/commands/execute";
-import type { Command } from "../src/commands/types";
 import { motifDefaults } from "../src/finishes";
 import type { Document } from "../src/model";
 import { parseDeck } from "../src/shape";
 import { validateDocument } from "../src/validate";
-import { tinyHouse, withDeck } from "./helpers";
+import { tinyHouse, withDeck, refusal, run } from "./helpers";
 
 // A deck's finish (deck-floors.01, .04; AC-01): the label's rules and checks, through its own command, which depends on
 // the deck row alone.
 
 const house = (): Document => withDeck(tinyHouse(), { id: "L", name: "Loft", at: [1, 1.25], w: 1.6, d: 2.2, top: 2.15, solid: false });
-const run = (doc: Document, cmd: Command): Document => {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-};
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 
 describe("setDeckFinish (AC-01)", () => {
   it("sets a finish on a deck, and null clears it", () => {

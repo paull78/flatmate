@@ -6,7 +6,8 @@ import type { Field, ViewModel } from "../view/view-model-types";
 
 export type Properties = ViewModel["properties"];
 /** A field's command; "notANumber" for a number field given something else; "notWhole" for a turn that isn't whole degrees; null when the value changes nothing. */
-export type FieldCommand = Command | "notANumber" | "notWhole" | null;
+/** A field's command; `toast` a refusal the editor gives before the domain (a colour near the selection, colours.10). */
+export type FieldCommand = Command | "notANumber" | "notWhole" | { toast: string } | null;
 
 export function field(section: string, id: string, label: string, value: string, unit: string | null, readOnly = true): Field {
   return { id, label, section, value, unit, readOnly };

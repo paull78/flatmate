@@ -7,6 +7,7 @@ import { zoneChips } from "../src/view/zone-chips";
 import { roomDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { placeAt, piece } from "./kit";
 
 // Selecting at a level (spec "Selecting at a level", levels.06, .19; AC-05). At an upper level only the level's decks
 // and the pieces standing on them can be hit, hovered, box-selected or kept selected; at the floor nothing changes.
@@ -14,7 +15,6 @@ import { FakeShell } from "./fake-shell";
 const LOFT = "loft/k0";
 const PARTITION = "part/w0";
 const MATTRESS = "bed/p0";
-const place = (opId: string, kind: string, at: Point): Command => ({ type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at });
 
 /**
  * The studio of levels-layers.test.ts: the 5.8 × 3.8 shell (roomDoc, ceiling 2.50) split at x = 2.5 by a 2.03
@@ -30,8 +30,8 @@ function studio(onLoft = true): Document {
     { type: "setWallTop", wallId: PARTITION, top: 2.03 },
     { type: "addOpening", opId: "door", wall: PARTITION, kind: "swing", offset: 2.6 },
     { type: "addDeck", opId: "loft", preset: "loft", at: { x: 2.5, y: 2.6 }, w: 2.4, d: 2.4 },
-    place("sofa", "sofa", { x: 4.6, y: 1 }),
-    place("ward", "wardrobe", { x: 4.6, y: 3.9 }),
+    placeAt("sofa", "sofa", { x: 4.6, y: 1 }),
+    placeAt("ward", "wardrobe", { x: 4.6, y: 3.9 }),
     { type: "setObjectSize", objectId: "ward/o0", w: 1.2, d: { standard: 0.6 }, h: { standard: 2.2 } },
     { type: "labelZone", id: "L1", at: { x: 4.5, y: 2.2 }, name: "Living", finish: null },
     { type: "addDimension", opId: "dim", a: { x: 0, y: 0 }, b: { x: 6, y: 0 }, offset: -0.5 },
@@ -55,7 +55,6 @@ const TAG = { x: 4.5, y: 2.2 };
 const LIVING_FLOOR = { x: 5, y: 2.5 };
 
 const deck = (id: string): EntityRef => ({ table: "decks", id });
-const piece = (id: string): EntityRef => ({ table: "placements", id });
 const atLoft = (shell: FakeShell): FakeShell => {
   shell.ui({ type: "setViewedLevel", deck: LOFT });
   return shell;

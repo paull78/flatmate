@@ -11,7 +11,7 @@ import { deserialize, serialize, upgradeStored } from "../src/serialize";
 import { parseSheet } from "../src/shape";
 import { fromStored } from "../src/shape-tables";
 import { validateDocument } from "../src/validate";
-import { loftStudio, place, rectDoc, tinyHouse, withDeck } from "./helpers";
+import { loftStudio, place, rectDoc, tinyHouse, withDeck, run, withRows, asOnePatch } from "./helpers";
 
 // Sheets in the document (sheetset.02, .11, .12, .16; AC-01, AC-02): automatic until the first edit, then rows.
 
@@ -36,9 +36,6 @@ const row = (id: string, order: number, list: readonly SheetDrawing[], over: Par
   id, kind: list.length >= 2 ? "compare" : "plan", order, inPdf: true, title: id, scale: null, split: "auto", cx: 0, cy: 0, finishes: true, marks: true, drawings: flatDrawings(list), text: "", size: "normal", section: null, ...over,
 });
 
-const withRows = (doc: Document, ...rows: Sheet[]): Document => ({ ...doc, sheets: Object.fromEntries(rows.map((r) => [r.id, r])) });
-
-const run = (doc: Document, cmd: Command): Document => unwrap(execute(doc, cmd)).doc;
 const refusal = (doc: Document, cmd: Command): string | null => {
   const r = execute(doc, cmd);
   return r.ok ? null : r.error.message;
@@ -47,12 +44,6 @@ const ids = (doc: Document): string[] => sheetsOf(doc).map((s) => s.id);
 const shown = (doc: Document, id: string): Sheet | undefined => sheetsOf(doc).find((s) => s.id === id);
 
 /** Runs the command as one patch, checks the patch rebuilds its result and that inverting it restores the input. */
-function asOnePatch(doc: Document, cmd: Command): Document {
-  const { doc: next, patch } = unwrap(execute(doc, cmd));
-  expect(unwrap(applyPatch(doc, patch))).toEqual(next);
-  expect(unwrap(applyPatch(next, invertPatch(patch)))).toEqual(doc);
-  return next;
-}
 
 describe("the automatic list", () => {
   it("no rows: one plan per layout at the floor, in layout order", () => {

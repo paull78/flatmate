@@ -1,11 +1,10 @@
 import { unwrap } from "@fm/protocol";
 import { describe, expect, it } from "vitest";
 import { stairZonesFree } from "../src/commands/place-stair";
-import { execute } from "../src/commands/execute";
-import type { Command } from "../src/commands/types";
 import { emptyDocument, type Document } from "../src/model";
 import { stairOnEdge, type StairRequest } from "../src/queries/stair-edge";
 import { rectangleRoom } from "../src/scripts";
+import { runAll } from "./helpers";
 
 // Whether an L keeps its use zones free (stairdraw.40, .60): a 5 × 5 room (inner x 0.1–4.9, y 0.1–4.9) under 3.20 with
 // a loft at +2.15 across its top, y 3.3–4.9, so its bottom edge y 3.3 runs wall to wall. A Stair's L at x 2.00 splits
@@ -16,9 +15,8 @@ import { rectangleRoom } from "../src/scripts";
 //   |▓▓ zone │ UP ◄ │LAND│     l-left: the zone is in the wall
 //   x 0.1                    │LAND│ ► UP │ zone    l-right: free
 
-const run = (doc: Document, cmds: readonly Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const room = (): Document =>
-  run(emptyDocument(), [
+  runAll(emptyDocument(), [
     ...rectangleRoom({ x: 0, y: 0 }, 5, 5, "r"),
     { type: "setCeiling", height: 3.2 },
     { type: "addDeck", opId: "loft", preset: "loft", at: { x: 2.5, y: 4.1 }, w: 4.8, d: 1.6, name: "Loft" },

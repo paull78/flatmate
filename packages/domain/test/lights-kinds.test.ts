@@ -1,17 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { OBJECT_KINDS, emptyDocument, execute, freeFloor, kindOf, kindsSwitchable, placementRange, rectangleRoom, type Command, type Document } from "../src";
+import { OBJECT_KINDS, execute, freeFloor, kindOf, kindsSwitchable, placementRange, rectangleRoom, type Command, type Document } from "../src";
+import { run, build } from "./helpers";
 
-// The light kinds (lights step 01, AC-02, AC-10; lights.14): a `light` column naming each light's family, switching
+// The light kinds (AC-02, AC-10; lights.14): a `light` column naming each light's family, switching
 // kind only within it, and the Ceiling light, hung from the ceiling. A 6 × 4 m room of 0.20 m walls on centrelines.
 
 const LIGHT_FAMILIES = ["ceiling", "fan", "wall", "floor"];
 
-const run = (doc: Document, c: Command): Document => {
-  const r = execute(doc, c);
-  if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-  return r.value.doc;
-};
-const room = (): Document => rectangleRoom({ x: 0, y: 0 }, 6, 4, "c").reduce(run, emptyDocument());
+const room = (): Document => build(...rectangleRoom({ x: 0, y: 0 }, 6, 4, "c"));
 const layout = (doc: Document): string => Object.keys(doc.states)[0] ?? "";
 
 function placed(kind: string, preset?: string): { doc: Document; placement: string } {
@@ -58,7 +54,7 @@ describe("the Ceiling light", () => {
   });
 });
 
-describe("the other ceiling lights (step 08)", () => {
+describe("the other ceiling lights", () => {
   it.each([
     ["globePendant", "Globe", 0.3, 1.7], ["globePendant", "Large globe", 0.45, 1.7],
     ["domePendant", "Dome", 0.4, 1.7], ["domePendant", "Small dome", 0.25, 1.8],
@@ -97,7 +93,7 @@ describe("the other ceiling lights (step 08)", () => {
   });
 });
 
-describe("the wall lights and floor lamps (step 12)", () => {
+describe("the wall lights and floor lamps", () => {
   it.each([
     ["wallLight", "Wall light", 0.12, 1.7, 1.92, "wall"],
     ["candleSconce", "Single", 0.15, 1.6, 1.95, "wall"], ["candleSconce", "Double", 0.35, 1.6, 1.95, "wall"],
@@ -122,7 +118,7 @@ describe("the wall lights and floor lamps (step 12)", () => {
 
   it("a floor lamp stands on a loft at 2.15–3.75 and on a platform at 0.45–2.05 (AC-08)", () => {
     const withDeck = (preset: "loft" | "platform", ceiling: number): Document =>
-      [{ type: "setCeiling", height: ceiling } as Command, { type: "addDeck", opId: "d", preset, at: { x: 3, y: 2 }, w: 2, d: 2 } as Command].reduce(run, room());
+      run(room(), { type: "setCeiling", height: ceiling }, { type: "addDeck", opId: "d", preset, at: { x: 3, y: 2 }, w: 2, d: 2 });
     for (const [preset, ceiling, bottom] of [["loft", 4.7, 2.15], ["platform", 2.5, 0.45]] as const) {
       const doc = withDeck(preset, ceiling);
       const deck = Object.keys(doc.decks)[0] ?? "";
@@ -143,7 +139,7 @@ describe("the wall lights and floor lamps (step 12)", () => {
   });
 });
 
-describe("the Linear pendant (lightlook step 01, AC-01, AC-02)", () => {
+describe("the Linear pendant (AC-01, AC-02)", () => {
   it("is a ceiling light 1.20 × 0.10, 0.80 high, hung from the ceiling, with three presets by length", () => {
     const kind = kindOf("linearPendant");
     expect(kind?.label).toBe("Linear pendant");

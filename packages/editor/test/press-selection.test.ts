@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { EntityRef } from "@fm/domain";
 import { pressSelection } from "../src/tools/press-selection";
+import { piece } from "./kit";
 
 const W: EntityRef = { table: "walls", id: "w" };
 const J: EntityRef = { table: "joints", id: "j" };
-const piece = (id: string): EntityRef => ({ table: "placements", id });
 const [P1, P2, P3] = [piece("p1"), piece("p2"), piece("p3")];
 
 // The selection a press sets now, and the one a click (a release without a drag) sets (direct.02, direct.07, direct.19).

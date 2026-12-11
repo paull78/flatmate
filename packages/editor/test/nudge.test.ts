@@ -7,6 +7,7 @@ import { sceneDocument } from "../src/view/scene";
 import { bed160x200, roomDoc, studioDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { piece, BED, bedSelected } from "./kit";
 
 // studioDoc: bed/p0 in s0, anchor (1.5, 3), x 0.7–2.3, y 1–3, centred on (1.5, 2); the room's inner faces are at
 // x 0.1 and 5.9, y 0.1 and 3.9. nearWall: the bed anchored at (0.92, 3), its left edge 2 cm from the face at 0.1.
@@ -18,10 +19,8 @@ const nearWall = () => withCommands(
   { type: "movePlacement", placementId: "bed/p0", at: { x: 0.92, y: 3 }, rotation: 0 },
 );
 const pair = () => withCommands(nearWall(), { type: "placeObject", deck: null, opId: "ch", state: "s0", object: { kind: "chair" }, at: { x: 4, y: 3 } });
-const BED = { x: 1.5, y: 2 };
 const NEAR_BED = { x: 1.3, y: 2 };
 const CHAIR = { x: 4, y: 2.775 };
-const piece = (id: string) => ({ table: "placements", id });
 
 const at = (doc: Document | null, id = "bed/p0"): Point | undefined => doc?.placements[id]?.at;
 const preview = (shell: FakeShell, id = "bed/p0") => at(sceneDocument(shell.state), id);
@@ -45,11 +44,6 @@ function overlays(shell: FakeShell) {
 }
 
 /** The local editor with the bed selected. */
-function bedSelected(doc: Document = studioDoc(), click: Point = BED): FakeShell {
-  const shell = FakeShell.withDocument(doc);
-  shell.click(click);
-  return shell;
-}
 
 /** A run of n ArrowRight presses, then the timer after 400 ms: a committed run. */
 function commitRun(shell: FakeShell, presses = 1): void {

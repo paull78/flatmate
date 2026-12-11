@@ -14,7 +14,7 @@ import { scaleOverlay } from "../tools/scale-tool";
 import { attemptedOpening, blockedPrimitives, guideTargets, refusedOverlay, refusedPlaces } from "./refused-overlay";
 import type { StairLGhost, WallPreview } from "../tools/types";
 import { COLORS } from "./colors";
-import { roofWindowSymbol } from "./roof-layer";
+import { dormerSymbol, roofWindowSymbol } from "./roof-layer";
 import { drawDistances } from "./distances";
 import { CHROME_FONT, HELPER_FONT } from "./fonts";
 import { ROTATE_GRIP_PX, resizeLabelBox } from "./handles";
@@ -133,7 +133,12 @@ export function drawToolOverlay(state: EditorState, doc: Document, view: PlanVie
     case "opening": {
       const roof = tool.state.roofWindow;
       if (roof) {
-        layers.overlays.push(...roofWindowSymbol(roof.view.rect, roof.ok ? COLORS.preview : COLORS.invalid, CANVAS_STYLE));
+        layers.overlays.push(...roofWindowSymbol(roof.view, roof.ok ? COLORS.preview : COLORS.invalid, CANVAS_STYLE));
+        return;
+      }
+      const dormer = tool.state.dormer;
+      if (dormer) {
+        layers.overlays.push(...dormerSymbol(dormer.view, dormer.ok ? COLORS.preview : COLORS.invalid, CANVAS_STYLE));
         return;
       }
       if (!tool.state.preview) return;

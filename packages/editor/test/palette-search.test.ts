@@ -78,7 +78,7 @@ describe("the keys quick add takes for itself", () => {
   });
 });
 
-describe("searchPalette: presets and sizes (step 03)", () => {
+describe("searchPalette: presets and sizes", () => {
   it('"queen" shows Bed · US Queen 162 × 213 first, with the preset to arm', () => {
     expect(searchPalette("queen")[0]).toMatchObject({ kind: "bed", detail: "US Queen 162 × 213", preset: "US Queen 162 × 213" });
   });
@@ -111,7 +111,7 @@ describe("searchPalette: presets and sizes (step 03)", () => {
   });
 });
 
-describe("searchPalette: substrings, typos and the full vocabulary (step 04)", () => {
+describe("searchPalette: substrings, typos and the full vocabulary", () => {
   it("osaDistance counts a changed, missing, extra or swapped character as one", () => {
     expect([osaDistance("coutner", "counter"), osaDistance("chiar", "chair"), osaDistance("wadrobe", "wardrobe"), osaDistance("abc", "abc"), osaDistance("chair", "stair")]).toEqual([1, 1, 1, 0, 2]);
   });

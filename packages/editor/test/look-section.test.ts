@@ -8,6 +8,7 @@ import { lookSection } from "../src/view/look-section";
 import type { Primitive } from "../src/view/scene-types";
 import { nightBedDoc, roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { polygons } from "./scene-readers";
 
 // Claude's section (AC-11): the strip's picture, for a named layout, with its own room for what the picture's edges hold.
 
@@ -27,8 +28,6 @@ function fixed(p: Primitive): string {
     case "segment": case "polygon": case "disc": case "arc": return `${p.kind} ${p.color}`;
   }
 }
-
-const polygons = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "polygon" ? [p] : []));
 
 /** Every polygon's points within the box of them all, so pictures at two scales read the same. */
 function shapes(ps: readonly Primitive[]): number[] {

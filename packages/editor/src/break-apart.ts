@@ -71,6 +71,7 @@ export function brokenApart(doc: Document, objectId: string): Result<{ remove: s
     kind: l.tableKind,
     size,
     ...(hasOption(object, "computer") && (kindOf(l.tableKind)?.options.includes("computer") ?? false) ? { options: { computer: true } } : {}),
+    ...(object.colour === undefined ? {} : { colour: object.colour }), // the set's colour is its table's; the chairs keep theirs (colours.08, .15)
     placements: placed.map((p) => ({ state: p.state, config: l.tableConfig, deck: p.deck, ...tablePose(l, p, turned, table.d) })),
   };
   const round = hasOption(object, "roundChairs");

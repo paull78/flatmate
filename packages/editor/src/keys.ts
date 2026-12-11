@@ -1,3 +1,4 @@
+import { deletedWithDormers } from "@fm/domain";
 import { showToast } from "./toast";
 import { wallGroup } from "./tools/wall-group";
 import { assertNever } from "@fm/protocol";
@@ -191,8 +192,11 @@ export function deleteSelection(state: EditorState, host: Host): Step {
         ? state.selection.filter((r) => r.table === "zoneLabels" || r.table === "areas")
         : [];
   if (ids.length === 0) return { state, effects: [] };
+  const said = state.document ? deletedWithDormers(visibleDoc(state.document), ids.filter((r) => r.table === "dormers").map((r) => r.id)) : null;
   const out = runCommand(state, { type: "deleteEntities", ids }, host);
-  return { state: out.state, effects: out.effects };
+  if (!said || !out.committed) return { state: out.state, effects: out.effects };
+  const told = showToast(out.state, said, host); // what went with the dormer (dormers.08)
+  return { state: told.state, effects: [...out.effects, ...told.effects] };
 }
 
 /**

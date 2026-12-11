@@ -5,10 +5,9 @@ import { startMcp } from "./support/mcp-stdio";
 import { distance, expectPixel, pixelAt } from "./support/pixels";
 import { SERVER } from "./support/server";
 import { pickCard } from "./support/palette";
+import { canvasOf } from "./support/app-driver";
 
 // The key scene (spec: layouts, AC-13 in the browser, AC-07): a studio flips from Day to Night.
-
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 
 async function drawStudio(page: Page): Promise<void> {
   const canvas = canvasOf(page);
@@ -91,8 +90,8 @@ test("Claude copies the layout and folds the bed down; a browser looking at the 
     const drawing = await claude.call("open_project", { id });
     const bed = (drawing as { objects: { id: string; kind: string }[] }).objects.find((o) => o.kind === "murphyBed")?.id;
     expect(bed).toBeDefined();
-    const copy = await claude.call("copy_layout", { from: "s0", name: "Night" });
-    const night = (copy as { result: { layout: { id: string } } }).result.layout.id;
+    const copy = await claude.call("copy_layout", { layout: "s0", name: "Night" });
+    const night = (copy as { result: { layout: string } }).result.layout;
 
     await page.getByRole("button", { name: "Night", exact: true }).click(); // look at the new layout
     const probe = { x: 1.5, y: 2.8 };

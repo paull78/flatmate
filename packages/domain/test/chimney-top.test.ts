@@ -1,19 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { OBJECT_KINDS, ceilingAtPoint, emptyDocument, execute, rectangleRoom, type Command, type Document } from "../src";
+import { OBJECT_KINDS, ceilingAtPoint, rectangleRoom } from "../src";
 import { CHIMNEY_ABOVE_ROOF, ROOF_THICKNESS, chimneyTop } from "../src/queries/vertical";
+import { build } from "./helpers";
 
 // Where a smoke way ends above the roof (chimney.05, .08; AC-02): the roof's top over its centre, the ceiling there plus
 // ROOF_THICKNESS, plus CHIMNEY_ABOVE_ROOF. A loft or a beam under the roof changes nothing (chimney.03).
-
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) {
-    const r = execute(doc, c);
-    if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-    doc = r.value.doc;
-  }
-  return doc;
-};
 
 describe("chimneyTop", () => {
   it("the constants: 0.15 m of roof, 0.90 m above it", () => {

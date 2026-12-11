@@ -16,9 +16,9 @@ describe("lowerable", () => {
     expect(lowerable(kind)).toBe(false);
   });
 
-  it("every kind answers by the rule: one configuration, no stair, a numeric elevation", () => {
+  it("every kind answers by the rule: one configuration, no stair or stair from below, a numeric elevation", () => {
     for (const kind of OBJECT_KINDS) {
-      const expected = kind.configs.length === 1 && kind.stair === null && kind.configs.every((c) => typeof c.z === "number");
+      const expected = kind.configs.length === 1 && kind.stair === null && kind.fromBelow === null && kind.configs.every((c) => typeof c.z === "number");
       expect([kind.id, lowerable(kind.id)]).toEqual([kind.id, expected]);
     }
   });

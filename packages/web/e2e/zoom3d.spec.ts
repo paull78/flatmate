@@ -2,12 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { drawRectRoom } from "./support/canvas";
 import { STYLE_3D } from "@fm/editor";
 import { angles3d, panelPixels, view3d } from "./support/probe3d";
+import { canvasOf, frames } from "./support/app-driver";
 
-// Zoom and pan in the 3D panel (camera3d step 07, AC-02, AC-04): Ctrl or ⌘ with the wheel zooms at the cursor, any other
+// Zoom and pan in the 3D panel (AC-02, AC-04): Ctrl or ⌘ with the wheel zooms at the cursor, any other
 // wheel pans, a middle-button drag pans, a primary drag still orbits; the panel takes the wheel, so neither the page nor
 // the plan moves; the picture's tooltip names the gestures (camera3d.17).
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 const host = (page: Page) => page.getByTestId("view3d");
 
 /** A local 6 × 4 room with the 3D view open in split. */
@@ -30,7 +30,7 @@ test("Ctrl with the wheel zooms the 3D view at the cursor; neither the page nor 
   await room(page);
   const c = await centre(page);
   await page.mouse.move(c.x + 30, c.y - 20); // over the panel first: leaving the plan clears its hover
-  await page.waitForTimeout(300);
+  await frames(page);
   // The plan above the docked panel: the canvas's box runs under the dock, so its own screenshot would show the panel.
   const [canvasBox, panelBox] = [await canvasOf(page).boundingBox(), await host(page).boundingBox()];
   if (canvasBox === null || panelBox === null) throw new Error("no canvas or panel");
@@ -85,7 +85,7 @@ test("zoomed in, the picture fills a panel wider than tall, past the old centred
   for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -100);
   await page.keyboard.up("Control");
   await expect.poll(async () => (await view3d(page)).zoom).toBeGreaterThan(2);
-  await page.waitForTimeout(300);
+  await frames(page);
   const { width, height, rgb } = await panelPixels(page);
   expect(width, "the docked panel is wider than tall").toBeGreaterThan(height * 1.3);
   const side = Math.min(width, height);

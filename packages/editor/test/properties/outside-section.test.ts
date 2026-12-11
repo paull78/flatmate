@@ -4,16 +4,16 @@ import { buildViewModel } from "../../src/view/view-model";
 import type { Field } from "../../src/view/view-model-types";
 import { labelledDoc, loftWallDoc, withCommands } from "../builders";
 import { FakeHost, FakeShell } from "../fake-shell";
+import { navy } from "../kit";
 
-// The Outside walls section (inherit step 06, AC-08, inherit.03): with nothing selected, the house's outside walls
+// The Outside walls section (AC-08, inherit.03): with nothing selected, the house's outside walls
 // default, Finish and Lower as compact rows, and a note counting the sides facing outside and the custom ones.
 
 const host = new FakeHost();
 const outside = (shell: FakeShell): Field[] => buildViewModel(shell.state, host).outside ?? [];
 const byId = (fields: readonly Field[], id: string): Field | undefined => fields.find((f) => f.id === id);
-const navy = { ...motifDefaults("plain"), colour: "#2f3e57" };
 
-describe("the Outside walls section (step 06, AC-08)", () => {
+describe("the Outside walls section (AC-08)", () => {
   it("shows with nothing selected: Finish and Lower rows and the count, in its own section", () => {
     const shell = FakeShell.withDocument(labelledDoc());
     const fields = outside(shell);

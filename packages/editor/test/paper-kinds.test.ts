@@ -63,7 +63,7 @@ describe("every kind on paper (AC-12)", () => {
 describe("sections read each kind as glass or an open doorway (openkinds spec, Paper)", () => {
   const glassOf = (kind: OpeningKind, glazed = false): boolean | undefined => {
     const { doc } = placed(kind, glazed);
-    const wall = view3dItems(doc, "s0", null, new Set(), false).find((i): i is WallItem => i.item === "wall");
+    const wall = view3dItems(doc, "s0").find((i): i is WallItem => i.item === "wall");
     return wall?.openings[0]?.glass;
   };
 

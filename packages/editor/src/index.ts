@@ -1,6 +1,7 @@
 // Public API of @fm/editor. Shells import only from here, and change state only through `update`: the document,
 // history and camera helpers are internal. Named exports only, so a new module export is not public by accident.
 export { brokenApart } from "./break-apart";
+export { COLOUR_TOO_CLOSE, PIECE_SWATCHES, colourCommand, colourFor, colourIssue, pieceShades, swatchName, type Swatch } from "./colours";
 export { placeNote } from "./link-note";
 export { groupCentre, turnedPlaces } from "./tools/turn";
 export { FURNITURE_SETS, furnitureSet, isFurnitureSet, setBox, setHeight, setPieces, setPoses } from "./furniture-sets";
@@ -60,7 +61,7 @@ export { CHAIN_ENDED, CONNECTION_LOST, GESTURE_CANCELLED } from "./gestures";
 export { CANT_OPEN, LEAVE_BLOCKED, NAME_REQUIRED, OFFLINE_LIST, PROJECT_DELETED } from "./session";
 export { UNDERLAY_REFUSALS } from "./underlay"; // the import refusal toasts, for the web adapter's tests
 export { flipPoses, type Flip, type FlipPose } from "./view/flip-poses";
-export { view3dItems } from "./view3d/items";
+export { view3dItems, type View3dOptions } from "./view3d/items";
 export type { Angles3d, Bounds3, Camera3dView, DeckItem, FloorItem, Item3d, PieceItem, Point3, Ring, View3d, View3dFrame, WallCap, WallItem } from "./view3d/types";
 export { camera3d, clampPivot, planeAt, clampTilt, clampZoom, DEFAULT_ANGLES, DEFAULT_VIEW, FIELD_OF_VIEW, frameSphere, lowestTilt, maxZoom, NEAR_FLOOR, pivotOf, shellBounds, TILT_MAX, TILT_MIN, wholeHouseDistance, type Camera3d } from "./view3d/camera3d";
 export { newell } from "./view3d/prism";
@@ -68,8 +69,9 @@ export { hiddenWalls } from "./view3d/hidden";
 export { capFaces, faces3d, type Face3d } from "./view3d/faces";
 export { openingFaces } from "./view3d/opening-faces";
 export { lookScene3d, type LookScene3d } from "./view3d/look3d";
-export { SURROUNDINGS } from "./view3d/surroundings";
+export { framedBounds, SURROUNDINGS, surroundingsRow } from "./view3d/surroundings";
 export { sceneFaces } from "./view3d/scene-faces";
+export { structureFaces } from "./view3d/structure-faces";
 export { wallSeams } from "./view3d/wall-seams";
 export { STYLE_3D, finishShades, type Style3d } from "./view3d/style";
 export { sectionBounds, sectionPicture, type SectionPicture } from "./view3d/section-picture";

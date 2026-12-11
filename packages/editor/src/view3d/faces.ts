@@ -10,7 +10,7 @@ import { withPattern } from "./pattern-faces";
 import type { Face3d, Item3d } from "./types";
 import { wallFaces } from "./wall-faces";
 import { assertNever } from "@fm/protocol";
-import { underCeiling } from "./ceiling-clip";
+import { cutUnderRaised, underRaised } from "./raised-clip";
 
 export type { Face3d } from "./types";
 export { capFaces } from "./cap-faces";
@@ -42,7 +42,9 @@ export function faces3d(item: Item3d, style: Style3d = STYLE_3D): Face3d[] {
     }
     case "wall": {
       const solid = [...wallFaces(itemKey(item), item, style), ...capFaces(itemKey(item), item, style)];
-      return [...(item.planes ? underCeiling(solid, item.planes, item.top) : solid), ...openingFaces(itemKey(item), item, style)];
+      const openings = openingFaces(itemKey(item), item, style);
+      const raised = item.raised ?? []; // dormers over it (dormers.12)
+      return item.planes ? [...underRaised(solid, item.planes, raised, item.top), ...cutUnderRaised(openings, item.planes, raised)] : [...solid, ...openings];
     }
     case "piece":
       return stairFaces(itemKey(item), item, item.selected ? style.selected : style.stair, style.glass) ?? ownFaces(itemKey(item), item, style) ?? partSolids(itemKey(item), item, style).flatMap((p) => p.faces);

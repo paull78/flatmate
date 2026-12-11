@@ -6,20 +6,10 @@ import { defaultSize } from "../src/kinds";
 import { emptyDocument } from "../src/model";
 import { candidateShape, footprintFit } from "../src/queries/fit";
 import { stairChecks } from "../src/queries/stair-checks";
-import { rng } from "./helpers";
+import { rng, refusal, run } from "./helpers";
 
 // A flight is solid only under its pitch line, and a person needs 1.00 m over it (riser.08, .15, .04): whatever leaves
 // that clears it, whether a slab or a hung piece; a tight fit is the headroom warning; a rung ladder and a spiral keep their box.
-
-const run = (doc: Document, cmd: Command): Document => {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-};
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 
 /** An 8 × 3 m room, faces x 0.1–7.9, y 0.1–2.9, under a 5.40 ceiling, so the ceiling never sets the headroom. */
 function room(ceiling = 5.4): Document {
@@ -109,7 +99,7 @@ describe("what leaves too little over the pitch line collides (AC-03, AC-11)", (
   const cupboard = (doc: Document): Document => [
     { type: "placeObject", opId: "cup", state: "s0", object: { kind: "block", size: { w: 0.8, d: 0.8, h: 0.8 } }, at: { x: 7.2, y: 1.9 }, rotation: 0, deck: null } satisfies Command,
     { type: "setObjectSize", objectId: "cup/o0", w: 0.8, d: {}, z: { standard: "ceiling" } } satisfies Command,
-  ].reduce<Document>(run, doc);
+  ].reduce<Document>((d, c) => run(d, c), doc);
   const cupId = (doc: Document): string => Object.keys(doc.placements).find((id) => doc.placements[id]?.object === "cup/o0") ?? "";
 
   it("refuses a slab over the flight's high end, with both heights", () => {

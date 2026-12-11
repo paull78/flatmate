@@ -21,7 +21,7 @@ A document is an immutable value. A command returns a new one and never changes 
 
 ## Tables
 
-`Document` in `model.ts` is eighteen tables, each a plain object from a row's ID to the row. `TABLE_NAMES` in `packages/protocol/src/patch.ts` lists them in the order below; the wire, the stores and the patches loop over that list. Only stored data is in a row. Everything that can be derived is derived by a query.
+`Document` in `model.ts` is nineteen tables, each a plain object from a row's ID to the row. `TABLE_NAMES` in `packages/protocol/src/patch.ts` lists them in the order below; the wire, the stores and the patches loop over that list. Only stored data is in a row. Everything that can be derived is derived by a query.
 
 | Table | Row type | Holds | Rules in |
 |---|---|---|---|
@@ -42,7 +42,8 @@ A document is an immutable value. A command returns a new one and never changes 
 | `sheets` | `Sheet` | one page of the PDF set, or a report's flow of pages | [export.md](export.md) |
 | `sections` | `Section` | a section cut; the ID is its letter | [sections.md](sections.md) |
 | `areas` | `Area` | a named rectangle inside a room | [walls-rooms.md](walls-rooms.md) |
-| `roofWindows` | `RoofWindow` | a window in a shed's or gable's slope: its centre on the plan, its width across the slope and its length along it | [roofs.md](roofs.md) |
+| `roofWindows` | `RoofWindow` | a window in a shed's or gable's slope: its centre on the plan, its width across the slope, its length along it and the slope it keeps (`falls`), set from the slope under its centre each time it is placed, moved or resized; a row without `falls` reads the slope under its centre | [roofs.md](roofs.md) |
+| `dormers` | `Dormer` | a shed dormer on one slope: the slope it sits on, its front's centre and width along that eave, the front's height and its roof's pitch | [dormers.md](dormers.md) |
 
 Rules that hold for every table:
 
@@ -78,7 +79,7 @@ A document is valid when `validateDocument` finds no violation. A `Violation` (`
 | I14 | Every project field row is a known field with a non-empty value that fits it. | `validate.ts`, `project-fields.ts` |
 | I15 | Every placed dimension's anchored end names an existing joint, its numbers are finite, and its offset is within `MAX_DIMENSION_OFFSET` (1000 m). | `validate.ts` |
 | I16 | The one underlay row has the ID `underlay`, is a JPEG within the size caps, and covers a finite, non-empty rectangle. | `underlay.ts` |
-| I17 | The one ceiling row has the ID `ceiling`, a height of 1 to 10 m and a roof within its limits; every wall and column is at least 0.10 m tall and no fixed top passes the ceiling; no piece's top passes the ceiling over it. | `ceiling.ts`, `queries/fit.ts` |
+| I17 | The one ceiling row has the ID `ceiling`, a flat height of 1 to 10 m or a slope's eave of 0 to 10 m, and a roof within its limits, its high side at most 10 m; every wall and column not up to the ceiling is at least 0.10 m tall from its base and no fixed top passes the ceiling (one up to the ceiling is exempt, however low); no piece's top passes the ceiling over it, and no piece standing on the floor hangs below 0.00. | `ceiling.ts`, `queries/fit.ts` |
 | I18 | Every deck is within its size and top limits, lies over the building, clears every wall in height, overlaps no other deck and stays under the ceiling. | `decks.ts` |
 | I19 | A stair's `reaches` and `startsAt` name existing decks its height matches the deck it reaches and its top is above the deck it starts at; a winder is deeper than wide; a linked piece, and a kind that stands in every layout such as a stair, stands once in every layout state at the same place. | `stair-links.ts` |
 | I20 | Every column is within the column size range, stands free or in a wall's line, is at least as deep as that wall and touches no other wall. | `column-checks.ts` |
@@ -89,7 +90,8 @@ A document is valid when `validateDocument` finds no violation. A `Violation` (`
 | I25 | A section's ID is one capital letter, its line is at least `MIN_SECTION_LENGTH` (0.50 m) and its depth is not negative. | `validate-sections.ts` |
 | I26 | A named area is at least `MIN_AREA_SIZE` (0.30 m) a side and overlaps no other area. | `validate-areas.ts` |
 | I27 | A ceiling fan's bottom is at least `FAN_HEADROOM` (2.10 m) above the top of the surface it stands on. | `queries/fit.ts`, `queries/fan.ts` |
-| I28 | Every roof window sits under a shed or gable, is 0.30 to 2.00 m across and 0.30 to 2.50 m along its slope, lies inside the floor walls' outer box, on a gable within one slope, and overlaps no other roof window. | `roof-windows.ts` |
+| I28 | Every roof window sits under a shed or gable, is 0.30 to 2.00 m across and 0.30 to 2.60 m along its slope, lies inside the floor walls' outer box, within one slope, the one it keeps, and overlaps no other roof window. | `roof-windows.ts` |
+| I29 | Every dormer sits under a shed or gable, is at least 0.60 m wide, has its front at least 0.30 m above the eave and a roof flatter than its slope, stands on full outside walls across its front, lies within one slope, the one it keeps, and overlaps no other dormer and no roof window. | `dormers.ts` |
 
 Owners: I1 to I7, I13, I20 and I26 [walls-rooms.md](walls-rooms.md); I8 this document; I9 [layouts.md](layouts.md); I10 and I11 [furniture.md](furniture.md), [seating.md](seating.md) and [heights-decks.md](heights-decks.md); I12 [openings.md](openings.md); I14, I23 and I24 [export.md](export.md); I15 [tools.md](tools.md); I16 [underlay.md](underlay.md); I17 [heights-decks.md](heights-decks.md) and [roofs.md](roofs.md); I18 and I22 [heights-decks.md](heights-decks.md); I19 [stairs.md](stairs.md) and [layouts.md](layouts.md); I21 [levels.md](levels.md); I25 [sections.md](sections.md); I27 [lights.md](lights.md); I28 [roofs.md](roofs.md).
 
@@ -204,7 +206,7 @@ Nothing validates on load. The first `fromStored` and `validateDocument` run on 
 
 A new project's file is written from `emptyStored()`, with no layout state. The upgrade in memory gives it `s0` "Layout", and the file has it after the first accepted changeset.
 
-On the wire every one of the eighteen tables must be present (`parseStoredDocument` with its default), and a snapshot that lacks one is refused. `fromStored` (`parseTables` in `shape-tables.ts`) shape-checks every row, does not validate, and reads `dimensions`, `underlays`, `logos`, `ceilings`, `decks`, `deckHoles`, `sheets`, `sections`, `areas` and `roofWindows` as empty when absent; the other eight must be present. The web app's `readDrawing` fills a missing `roofWindows` alone, so a file saved before roof windows opens and a file missing any other table is still refused.
+On the wire every one of the nineteen tables must be present (`parseStoredDocument` with its default), and a snapshot that lacks one is refused. `fromStored` (`parseTables` in `shape-tables.ts`) shape-checks every row, does not validate, and reads `dimensions`, `underlays`, `logos`, `ceilings`, `decks`, `deckHoles`, `sheets`, `sections`, `areas`, `roofWindows` and `dormers` as empty when absent; the other eight must be present. The web app's `readDrawing` fills a missing `roofWindows` and `dormers` alone, so a file saved before roof windows or dormers opens and a file missing any other table is still refused.
 
 ### Migrations and fill steps
 

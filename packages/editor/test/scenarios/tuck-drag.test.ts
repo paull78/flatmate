@@ -3,6 +3,7 @@ import { anchorAtMm, placementCentre, type Command, type Document, type Placemen
 import type { Point } from "@fm/protocol";
 import { roomDoc, withCommands } from "../builders";
 import { FakeShell } from "../fake-shell";
+import { placeAt } from "../kit";
 
 // The tuck snap through the gestures (seating.11, AC-08): a one-piece Select drag, the Object tool's ghost and a
 // duplicate's ghost tuck a chair; a group drag and a domain command (MCP's path) never do. roomDoc: 6 × 4 m. The desk:
@@ -10,11 +11,10 @@ import { FakeShell } from "../fake-shell";
 // (2, 2.5); centred on y 2.9 its front comes 0.093 from the edge (7.4 px at zoom 80), and tucked its back edge's
 // middle is on y 3.2 at 180°, 0.35 m under. At zoom 80 on Auto a drag moves by multiples of 0.2 m.
 
-const place = (opId: string, kind: string, at: Point, rotation = 0): Command => ({ type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at, rotation });
 const CHAIR_AT = { x: 2, y: 2.5 };
 
 function deskAndChair(...more: Command[]): Document {
-  return withCommands(roomDoc(), place("desk", "desk", { x: 2, y: 3.9 }), place("chair", "chair", anchorAtMm(CHAIR_AT, 0.45, 210), 210), ...more);
+  return withCommands(roomDoc(), placeAt("desk", "desk", { x: 2, y: 3.9 }), placeAt("chair", "chair", anchorAtMm(CHAIR_AT, 0.45, 210), 210), ...more);
 }
 
 const chairs = (doc: Document): Placement[] => Object.values(doc.placements).filter((p) => doc.objects[p.object]?.kind === "chair").sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -60,7 +60,7 @@ describe("the tuck snap in the gestures (AC-08)", () => {
   });
 
   it("the Object tool's ghost tucks and its click places the chair tucked", () => {
-    const shell = FakeShell.withDocument(withCommands(roomDoc(), place("desk", "desk", { x: 2, y: 3.9 })));
+    const shell = FakeShell.withDocument(withCommands(roomDoc(), placeAt("desk", "desk", { x: 2, y: 3.9 })));
     shell.ui({ type: "pickKind", kind: "chair" });
     const t = shell.state.tool;
     if (t.name !== "object") throw new Error("not the Object tool");
@@ -74,7 +74,7 @@ describe("the tuck snap in the gestures (AC-08)", () => {
 
   it("tucked, no guide pulls the chair along the edge", () => {
     // Centred on x 1.66 the tucked chair's box starts at 1.435, within the tolerance of the desk's side line 1.4.
-    const shell = FakeShell.withDocument(withCommands(roomDoc(), place("desk", "desk", { x: 2, y: 3.9 })));
+    const shell = FakeShell.withDocument(withCommands(roomDoc(), placeAt("desk", "desk", { x: 2, y: 3.9 })));
     shell.ui({ type: "pickKind", kind: "chair" });
     const t = shell.state.tool;
     if (t.name !== "object") throw new Error("not the Object tool");
@@ -103,7 +103,7 @@ describe("the tuck snap in the gestures (AC-08)", () => {
   });
 
   it("groups don't tuck", () => {
-    const shell = FakeShell.withDocument(deskAndChair(place("box", "block", { x: 4.5, y: 2.5 })));
+    const shell = FakeShell.withDocument(deskAndChair(placeAt("box", "block", { x: 4.5, y: 2.5 })));
     shell.click(CHAIR_AT);
     shell.click({ x: 4.5, y: 2 }, { shift: true });
     expect(shell.state.selection).toHaveLength(2);
@@ -116,9 +116,9 @@ describe("the tuck snap in the gestures (AC-08)", () => {
   });
 
   it("a domain command (MCP's place_object) applies no gesture rule", () => {
-    const shell = FakeShell.withDocument(withCommands(roomDoc(), place("desk", "desk", { x: 2, y: 3.9 })));
+    const shell = FakeShell.withDocument(withCommands(roomDoc(), placeAt("desk", "desk", { x: 2, y: 3.9 })));
     const at = anchorAtMm({ x: 2, y: 2.9 }, 0.45, 210);
-    shell.command(place("mcp", "chair", at, 210));
+    shell.command(placeAt("mcp", "chair", at, 210));
     expect(pose(chairs(shell.doc())[0])).toEqual({ at, rotation: 210 });
   });
 });

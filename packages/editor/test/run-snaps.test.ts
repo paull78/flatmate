@@ -4,7 +4,7 @@ import { liveDistances } from "../src/view/distances";
 import { jointAt, pointOf, roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
 
-// Step 07 (spec M1 "Snapping across", "Live distances"): a moving run lines up with exactly parallel walls on screen,
+// Snapping across and live distances (spec: wall-editing): a moving run lines up with exactly parallel walls on screen,
 // face to face or centre to centre, within 10 px (0.125 m at 80 px/m), winning over the grid; and shows the clear
 // distance to the nearest parallel face on each side, none while refused. The snap step is 1 cm here, so the grid
 // never lands on the lined-up place by itself.

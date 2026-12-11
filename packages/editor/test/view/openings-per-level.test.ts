@@ -5,13 +5,13 @@ import { planPicture } from "../../src/view/picture";
 import { floorView } from "../../src/view/plan-view";
 import { CANVAS_STYLE, PRESENTATION_STYLE } from "../../src/view/plan-style";
 import type { Primitive } from "../../src/view/scene-types";
-import { LOFT_ROOM_LOFT, loftRoomDoc, wallBetween, withCommands } from "../builders";
+import { LOFT_ROOM_LOFT, loftRoomDoc, withCommands } from "../builders";
+import { north } from "../kit";
 
-// The plan per level (sills step 07, AC-06; sills.05): an opening the level's cut crosses draws as today; one wholly
+// The plan per level (AC-06; sills.05): an opening the level's cut crosses draws as today; one wholly
 // above the cut draws its span's outline across the wall dashed, with no leaf, swing or glass; one wholly below isn't
 // drawn. loftRoomDoc: the 6 × 4 shell under 3.05, the floor's cut at 1.20, the loft at 2.15 whose cut is 2.60.
 
-const north = (doc: Document): string => wallBetween(doc, { x: 6, y: 4 }, { x: 0, y: 4 });
 /** loftRoomDoc with one window on its north wall, x 4.5–5.5, sill and head as given. */
 function withWindow(sill: number, head: number): Document {
   const doc = loftRoomDoc();
@@ -24,7 +24,7 @@ const floorLevel = (doc: Document): Level => levels(doc)[0] ?? levelOf(doc, null
 const layer = (doc: Document, level: Level): readonly Primitive[] => openingsLayer(doc, level, CANVAS_STYLE, "", false, "", true);
 const dashed = (ps: readonly Primitive[]): boolean => ps.length > 0 && ps.every((p) => p.kind === "segment" && p.dash !== undefined);
 
-describe("openings at each level's cut (sills step 07)", () => {
+describe("openings at each level's cut", () => {
   it("at the floor, a window 2.40–2.90 draws only its outline, dashed: two jambs and two faces", () => {
     const doc = withWindow(2.4, 2.9);
     const ps = layer(doc, floorLevel(doc));

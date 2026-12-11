@@ -150,13 +150,13 @@ A group is walls and pieces of the active layout, alone or mixed (`packages/edit
 
 ## Claude's tools
 
-Claude gives exact coordinates, with no snaps (`packages/mcp/src/shell-tools.ts`; see [mcp.md](mcp.md)).
+Claude gives exact coordinates, with no snaps (`packages/mcp/src/shell-tools.ts`; see [mcp.md](mcp.md)). `draw_room`, `add_wall` and `add_walls` reply the new walls' ids in order as `walls`; a missing wall or joint is refused as "No wall has the id …" before the domain.
 
 | Tool | Command |
 |---|---|
 | `move_walls { walls, by, objects?, layout? }` | `moveWalls` on the walls named, not their runs; `objects` need `layout` |
 | `move_joint { joint, to }` | `connectJoint` |
-| `split_wall { wall, offset }` | `splitWall` |
+| `split_wall { wall, offset }` | `splitWall`; the reply's `walls` gives both halves, the one from joint a (which keeps the id) first |
 | `straighten_wall { wall }` | `straightenWalls` |
 | `set_wall_length { wall, length }` | `setWallLength`, keeping joint a; the centreline length, not the clear length |
 | `delete` on a straight joint | `deleteEntities`, which joins the walls |

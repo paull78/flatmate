@@ -5,9 +5,9 @@ The 3D view shows the drawing; the plan edits it. This document covers what the 
 ## What it is
 
 - **Read-only.** Clicks and drags in the panel never reach the plan; nothing is selected in 3D. Pieces and decks selected on the plan draw in the selection blue.
-- **Built from plan shape and height range.** Rooms' floors, each wall's mitred outline and range, each opening's range (`openingRange`), decks, guard runs, and each piece's drawn shape, pose and range in the viewed layout. Nothing is stored for 3D.
+- **Built from plan shape and height range.** Rooms' floors, each wall's mitred outline and range, each opening's range (`openingRange`) and a To ceiling window's top line (`openingOutline`), decks, guard runs, and each piece's drawn shape, pose and range in the viewed layout. Nothing is stored for 3D.
 - **Per viewer.** `View3dState` in `packages/editor/src/view3d-state.ts` is `{ open, size, roof, lofts }` and the camera's view (`yaw`, `tilt`, `pivot`, `zoom`, `projection`), starting as `CLOSED_3D`, never synced, saved or undone.
-- **Plain data first.** `view3dItems` (`view3d/items.ts`) turns the document into `Item3d` values (`floor`, `wall`, `deck`, `guard`, `piece`, in `view3d/types.ts`); `faces3d` (`view3d/faces.ts`) turns each into faces. The panel and project cards draw them with WebGL2, Claude's `look` with `raster3d`, through one camera uniform (`view3dUniform`).
+- **Plain data first.** `view3dItems` (`view3d/items.ts`) turns the document into `Item3d` values (`floor`, `wall`, `deck`, `guard`, `piece`, in `view3d/types.ts`); `faces3d` (`view3d/faces.ts`) turns each into faces. The panel and project cards draw them with WebGL2, Claude's `look` with `raster3d`, through one camera uniform (`view3dUniform`). `raster3d` gives a sample on an edge two triangles share to exactly one of them (the top-left rule, the edge worked out in one fixed order), so no crack shows along a seam.
 - **Finishes.** The panel follows the viewer's Finishes switch ([finishes.md](finishes.md)). A project card's 3D (`cardFrame3d`) always shows finishes, selects nothing, has no ground or background, and draws a trailer only on wheels ([cards.md](cards.md)).
 - During the Day/Night flip ([layouts.md](layouts.md)) pieces take the plan's tweened poses; a piece in one layout only shows until the middle of the flip, or from it.
 
@@ -54,7 +54,7 @@ A `Face3d` is a flat ring with holes, a colour, its owner (`itemKey`, as `wall/<
 
 ## Walls in 3D
 
-A wall is its mitred plan outline ([walls-rooms.md](walls-rooms.md)) raised from its bottom to its top as one holed solid (`wallFaces` in `view3d/wall-faces.ts`). Along the wall and up it is a grid cut at every opening's ends, sill and head; a cell is wall where no opening covers it:
+A wall is its mitred plan outline ([walls-rooms.md](walls-rooms.md)) raised from its bottom to its top as one holed solid (`wallFaces` in `view3d/wall-faces.ts`). Along the wall and up it is a grid cut at every opening's ends, sill and head; a cell is wall where no opening covers it. A To ceiling window with a sloped top is a slot up to the wall's top in the grid, and the wall over its top line comes back as convex pieces ([openings.md](openings.md)):
 
 ```
    top  ┌────┬────┬─────┬────┐
@@ -92,11 +92,13 @@ The box stays the rule: fit, collisions, zones, headroom and selection see only 
 - **No piece reads another.** A table's legs may cut a chair tucked at a corner, and a shelf over a desk may meet its monitor.
 - **Face budget.** At most 150 faces per piece at any size up to 10 m; 150 × (1 + chairs) for a table or desk with chairs.
 
-**Colour.** Each part has a slot, three shades (top, lit, shaded) in `STYLE_3D.slots` (`view3d/style.ts`). Tops: `wood` `#d6b88f`, `dark` `#4d4945`, `fabric` `#9db09a`, `linen` `#f3e7d3`, `laminate` `#f8f7f3`, `metal` `#bcc1c6`, `ceramic` `#f5f5f2`, `plain` `#f4f3f0`, `flame` `#f2a33a`. Every slot's top stays more than 14 apart from the floor, a deck's top, the selection blue and the background. A selected piece draws all its parts in the selection blue.
+**Colour.** Each part has a slot, three shades (top, lit, shaded) in `STYLE_3D.slots` (`view3d/style.ts`). Tops: `wood` `#d6b88f`, `dark` `#4d4945`, `fabric` `#9db09a`, `linen` `#f3e7d3`, `laminate` `#f8f7f3`, `metal` `#bcc1c6`, `ceramic` `#f5f5f2`, `plain` `#f4f3f0`, `flame` `#f2a33a`, `well` `#1d1c1b` (a stair from below's dark panel, [stair-below.md](stair-below.md)). Every slot's top stays more than 14 apart from the floor, a deck's top, the selection blue and the background. A selected piece draws all its parts in the selection blue.
+
+**A piece's colour.** A coloured piece ([furniture-use.md](furniture-use.md#colours)) draws its own parts in its material's slots in the colour's shades: `fabric` paints the `fabric` and `linen` parts, `wood` the `wood` parts, `painted` the `laminate` parts, `metal` the `metal` parts. The colour is the top; lit and shaded are 0.891 and 0.776 of it, the slots' ratios (`pieceShades` in `packages/editor/src/colours.ts`). Its other parts keep their slots, and a set's chairs (parts marked `fixed`) keep theirs. Selected, it draws all in the selection blue. The swatches and the refusal of a colour near the selection blue (any shade within 14 of a selection shade) are in the same module.
 
 ## Decks
 
-A deck is its slab ([heights-decks.md](heights-decks.md)) extruded with its holes open (`slabPrism`): a solid deck from the floor, a hollow one from its underside, to its top. It draws in mid oak (`STYLE_3D.deck`, top `#c49a6c`), its top in its finish if any ([finishes.md](finishes.md)), all blue when selected. The roof's slab draws only with the Roof switch on ([roofs.md](roofs.md)).
+A deck is its slab ([heights-decks.md](heights-decks.md)) extruded with its holes open (`slabPrism`): a solid deck from the floor, a hollow one from its underside, to its top. It draws in mid oak (`STYLE_3D.deck`, top `#c49a6c`), its top in its finish if any ([finishes.md](finishes.md)), all blue when selected. The roof's slab draws only with the Roof switch on ([roofs.md](roofs.md)); the roof's structure draws whenever it is on, the switch on or off ([roof-structure.md](roof-structure.md)).
 
 ## look in 3D
 
@@ -112,7 +114,7 @@ Two renderers draw one picture: the panel's WebGL picture of the sample studio a
 - No lights or shadows beyond flat shading; nothing see-through.
 - No selecting or editing in 3D.
 - The frame reads only walls and ceilings, never door leaves or the roof's overhang: a wide door leaf swinging outward from a very small room can run off the picture.
-- A leaf has one pose ([openings.md](openings.md)). No piece's parts read another's.
+- A leaf has one pose ([openings-drawn.md](openings-drawn.md)). No piece's parts read another's.
 - No textures, imported models, bevels, lying cylinders or sloped parts.
 - No 3D view on the PDF and no WebGPU 3D renderer; `look`'s pictures stay square.
 - An L joint whose walls have different tops keeps its mitred corner.

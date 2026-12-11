@@ -10,7 +10,7 @@ import { svgToPng } from "../src/rasterise";
 import { createMcpServer } from "../src/server";
 import type { EditorSession } from "../src/session";
 import { createTools, type LookReply, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 import { pngPixels, pngSize, rgb } from "./pictures";
 
 // Claude's sections (AC-11), through the real tools on the real server app, a second client watching. The picture itself
@@ -25,10 +25,7 @@ afterEach(() => {
 });
 
 type Listed = DrawingSummary & { result?: { section?: string; sheet?: string } };
-function summary(r: Reply): Listed {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Listed => replyJson(r);
 function refused(r: LookReply): string {
   expect(r.isError, r.text).toBe(true);
   return r.text;

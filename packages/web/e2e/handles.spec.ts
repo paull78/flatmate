@@ -3,12 +3,12 @@ import { COLORS } from "@fm/editor";
 import { clickAt, dragFromTo, drawRectRoom, moveTo } from "./support/canvas";
 import { distance, expectPixel, pixelAt } from "./support/pixels";
 import { pickCard } from "./support/palette";
+import { canvasOf } from "./support/app-driver";
 
 // Furniture grips in the browser (spec: tools, direct.03–direct.06). The room is 6 × 4 with inner faces at x 0.1/5.9 and
 // y 0.1/3.9; the sofa bed (2.00 × 0.90) is centred on (3, 2): x 2–4, y 1.55–2.45, front facing −y. Its right grip is at
 // (4, 2), its rotation grip at (3, 1.25). At zoom 80 the Auto snap step is 0.2 m, so drags end on that grid.
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 const AWAY = { x: 8, y: -1 }; // the cursor off the drawing, so no hover changes the probes
 const RIGHT_GRIP = { x: 4, y: 2 };
 const ROTATE_GRIP = { x: 3, y: 1.25 }; // 1.55 − ROTATE_GRIP_PX (24) / 80, view/handles.ts

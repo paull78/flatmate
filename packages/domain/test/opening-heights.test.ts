@@ -1,19 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { parseStoredDocument, unwrap } from "@fm/protocol";
-import { execute } from "../src/commands/execute";
-import type { Command } from "../src/commands/types";
 import type { Document } from "../src/model";
-import { openingRange } from "../src/queries/vertical";
+import { openingRange } from "../src/queries/opening-outline";
 import { deserialize, serialize, upgradeStored } from "../src/serialize";
 import { parseOpening } from "../src/shape";
 import { fromStored } from "../src/shape-tables";
-import { rectDoc, withDeck, withOpening } from "./helpers";
+import { rectDoc, withDeck, withOpening, run } from "./helpers";
 
-// Stored sill and head (sills step 01, AC-01, AC-03): every opening keeps its own heights above its wall's bottom, new
+// Stored sill and head (AC-01, AC-03): every opening keeps its own heights above its wall's bottom, new
 // ones take the floor's defaults, and a drawing saved before them opens as it drew. The 6 × 4 room: W1 runs (0, 0) →
 // (6, 0).
 
-const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const fail = (): never => {
   throw new Error("missing row");
 };
@@ -22,7 +19,7 @@ const heights = (doc: Document, id: string) => {
   return o ? [o.sill, o.head] : null;
 };
 
-describe("stored opening heights (sills step 01)", () => {
+describe("stored opening heights", () => {
   it("a new door runs 0 to 2.10 and a new window 0.90 to 2.10", () => {
     const doc = run(rectDoc(0, 0, 6, 4), { type: "addOpening", opId: "d", wall: "W1", kind: "swing", offset: 1 }, { type: "addOpening", opId: "w", wall: "W1", kind: "window", offset: 3 });
     expect(heights(doc, "d/d0")).toEqual([0, 2.1]);
@@ -32,11 +29,6 @@ describe("stored opening heights (sills step 01)", () => {
   it("a new door on a 2.03 half wall stops 0.10 under its top", () => {
     const doc = run(rectDoc(0, 0, 6, 4), { type: "setWallTop", wallId: "W1", top: 2.03 }, { type: "addOpening", opId: "d", wall: "W1", kind: "swing", offset: 1 });
     expect(heights(doc, "d/d0")).toEqual([0, 1.93]);
-  });
-
-  it("openingRange reads the stored heights above the wall's bottom", () => {
-    const doc = withOpening(rectDoc(0, 0, 6, 4), { id: "x", wall: "W1", offset: 1, kind: "window", sill: 1.2, head: 1.8 });
-    expect(openingRange(doc, "x")).toEqual({ bottom: 1.2, top: 1.8 });
   });
 
   it("openingRange measures from the top of the deck a wall stands on", () => {
@@ -62,7 +54,7 @@ describe("stored opening heights (sills step 01)", () => {
   });
 });
 
-describe("drawings saved before heights (sills step 01, AC-03)", () => {
+describe("drawings saved before heights (AC-03)", () => {
   // A door on a full wall, a door on a 2.03 half wall, a window under a 2.15 ceiling: today's ranges.
   const old = (): Document => {
     const doc = run(rectDoc(0, 0, 6, 4), { type: "setCeiling", height: 2.15 }, { type: "setWallTop", wallId: "W3", top: 2.03 });

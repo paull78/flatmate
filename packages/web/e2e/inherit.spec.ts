@@ -2,17 +2,15 @@ import { expect, test, type Page } from "@playwright/test";
 import { finishShades, type Point3 } from "@fm/editor";
 import { clickAt, drawRectRoom } from "./support/canvas";
 import { distance, screenPixel } from "./support/pixels";
-import { screen3d } from "./support/probe3d";
+import { screen3d, panel, ROOM } from "./support/probe3d";
 import { openSection } from "./support/sections";
+import { canvasOf } from "./support/app-driver";
 
-// Inherited wall finishes in the browser (inherit step 09, AC-02, AC-03, AC-05, AC-06, AC-08, AC-09): the house's outside
+// Inherited wall finishes in the browser (AC-02, AC-03, AC-05, AC-06, AC-08, AC-09): the house's outside
 // walls and a room's walls set once, seen in the WebGL 3D panel; a customised wall keeps its finish when the room is
 // repainted; a wall drawn later comes out in the room's; Reset returns the custom wall; Properties sections remember
 // being opened. drawRectRoom's 6 × 4 m room: its north wall's inner face at y 3.9, its south wall's outer face at y −0.1.
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
-const panel = (page: Page) => page.getByTestId("view3d-panel");
-const ROOM = { min: { x: -0.1, y: -0.1 }, max: { x: 6.1, y: 4.1 }, top: 2.5 };
 const INNER = { x: 3, y: 3.9, z: 1.2 }; // the north wall's inner face, seen over the south wall from the default camera
 const OUTER = { x: 3, y: -0.1, z: 1.2 }; // the south wall's outer face, facing the default camera
 const BLUE = "#2f3e57", SAGE = "#a8b59a", RED = "#d0302a", SAND = "#e3d9c6";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { footprintQuad, type Document } from "@fm/domain";
+import { footprintQuad } from "@fm/domain";
 import { COLORS } from "../src/view/colors";
 import { flipObjectsLayer, ghostPrimitives, objectsLayer } from "../src/view/objects-layer";
 import { PALETTE, tileLook } from "../src/view/palette";
@@ -8,22 +8,13 @@ import { CANVAS_STYLE, PRESENTATION_STYLE } from "../src/view/plan-style";
 import type { Primitive } from "../src/view/scene-types";
 import { place } from "./object-look-helpers";
 import { floorView } from "../src/view/plan-view";
+import { polygons } from "./scene-readers";
+import { withSecondLayout } from "./kit";
 
 // The fill follows the kind's shape (furnish.12, .18, shapefit.01): pieces selected or not, the ghost fitting or red,
 // the flip, the tile and the exports. Fit checks the same shape.
 
-const polygons = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "polygon" ? [p] : []));
-
 /** The helper's document plus a second layout s1 holding the same object, moved, as placement p1. */
-function withSecondLayout(doc: Document): Document {
-  const p = doc.placements["p"];
-  if (!p) throw new Error("no placement");
-  return {
-    ...doc,
-    states: { ...doc.states, s1: { id: "s1", name: "Night", order: 1 } },
-    placements: { ...doc.placements, p1: { ...p, id: "p1", state: "s1", at: { x: 1, y: 0.5 } } },
-  };
-}
 
 describe("shaped fills (furnish.12, .18, shapefit.01)", () => {
   it("objects layer: shaped fill, selected or not", () => {

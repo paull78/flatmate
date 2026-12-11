@@ -8,6 +8,7 @@ import type { Primitive } from "../src/view/scene-types";
 import { roomDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { prompt } from "./scene-readers";
 
 // The Dimension tool (spec §Placing). FakeShell.local() is an empty drawing at zoom 80: Auto snaps to 0.2 m and the
 // snap tolerance is 0.125 m. An empty drawing keeps these answers stable when anchoring and face snaps arrive.
@@ -20,7 +21,6 @@ const tool = (shell: FakeShell) => {
 const rows = (shell: FakeShell) => Object.values(shell.doc().dimensions);
 const layer = (shell: FakeShell): readonly Primitive[] => shell.scene().layers.find((l) => l.name === "dimensions")?.primitives ?? [];
 const texts = (shell: FakeShell): string[] => layer(shell).flatMap((p) => (p.kind === "text" ? [p.text] : []));
-const prompt = (shell: FakeShell): string => shell.view().commandBar.prompt;
 
 function armed(): FakeShell {
   const shell = FakeShell.local();

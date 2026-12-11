@@ -8,7 +8,7 @@ import { applyPatch, invertPatch } from "../src/patch";
 import { AREA_UNAVAILABLE } from "../src/queries/area";
 import { dimensionPoints } from "../src/queries/dimensions";
 import { orphanLabelIds, zones } from "../src/queries/zones";
-import { deepFreeze, docOf, place, rectDoc, withOpening } from "./helpers";
+import { deepFreeze, docOf, place, rectDoc, withOpening, wallRow } from "./helpers";
 
 const divided = (labels: [string, number, number, string][]) =>
   docOf({
@@ -120,12 +120,12 @@ describe("deleteEntities: the merge patch", () => {
     const { doc, patch } = del(kitchenDining(), [wall("D")]);
     expect(patch.puts).toEqual(expect.arrayContaining([
       { table: "zoneLabels", entity: { id: "L1", at: { x: 1.5, y: 2 }, name: "Kitchen / Dining", finish: null } },
-      { table: "walls", entity: { id: "B1", a: "J1", b: "J2", thickness: 0.2, top: "ceiling", base: "floor", column: false } },
+      { table: "walls", entity: wallRow("B1", "J1", "J2") },
     ]));
     expect(patch.deletes).toEqual(expect.arrayContaining([{ table: "walls", id: "D" }, { table: "zoneLabels", id: "L2" }, wall("B2"), wall("T2"), { table: "joints", id: "S1" }, { table: "joints", id: "S2" }]));
     expect(Object.keys(doc.walls).sort()).toEqual(["B1", "L", "R", "T1"]);
     expect(patch.before).toEqual(expect.arrayContaining([
-      { table: "walls", id: "D", value: { id: "D", a: "S1", b: "S2", thickness: 0.2, top: "ceiling", base: "floor", column: false } },
+      { table: "walls", id: "D", value: wallRow("D", "S1", "S2") },
       { table: "zoneLabels", id: "L1", value: { id: "L1", at: { x: 1.5, y: 2 }, name: "Kitchen", finish: null } },
       { table: "zoneLabels", id: "L2", value: { id: "L2", at: { x: 4.5, y: 2 }, name: "Dining", finish: null } },
     ]));
@@ -286,7 +286,6 @@ describe("deleteEntities and layout rows (spec: layouts)", () => {
     });
   });
 });
-
 
 describe("deleteEntities and openings (spec: openings)", () => {
   it("deleting a wall deletes its two openings in the same patch (AC-19)", () => {

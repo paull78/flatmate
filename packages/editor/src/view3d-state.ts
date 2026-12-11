@@ -10,6 +10,7 @@ import { hiddenWalls } from "./view3d/hidden";
 import { view3dItems } from "./view3d/items";
 import { withoutLofts } from "./view3d/lofts";
 import { roofFaces } from "./view3d/roof-faces";
+import { structureFaces } from "./view3d/structure-faces";
 import { STYLE_3D } from "./view3d/style";
 import { framedBounds, surroundingsRow } from "./view3d/surroundings";
 import type { Bounds3, Camera3dView, View3d, View3dFrame } from "./view3d/types";
@@ -131,8 +132,8 @@ const sceneFor = memoLast(
     const shell = shellBounds(doc);
     if (!shell) return null;
     const flip = flipFrom !== null && flipTo !== null ? { from: flipFrom, to: flipTo, t: flipT } : null;
-    const items = view3dItems(doc, layout, flip, idsOf(selection), finishes, roof);
-    const scene: View3d = { items: lofts ? items : withoutLofts(doc, items), bounds: shell, hidden: idsOf(hidden), ...(roof ? { roof: roofFaces(doc, STYLE_3D, finishes) } : {}) };
+    const items = view3dItems(doc, layout, { flip, selection: idsOf(selection), finishes, roof });
+    const scene: View3d = { items: lofts ? items : withoutLofts(doc, items), bounds: shell, hidden: idsOf(hidden), structure: structureFaces(doc, STYLE_3D), ...(roof ? { roof: roofFaces(doc, STYLE_3D, finishes) } : {}) };
     const row = surroundingsRow(doc)?.row; // undefined: None, today's scene
     if (!row) return scene;
     const wheels = { trailer: trailerOf(doc), doors: outsideDoors(doc) };

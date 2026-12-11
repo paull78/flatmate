@@ -4,19 +4,10 @@ import { applyPatch } from "../src/patch";
 import { execute } from "../src/commands/execute";
 import { emptyDocument } from "../src/model";
 import { validateDocument } from "../src/validate";
+import { refusal, run } from "./helpers";
 
 // setStair (riser.01, .02, .07, .11): a target riser keeps the run; a going keeps the riser and sets the run; bad values
 // and a run that doesn't fit are refused with nothing changed.
-
-const run = (doc: Document, cmd: Command): Document => {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-};
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 
 /** An 8 × 3 m room under a 3.05 ceiling, with a loft over x 6–8, and a stair of `kind` at its edge rising toward +x. */
 function house(kind = "stair", d = 2.99, w = 0.9): Document {

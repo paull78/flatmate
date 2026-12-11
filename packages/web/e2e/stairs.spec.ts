@@ -2,7 +2,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 import { COLORS } from "@fm/editor";
 import { isRecord } from "@fm/protocol";
 import { clickAt, dragFromTo, moveTo, toScreen, type WorldPoint } from "./support/canvas";
-import { waitSaved } from "./support/app-driver";
+import { waitSaved, canvasOf } from "./support/app-driver";
 import { startMcp } from "./support/mcp-stdio";
 import { distance, pixelAt } from "./support/pixels";
 import { deleteProjects, storedDocument } from "./support/stored";
@@ -15,7 +15,6 @@ import { card, showGroup } from "./support/palette";
 // same place; Properties shows its 10 risers and Fit run sets its run; a desk slid toward an open stair's bottom step
 // is refused with both heights. Server mode; the room and the loft are seeded through a real stdio MCP process.
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 const AWAY = { x: 8, y: -1 }; // keeps the pointer and its hover off the probes
 
 let projects: string[] = [];

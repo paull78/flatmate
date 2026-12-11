@@ -1,7 +1,7 @@
-import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { COLORS } from "@fm/editor";
 import { toScreen, type WorldPoint } from "./support/canvas";
-import { waitSaved } from "./support/app-driver";
+import { waitSaved, canvasOf, frames } from "./support/app-driver";
 import { startMcp } from "./support/mcp-stdio";
 import { pickCard } from "./support/palette";
 import { pieces } from "./support/pieces";
@@ -33,8 +33,6 @@ test.afterEach(async () => {
   projects = [];
   contexts = [];
 });
-
-const canvasOf = (page: Page): Locator => page.getByTestId("canvas");
 
 /** A 6 × 4 room with a loft over its west half (x 0.1–3.1), opened by Alice in `renderer`. */
 async function underLoft(browser: Browser, { renderer, label }: Renderer): Promise<{ page: Page; project: string }> {
@@ -140,9 +138,10 @@ for (const look of RENDERERS) {
       await page.keyboard.press("3");
       await expect(page.getByTestId("view3d-panel")).toBeVisible();
       // On its face, low, so any projection finds it; the window round it is wide enough for the small corner panel in
-      // perspective, where the wardrobe under the loft's middle draws about 30 px across (camera3d step 04).
+      // perspective, where the wardrobe under the loft's middle draws about 30 px across.
       const face = await screen3d(page, ROOM, { x: piece.at.x, y: piece.at.y - piece.d / 2, z: 0.15 });
-      await page.waitForTimeout(500); // the panel opens and draws over a few frames
+      await expect(page.locator('[data-testid="view3d"] canvas')).toHaveCount(1);
+      await frames(page); // the panel's first frame
       const withPiece = await panelPixels(page);
       await page.keyboard.press("ControlOrMeta+z");
       await expect.poll(async () => (await pieces(project)).length).toBe(0);

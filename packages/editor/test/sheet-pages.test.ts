@@ -6,19 +6,14 @@ import { pagesOf, sheetPages, sheetSet, showsPart, type SheetPage } from "../src
 import { PRESENTATION_STYLE } from "../src/view/plan-style";
 import type { Primitive } from "../src/view/scene-types";
 import { clearRoomDoc, roomDoc, wallDoc, withCommands } from "./builders";
-import { FakeHost } from "./fake-shell";
+import { pageTexts } from "./scene-readers";
+import { datedHost } from "./kit";
 
 // Pages from sheetsOf (sheetset.08, .17, .19, .20; AC-01, AC-04, AC-05, AC-11): one plan page per sheet In PDF, each at
 // its own scale and framing, in one solid frame, with its title at the bottom left and the number at the column's foot.
 
-function host(): FakeHost {
-  const h = new FakeHost();
-  h.today = () => "2026-10-13";
-  return h;
-}
-
 type Options = { paper?: PaperName; scale?: number | "fit" };
-const options = ({ paper = "A4", scale = 50 }: Options = {}) => ({ projectName: "Flat", paper, scale, host: host(), finishes: true });
+const options = ({ paper = "A4", scale = 50 }: Options = {}) => ({ projectName: "Flat", paper, scale, host: datedHost(), finishes: true });
 const pages = (doc: Document, o?: Options): SheetPage[] => sheetPages(doc, options(o)).pages;
 function onlyPage(doc: Document, o?: Options): SheetPage {
   const [page, ...rest] = pages(doc, o);
@@ -28,11 +23,10 @@ function onlyPage(doc: Document, o?: Options): SheetPage {
 
 type Text = Extract<Primitive, { kind: "text" }>;
 type Segment = Extract<Primitive, { kind: "segment" }>;
-const texts = (page: SheetPage): Text[] => page.primitives.flatMap((p) => (p.kind === "text" ? [p] : []));
 const segments = (page: SheetPage): Segment[] => page.primitives.flatMap((p) => (p.kind === "segment" ? [p] : []));
 const columnX = (page: SheetPage, paper: PaperName = "A4"): number => page.widthMm - MARGIN_MM - columnMm(paper);
 /** The drawing's title and scale, as the mockup prints them on one line. */
-const tag = (page: SheetPage): Text | undefined => texts(page).find((t) => t.text.includes("scale 1:"));
+const tag = (page: SheetPage): Text | undefined => pageTexts(page).find((t) => t.text.includes("scale 1:"));
 const tags = (ps: readonly SheetPage[]): (string | undefined)[] => ps.map((p) => tag(p)?.text);
 /** The walls' fills on the page, the plan's only near-black polygons. */
 const wallPoints = (page: SheetPage) => page.primitives.flatMap((p) => (p.kind === "polygon" && p.color === PRESENTATION_STYLE.wall ? p.points : []));
@@ -75,7 +69,7 @@ describe("the list of pages (AC-01)", () => {
     if (!day || !night) throw new Error("no pages");
     expect(tags([day, night])).toEqual(["DAY  ·  scale 1:50", "NIGHT  ·  scale 1:50"]);
     // At the floor: an upper level has no room tags, and "Living" is also in the column's table.
-    const inPlan = (page: SheetPage) => texts(page).filter((t) => t.text === "Living" && t.at.x < columnX(page));
+    const inPlan = (page: SheetPage) => pageTexts(page).filter((t) => t.text === "Living" && t.at.x < columnX(page));
     expect(inPlan(day)).toHaveLength(1);
     expect(inPlan(night)).toHaveLength(1);
   });
@@ -85,7 +79,7 @@ describe("the list of pages (AC-01)", () => {
     expect(tags(ps)).toEqual(["DAY  ·  scale 1:50", "NIGHT  ·  scale 1:50", "NIGHT · LOFT  ·  scale 1:50"]);
     const loft = ps[2];
     if (!loft) throw new Error("no page");
-    expect(texts(loft).filter((t) => t.text === "Living" && t.at.x < columnX(loft))).toEqual([]);
+    expect(pageTexts(loft).filter((t) => t.text === "Living" && t.at.x < columnX(loft))).toEqual([]);
   });
 
   it("one page per sheet In PDF, in order", () => {
@@ -99,7 +93,7 @@ describe("the list of pages (AC-01)", () => {
     const doc = withSheets(roomDoc(), plan("a", { title: "A" }), plan("b", { title: "B", inPdf: false }), plan("c", { title: "C" }));
     const ps = pages(doc);
     expect(tags(ps)).toEqual(["A  ·  scale 1:50", "C  ·  scale 1:50"]);
-    expect(texts(ps[1] ?? { widthMm: 0, heightMm: 0, primitives: [] }).map((t) => t.text)).toContain("Sheet 02 / 02");
+    expect(pageTexts(ps[1] ?? { widthMm: 0, heightMm: 0, primitives: [] }).map((t) => t.text)).toContain("Sheet 02 / 02");
   });
 
   it("a sheet that isn't a plan makes a blank framed page in its place", () => {
@@ -110,8 +104,8 @@ describe("the list of pages (AC-01)", () => {
     expect(wallPoints(blank)).toEqual([]);
     expect(tag(blank)).toBeUndefined();
     expect(segments(blank).filter((s) => s.a.x === columnX(blank) && s.b.x === columnX(blank))).toHaveLength(1);
-    expect(texts(blank).map((t) => t.text)).toEqual(expect.arrayContaining(["Flat", "Sheet 02 / 02"]));
-    expect(texts(blank).map((t) => t.text)).not.toContain("0"); // nothing drawn to measure: no scale bar
+    expect(pageTexts(blank).map((t) => t.text)).toEqual(expect.arrayContaining(["Flat", "Sheet 02 / 02"]));
+    expect(pageTexts(blank).map((t) => t.text)).not.toContain("0"); // nothing drawn to measure: no scale bar
   });
 });
 
@@ -135,7 +129,7 @@ describe("scale (AC-04)", () => {
 
   it("the scale bar's length is true at 1:75", () => {
     const page = onlyPage(withSheets(roomDoc(), plan("a", { scale: 75 })));
-    const at = (s: string) => texts(page).find((t) => t.text === s)?.at.x ?? Number.NaN;
+    const at = (s: string) => pageTexts(page).find((t) => t.text === s)?.at.x ?? Number.NaN;
     const k = 1000 / 75;
     expect(at("2 m") - at("0")).toBeCloseTo(2 * k, 6);
     // The bar's four cells, black and white, under its labels.
@@ -197,7 +191,7 @@ describe("framing (AC-05)", () => {
     const outsidePlan = (page: SheetPage) => page.primitives.slice(page.clips?.[0]?.to);
     const past = onlyPage(doc);
     expect(outsidePlan(past)).toEqual(outsidePlan(room({ scale: 50 })));
-    expect(texts(past).filter((t) => /part/i.test(t.text))).toEqual([]);
+    expect(pageTexts(past).filter((t) => /part/i.test(t.text))).toEqual([]);
   });
 
   it("framing survives a scale change: it's stored in metres", () => {
@@ -260,8 +254,8 @@ describe("the frame (AC-11)", () => {
 describe("what a page prints (sheetset.19, .20)", () => {
   it("the title and scale print once: at the drawing's bottom left, and not in the column", () => {
     const page = onlyPage(named(withSheets(roomDoc(), plan("a", { title: "Bedroom detail", scale: 25 }))));
-    expect(texts(page).filter((t) => t.text.includes("1:25")).map((t) => t.text)).toEqual(["BEDROOM DETAIL  ·  scale 1:25"]);
-    expect(texts(page).filter((t) => /bedroom detail/i.test(t.text))).toHaveLength(1);
+    expect(pageTexts(page).filter((t) => t.text.includes("1:25")).map((t) => t.text)).toEqual(["BEDROOM DETAIL  ·  scale 1:25"]);
+    expect(pageTexts(page).filter((t) => /bedroom detail/i.test(t.text))).toHaveLength(1);
     const printed = tag(page);
     if (!printed) throw new Error("no title");
     const area = drawingArea("A4", "landscape");
@@ -274,7 +268,7 @@ describe("what a page prints (sheetset.19, .20)", () => {
 
   it("the foot keeps the bar, paper, date and disclaimer", () => {
     const page = onlyPage(roomDoc());
-    const inColumn = texts(page).filter((t) => t.at.x >= columnX(page)).map((t) => t.text);
+    const inColumn = pageTexts(page).filter((t) => t.at.x >= columnX(page)).map((t) => t.text);
     expect(inColumn).toEqual(expect.arrayContaining(["0", "2 m", "A4", "2026-10-13", "Dimensions are approximate; check on site."]));
   });
 
@@ -290,15 +284,15 @@ describe("what a page prints (sheetset.19, .20)", () => {
 
   it('sheet number: "Sheet 02 / 03"; none for a set of one', () => {
     const three = pages(withSheets(roomDoc(), plan("a"), plan("b"), plan("c")));
-    expect(three.map((p) => texts(p).filter((t) => t.text.startsWith("Sheet ")).map((t) => t.text))).toEqual([["Sheet 01 / 03"], ["Sheet 02 / 03"], ["Sheet 03 / 03"]]);
-    expect(texts(three[1] ?? onlyPage(roomDoc())).find((t) => t.text === "Sheet 02 / 03")?.at.x).toBeGreaterThanOrEqual(columnX(three[1] ?? onlyPage(roomDoc())));
-    expect(texts(onlyPage(roomDoc())).filter((t) => t.text.startsWith("Sheet "))).toEqual([]);
+    expect(three.map((p) => pageTexts(p).filter((t) => t.text.startsWith("Sheet ")).map((t) => t.text))).toEqual([["Sheet 01 / 03"], ["Sheet 02 / 03"], ["Sheet 03 / 03"]]);
+    expect(pageTexts(three[1] ?? onlyPage(roomDoc())).find((t) => t.text === "Sheet 02 / 03")?.at.x).toBeGreaterThanOrEqual(columnX(three[1] ?? onlyPage(roomDoc())));
+    expect(pageTexts(onlyPage(roomDoc())).filter((t) => t.text.startsWith("Sheet "))).toEqual([]);
   });
 
   it("the layout key is gone: no extra plan pictures per page", () => {
     const page = pages(named(roomDoc()))[0];
     if (!page) throw new Error("no page");
-    expect(texts(page).map((t) => t.text)).not.toContain("LAYOUTS");
+    expect(pageTexts(page).map((t) => t.text)).not.toContain("LAYOUTS");
     expect(wallPoints(page).filter((q) => q.x >= columnX(page))).toEqual([]);
     const one = onlyPage(roomDoc());
     expect(wallPoints(page)).toHaveLength(wallPoints(one).length); // two layouts draw one plan a page, as one layout does
@@ -315,7 +309,7 @@ describe("pagesOf", () => {
     expect([...pagesOf(doc, a, set), ...pagesOf(doc, b, set)]).toEqual(sheetPages(doc, options()).pages);
     // An unticked sheet still has a page, for the view to show, with no number.
     const [off] = pagesOf(doc, c, set);
-    expect(off && texts(off).filter((t) => t.text.startsWith("Sheet "))).toEqual([]);
+    expect(off && pageTexts(off).filter((t) => t.text.startsWith("Sheet "))).toEqual([]);
   });
 
   it("kept per document, so the view rebuilds nothing on an event", () => {

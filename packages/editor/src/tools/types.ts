@@ -1,4 +1,4 @@
-import { type Arms, type Command, type Document, type DomainError, type EntityRef, type MotifId, type Opening, type Range, type RoofWindowView, type ResizeSide, type Side, type StairEdge, type StairEdgeShape, type StairLanding, type StairRequest } from "@fm/domain";
+import { type Arms, type Command, type Dropped, type Document, type DomainError, type EntityRef, type MotifId, type Opening, type Range, type RoofWindowView, type DormerView, type ResizeSide, type Side, type StairEdge, type StairEdgeShape, type StairLanding, type StairRequest } from "@fm/domain";
 import { assertNever, type EntityKey, type Point } from "@fm/protocol";
 import type { Arm } from "../snapping/arm-drag";
 import type { Strip } from "../snapping/zone-drag";
@@ -37,6 +37,9 @@ export type DragTarget =
   | { kind: "holeSide"; holeId: string; side: ResizeSide } // a selected hole's side grip
   | { kind: "roofWindow"; roofWindowId: string } // a selected roof window's body: moves it (roofwin.09)
   | { kind: "roofWindowSide"; roofWindowId: string; side: ResizeSide } // a selected roof window's side grip
+  | { kind: "dormer"; dormerId: string } // a selected dormer's body: slides it along its eave (dormers.12)
+  | { kind: "dormerSide"; dormerId: string; end: DormerEnd } // a selected dormer's cheek grip
+  | { kind: "openingEnd"; openingId: string; end: "a" | "b" } // a selected opening's end grip: that end moves, the other stays (opendrag.01)
   | { kind: "area"; areaId: string } // a selected named area's tag or body: moves it (areas.29)
   | { kind: "areaSide"; areaId: string; side: ResizeSide } // a selected area's side grip
   | { kind: "sectionEnd"; sectionId: string; end: "a" | "b" } // a selected section's end grip: that end moves
@@ -69,6 +72,9 @@ export type DragTry =
   | { kind: "holeSize"; at: Point; w: number; d: number } // a hole side's new centre and size
   | { kind: "roofWindowMove"; at: Point } // a roof window's new centre
   | { kind: "roofWindowSize"; at: Point; w: number; l: number } // a roof window side's new centre, width and length
+  | { kind: "dormerMove"; at: number } // a dormer's new centre along its eave
+  | { kind: "dormerSize"; at: number; w: number } // a dormer cheek's drag: its new centre and width
+  | { kind: "openingSize"; offset: number; width: number } // an opening's end grip: its new offset and width (opendrag.02)
   | { kind: "areaMove"; at: Point } // a named area's new centre
   | { kind: "areaSize"; at: Point; w: number; d: number } // an area side's new centre and size
   | { kind: "sectionEnd"; at: Point } // a section end's new place
@@ -145,6 +151,9 @@ export type ObjectGhost = {
   refused?: DomainError; // why the commit's fit refuses a caught-edge stair, when it doesn't fit (the hint line's reason)
   // A new piece lowered to fit (clarity.06): its height, its default, and the deck that limits it (null: the ceiling)
   lowered?: { h: number; from: number; under: string | null };
+  // A hung piece dropped to fit (fitlower.02): its elevation, its default, and the deck that limits it (null: the ceiling),
+  // or the roof member when one does (dropclear.02)
+  dropped?: { z: number; from: number; under: string | null; member?: Dropped["member"] };
   drawn?: true; // a footprint being drawn (sizing.07): its size label, front bar and R's turn key on it
   // A multi-piece set (seated.12): this ghost is its overall box, for walls and guides; these are the pieces it draws and places.
   set?: readonly { kind: string; config: string; w: number; d: number; at: Point; rotation: number }[];
@@ -180,8 +189,12 @@ export type ObjectToolState = {
 /** `refused`: why the level can't place it at all (a door on the shell seen from a loft, sills.06), else null. */
 export type OpeningPreview = { opening: Opening; ok: boolean; refused: string | null };
 /** The roof window a click over the roof would add (roofwin.17), ok when it fits; null off the roof. */
+/** A dormer's two cheeks by their place along its eave: the lower and the higher coordinate. */
+export type DormerEnd = "lo" | "hi";
 export type RoofWindowPreview = { view: RoofWindowView; ok: boolean };
-export type OpeningToolState = { kind: "idle"; preview: OpeningPreview | null; roofWindow: RoofWindowPreview | null };
+/** The Opening tool's dormer ghost (dormers.10): the default dormer at the pointer, and whether addDormer takes it. */
+export type DormerPreview = { view: DormerView; ok: boolean };
+export type OpeningToolState = { kind: "idle"; preview: OpeningPreview | null; roofWindow: RoofWindowPreview | null; dormer: DormerPreview | null };
 
 // Spec §Placing (dims.04): A, then B, then the offset; Esc steps back one stage.
 export type DimensionToolState =
@@ -241,7 +254,7 @@ export function idleTool(name: ToolName): ToolState {
     case "object":
       return { name: "object", state: { kind: "idle", ghost: null, rotation: 0, pressing: null, stair: null, preview: null, offer: null } };
     case "opening":
-      return { name: "opening", state: { kind: "idle", preview: null, roofWindow: null } };
+      return { name: "opening", state: { kind: "idle", preview: null, roofWindow: null, dormer: null } };
     case "dimension":
       return { name: "dimension", state: { kind: "idle" } };
     case "column":

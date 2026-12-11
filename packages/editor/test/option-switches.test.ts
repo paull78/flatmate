@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { OBJECT_KINDS, type Command, type Document } from "@fm/domain";
 import { objectFields } from "../src/properties/object";
-import type { ViewModel } from "../src/view/view-model";
 import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { fields } from "./scene-readers";
 
 // Object options in Properties (library.10, AC-05): one switch per option the kind lists, right under Name, in the
 // kinds column's order, its field id the option's name; toggling sends `setOption`, one undo step. roomDoc: a 6 × 4
 // room; each piece stands alone, its back edge's middle at (3, 2.5).
 
-const fields = (vm: ViewModel) => ("fields" in vm.properties ? vm.properties.fields : []);
 // The 3.07 m winder stair stands with its back at y 3.8, so it fits the room (steps.04).
 const place = (kind: string): Command => ({ type: "placeObject", deck: null, opId: "x", state: "s0", object: { kind }, at: { x: 3, y: kind === "winderStair" ? 3.8 : 2.5 } });
 const alone = (kind: string): Document => withCommands(roomDoc(), place(kind));

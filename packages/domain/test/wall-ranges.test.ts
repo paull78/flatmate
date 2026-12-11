@@ -5,21 +5,12 @@ import { CEILING_ID, type Document, type Wall, sameGuards } from "../src/model";
 import { parseDeck, parseWall } from "../src/shape";
 import { validateDocument } from "../src/validate";
 import { wallRange, type Range } from "../src/queries/vertical";
-import { docOf, loftStudio as studio, withDeck } from "./helpers";
+import { docOf, loftStudio as studio, withDeck, refusal, run } from "./helpers";
 
 // Base and top references (pillars.05, .19, .23; AC-05, AC-10, AC-11): wallRange turns a row's base (the floor or a
 // deck's top) and top (the ceiling, a height from the base, or a deck's underside) into metres; validation keeps them
 // sensible.
 
-const run = (doc: Document, cmd: Command): Document => {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-};
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 type Place = Extract<Command, { type: "placeColumn" }>;
 const post = (opId: string, x: number, y: number, extra: Partial<Place> = {}): Place => ({ type: "placeColumn", opId, at: { x, y }, width: 0.2, depth: 0.2, ...extra });
 const raise = (top: number): Command => ({ type: "setDeck", deckId: "loft", top });
@@ -126,6 +117,11 @@ describe("base and top refusals", () => {
   it("a row under 0.10 tall from its base is refused", () => {
     expect(refusal(studio(), post("o", 2.35, 0.3, { base: "loft", top: 0.05 }))).toBe("Column o/w0 is 0.05 m tall; a column is at least 0.10 m tall");
     expect(messages(withRow(studio(), { base: "loft", top: 0.05 }, 2.45, 0.6, 2))).toContain("Wall K is 0.05 m tall; a wall is at least 0.10 m tall");
+  });
+
+  it("a full wall on the loft under 0.10 m is not refused for its height (attic.05)", () => {
+    const low = withRow({ ...studio(), ceilings: { [CEILING_ID]: { id: CEILING_ID, height: 2.2 } } }, { base: "loft", top: "ceiling" }, 2.45, 0.6, 2); // 2.15 to 2.20
+    expect(messages(low).filter((m) => /at least 0\.10 m tall/.test(m))).toEqual([]);
   });
 
   it("a platform as a base is refused: it is not a level", () => {

@@ -1,20 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, flightHandrails, rectangleRoom, validateDocument, type Command, type Document, type Handrail } from "../src";
+import { flightHandrails, rectangleRoom, validateDocument, type Command, type Document, type Handrail } from "../src";
+import { build, LOFT } from "./helpers";
 
 // The final gate's AC-11 gap: an L beside a wall has no handrail on the wall's side. The 8 × 6 room's loft is at x 0.1–2.1,
 // y 1.5–4.5; an l-right stair hung at (2.1, 3) has its upper flight running +x to its landing, x 3.458–4.358, y 2.55–3.45,
 // and its lower flight running +y from the landing, x 3.458–4.358, y 3.45–4.808.
 
-const LOFT = "l/k0";
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) {
-    const r = execute(doc, c);
-    if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-    doc = r.value.doc;
-  }
-  return doc;
-};
 const room = (...more: Command[]): Document => build(
   ...rectangleRoom({ x: 0, y: 0 }, 8, 6, "c"), { type: "setCeiling", height: 3.05 },
   { type: "addDeck", opId: "l", preset: "loft", at: { x: 1.1, y: 3 }, w: 2, d: 3 },

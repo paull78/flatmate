@@ -83,7 +83,7 @@ describe("concurrent edits against the real server (spec: collaboration cases, d
     const net = new Net();
     const { alice, bob } = await sharedRoom(net);
     const right = wallBetween(alice.shell.doc(), { x: 6, y: 0 }, { x: 6, y: 4 });
-    // Phase 5 types this into the helper dimension; the command is what that gesture commits.
+    // A person types this into the helper dimension; the command is what that gesture commits.
     alice.shell.command({ type: "setWallLength", wallId: right, length: 3.5, keep: "a" });
     bob.shell.key("v");
     bob.shell.drag({ x: 6, y: 0 }, { x: 6.4, y: 0 });

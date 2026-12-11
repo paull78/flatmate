@@ -9,7 +9,7 @@ import { rectangleRoom } from "../src/scripts";
 import { deserialize, serialize } from "../src/serialize";
 import { parseDimension } from "../src/shape";
 import { validateDocument } from "../src/validate";
-import { rectDoc } from "./helpers";
+import { rectDoc, refusal } from "./helpers";
 
 // Placed dimensions (dims): a row of two ends and an offset. The points here are off every joint and corner, so their
 // ends are free; anchoring is in dimension-anchors.test.ts.
@@ -21,10 +21,6 @@ const key: EntityKey = { table: "dimensions", id: "m1/m0" };
 
 const add = (a: Point, b: Point, offset: number, opId = "m1"): Command => ({ type: "addDimension", opId, a, b, offset });
 const setOffset = (id: string, offset: number): Command => ({ type: "setDimensionOffset", id, offset });
-function refusal(doc: Document, cmd: Command): string {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-}
 function violations(doc: Document, cmd: Command) {
   const r = execute(doc, cmd);
   return r.ok ? [] : r.error.violations;

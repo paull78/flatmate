@@ -203,7 +203,7 @@ function fillSheetSections(json: Record<string, unknown>): Record<string, unknow
 }
 
 /**
- * Openings saved before heights get the range they drew with (sills step 01, AC-03): `defaultOpeningHeights` on their
+ * Openings saved before heights get the range they drew with (AC-03): `defaultOpeningHeights` on their
  * wall's height, read from the raw rows as `wallRange` reads them (a number above the base, the ceiling, or a deck's
  * underside). Runs after fillHeights, which gives every wall its top and base. Fill-only and idempotent; an opening on
  * an unknown wall or of an unknown kind is left for parsing and validation to refuse. Never throws.
@@ -241,7 +241,7 @@ function fillOpeningHeights(json: Record<string, unknown>): Record<string, unkno
   return { ...json, openings: Object.fromEntries(Object.entries(openings).map(([id, o]) => [id, filled(o)])) };
 }
 
-/** The fill steps every load runs after the migrations, in both load paths (heights.09, decks.04, stairs.49, guards.28, sills step 01). */
+/** The fill steps every load runs after the migrations, in both load paths (heights.09, decks.04, stairs.49, guards.28). */
 export function fillOnLoad(json: Record<string, unknown>): Record<string, unknown> {
   return fillOpeningHeights(fillSheetSections(fillStairHandrails(fillDeckGuards(fillStairStarts(fillDecks(fillHeights(fillZoneSides(json))))))));
 }
@@ -288,6 +288,7 @@ export function serialize(doc: Document): DocumentJson {
     sections: sortedTable(doc.sections),
     areas: sortedTable(doc.areas),
     roofWindows: sortedTable(doc.roofWindows),
+    dormers: sortedTable(doc.dormers),
   };
 }
 

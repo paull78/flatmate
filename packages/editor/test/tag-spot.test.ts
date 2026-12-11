@@ -9,8 +9,11 @@ import {
   furnishedRooms,
   interiorPoint,
   levelOf,
+  newRoofWindowId,
   onFloor,
   rectangleRoom,
+  roofWindowViews,
+  unwrap,
   wallBodies,
   zones,
   type Command,
@@ -23,12 +26,14 @@ import { planSize, sheetBounds, sheetPages } from "../src/export/sheet";
 import { deckLabelBox, labelledDecks } from "../src/view/deck-label";
 import { plateBox } from "../src/view/labels";
 import { lookPicture } from "../src/view/look";
+import { tagObstacles, tagOffset } from "../src/view/tag-spot";
 import { CANVAS_STYLE, LOOK_STYLE, PRESENTATION_STYLE, type PlanStyle } from "../src/view/plan-style";
 import type { Primitive } from "../src/view/scene-types";
 import { roomTagLayout, tagLayout } from "../src/view/tags";
 import { roomDoc, withCommands } from "./builders";
 import { FakeHost, FakeShell } from "./fake-shell";
 import { textWidth } from "../src/view/fonts";
+import { rng } from "./numbers";
 
 // Room tags keep off deck labels on paper and in look (AC-06), and the free-spot rule over random rooms (AC-08). The
 // overlap test here is this file's own (edge clipping and point-in-polygon), not tag-spot's convexOverlap.
@@ -199,16 +204,6 @@ describe("a tag over a deck label moves off it on paper and in look (AC-06)", ()
 });
 
 /** A small seeded generator (mulberry32), as random-floors.ts uses. */
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const VIEWS: readonly [PlanStyle, number][] = [[CANVAS_STYLE, 40], [CANVAS_STYLE, 60], [CANVAS_STYLE, 80], [CANVAS_STYLE, 120], [PRESENTATION_STYLE, 20], [PRESENTATION_STYLE, 10]];
 const NAMES = ["Living", "Bedroom", "Hall", "Studio", "K"];
@@ -354,5 +349,84 @@ describe("property: moved tags sit on the floor, off pieces, deck labels and wal
     expect(stats.stayedNoSpot).toBeGreaterThan(0);
     expect(stats.hidden).toBeLessThan(stats.cases / 2);
     expect(Object.values(stats.refused).every((n) => n > 0)).toBe(true); // every rule turns spots down
+  });
+});
+
+/** The commands run in order, each one accepted (a refusal throws, so a fixture can't pass by leaving a window out). */
+const built = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, cmd) => unwrap(execute(d, cmd)).doc, doc);
+const rectRing = (r: { minX: number; minY: number; maxX: number; maxY: number }): Point[] => ring({ min: { x: r.minX, y: r.minY }, max: { x: r.maxX, y: r.maxY } });
+/** The rectangle on the plan of the roof window added by `opId`, as a ring (a window the roof drops throws). */
+function windowRing(doc: Document, opId = "rw"): Point[] {
+  const view = roofWindowViews(doc).find((v) => v.id === newRoofWindowId(opId));
+  if (!view) throw new Error(`no roof window ${opId}`);
+  return rectRing(view.rect);
+}
+
+describe("a room's tag keeps off roof windows (attic.69)", () => {
+  /** The 6 × 4 m room under a gable along x (eave 1.00, 35°) with a 0.78 × 1.18 roof window at `at`, on the lower slope. */
+  const gableWith = (at: Point, opId = "rw"): Document =>
+    built(roomDoc(), { type: "setCeiling", shape: "gable", falls: "-y", height: 1, pitch: 35 }, { type: "addRoofWindow", opId, at, w: 0.78, l: 1.18 });
+  const POINT = { x: 3, y: 1.2 }; // on the lower slope, clear of the ridge at y 2
+  const frameAt = (p: Point): Frame => ({ min: { x: p.x - 0.5, y: p.y - 0.2 }, max: { x: p.x + 0.5, y: p.y + 0.2 } });
+  const offsetOf = (doc: Document, layout: string | null = "s0"): Point => {
+    const zone = zones(doc)[0];
+    if (!zone) throw new Error("no room");
+    return tagOffset(frameAt(POINT), zone, tagObstacles(doc, layout, CANVAS_STYLE, 80));
+  };
+
+  // Unlike pieces, roof windows are obstacles with no layout too: they are drawn whatever the layout.
+  it.each([["s0"], [null]])("a tag over a roof window moves off it (layout %s)", (layout) => {
+    const doc = gableWith(POINT);
+    const window = windowRing(doc);
+    expect(overlapsBeyondTouching(frameAt(POINT), window)).toBe(true);
+    const d = offsetOf(doc, layout);
+    const moved = shifted(frameAt(POINT), d);
+    expect(overlapsBeyondTouching(moved, window)).toBe(false);
+    expect(Math.hypot(d.x, d.y)).toBeGreaterThan(0);
+    expect(Math.hypot(d.x, d.y)).toBeLessThanOrEqual(2 + 1e-9);
+  });
+
+  it("a tag keeps off every roof window, not only the first", () => {
+    // rw1, first in the views, 2 m from the point; rw2 on it.
+    const doc = built(gableWith({ x: POINT.x - 2, y: POINT.y }, "rw1"), { type: "addRoofWindow", opId: "rw2", at: POINT, w: 0.78, l: 1.18 });
+    expect(roofWindowViews(doc).map((v) => v.id)).toEqual([newRoofWindowId("rw1"), newRoofWindowId("rw2")]);
+    const windows = [windowRing(doc, "rw1"), windowRing(doc, "rw2")];
+    expect(overlapsBeyondTouching(frameAt(POINT), windows[1] ?? [])).toBe(true);
+    const moved = shifted(frameAt(POINT), offsetOf(doc));
+    expect(windows.filter((w) => overlapsBeyondTouching(moved, w))).toEqual([]);
+  });
+
+  it("a tag clear of a roof window stays put", () => {
+    const doc = gableWith({ x: POINT.x - 2, y: POINT.y });
+    expect(overlapsBeyondTouching(frameAt(POINT), windowRing(doc))).toBe(false);
+    expect(offsetOf(doc)).toEqual({ x: 0, y: 0 });
+  });
+
+  it("the user's house: the Bedroom tag clears its roof window", () => {
+    // The house: 10 × 8.85 m between the walls' lines, rooms x 0–3.4 | 3.4–6.8 | 6.8–10, the right one split at
+    // y 2.6; a gable falling lower (ridge along x) with its left end hipped, eave 0.05, ridge 2.80; the roof window on
+    // the hipped end at (1.50, 4.425) and the Bedroom's label at (1.70, 4.40), inside the window's rectangle.
+    const wall = (opId: string, from: Point, to: Point): Command => ({ type: "addWall", opId, from: { at: from }, to: { at: to } });
+    const doc = built(
+      emptyDocument(),
+      ...rectangleRoom({ x: 0, y: 0 }, 10, 8.85),
+      wall("p1", { x: 3.4, y: 0 }, { x: 3.4, y: 8.85 }),
+      wall("p2", { x: 6.8, y: 0 }, { x: 6.8, y: 8.85 }),
+      wall("p3", { x: 6.8, y: 2.6 }, { x: 10, y: 2.6 }),
+      { type: "setCeiling", shape: "gable", falls: "-y", height: 0.05, highSide: 2.8, ends: "hipStart" },
+      { type: "addRoofWindow", opId: "rw", at: { x: 1.5, y: 4.425 }, w: 0.78, l: 1.18 },
+      { type: "labelZone", id: "bed", at: { x: 1.7, y: 4.4 }, name: "Bedroom", finish: null },
+    );
+    const window = windowRing(doc);
+    expect(insideRing({ x: 1.7, y: 4.4 }, window)).toBe(true);
+    for (const [style, zoom] of VIEWS) {
+      const tag = tagLayout(doc, "bed", { zoom }, "s0", style);
+      if (!tag) throw new Error(`no Bedroom tag at ${zoom}`);
+      const texts = tag.lines.map((l) => l.text);
+      expect(texts[0], `at ${zoom}`).toBe("Bedroom");
+      expect(overlapsBeyondTouching(boxAtPoint({ x: 1.7, y: 4.4 }, texts, style, zoom), window), `at ${zoom}: the box at the point`).toBe(true);
+      expect(overlapsBeyondTouching(tag, window), `at ${zoom}: the drawn tag`).toBe(false);
+      expect(Math.hypot(centre(tag).x - 1.7, centre(tag).y - 4.4), `at ${zoom}`).toBeLessThanOrEqual(2 + 1e-9);
+    }
   });
 });

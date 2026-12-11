@@ -5,6 +5,9 @@ import { contactPlace } from "../src/snapping/contact";
 import type { ObjectGhost } from "../src/tools/types";
 import { roomDoc, wallBetween, withCommands, ON_FLOOR } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { ghost } from "./scene-readers";
+import { rng } from "./numbers";
+import { placeAt } from "./kit";
 
 // Shape-aware corner snap (furnish.18, .22; AC-14): a corner kind (outline quarter or corner) that touch to turn leaves
 // touching two wall faces at a right angle takes the one turn that puts its back-left corner, the shape's right angle,
@@ -88,7 +91,7 @@ describe("cornerTurn", () => {
     expect(cp(ROOM, "cornerBasin", { w: 0.45, d: 0.45 }, { x: 0.36, y: 0.36 }, 270)).toMatchObject({ at: { x: 0.1, y: 0.325 }, rotation: 90 });
   });
 
-  it("rect and round kinds keep step 03's tie-break", () => {
+  it("rect and round kinds take the plain corner snap, not the shape-aware one", () => {
     const wardrobe = { at: { x: 5.3, y: 3.9 }, rotation: 0 };
     expect(cp(ROOM, "wardrobe", { w: 1.2, d: 0.6 }, { x: 5.27, y: 3.57 }, 0)).toMatchObject(wardrobe);
     expect(cp(ROOM, undefined, { w: 1.2, d: 0.6 }, { x: 5.27, y: 3.57 }, 0)).toMatchObject(wardrobe);
@@ -167,7 +170,6 @@ describe("cornerTurn", () => {
 
 // ---- gestures ----
 
-const ghost = (shell: FakeShell): ObjectGhost | null => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
 const s0 = (shell: FakeShell) => Object.values(shell.doc().placements).filter((p) => p.state === "s0");
 
 function shellOn(doc: Document, zoom = 80): FakeShell {
@@ -197,8 +199,6 @@ const copies = (shell: FakeShell): { at: Point; rotation: number }[] =>
       return p ? [{ at: p.at, rotation: p.rotation }] : [];
     })
     .sort((a, b) => a.at.x - b.at.x);
-
-const place = (opId: string, kind: string, at: Point): Command => ({ type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at });
 
 describe("corner pieces in the editor (AC-14)", () => {
   it("the Object tool drops a corner shower and a corner basin into all four corners with no key held", () => {
@@ -255,7 +255,7 @@ describe("corner pieces in the editor (AC-14)", () => {
   });
 
   it("a Select drag into a corner takes the corner turn", () => {
-    const shell = shellOn(withCommands(roomDoc(), place("cb", "cornerBasin", { x: 3, y: 2.225 })));
+    const shell = shellOn(withCommands(roomDoc(), placeAt("cb", "cornerBasin", { x: 3, y: 2.225 })));
     // Pressed 5 cm in from the long side (the footprint's centre lies on it, outside the triangle's hit, shapefit.01).
     shell.drag({ x: 2.95, y: 2.05 }, { x: 5.55, y: 3.65 }); // stepped centre (5.6, 3.6): both gaps 0.075
     expect(shell.doc().placements["cb/p0"]).toMatchObject({ at: { x: 5.9, y: 3.675 }, rotation: 270 });
@@ -265,14 +265,14 @@ describe("corner pieces in the editor (AC-14)", () => {
   it("a Select drag's corner turn ignores the piece's own old footprint", () => {
     // cb/p0 sits in the top-right corner at rotation 0: x 5.45–5.9, y 3.45–3.9. At zoom 40 (tolerance 0.25 m) a drag
     // 0.2 m to the left keeps the right gap within reach; the corner turn lands on the old footprint, which must not count.
-    const shell = shellOn(withCommands(roomDoc(), place("cb", "cornerBasin", { x: 5.675, y: 3.9 })), 40);
+    const shell = shellOn(withCommands(roomDoc(), placeAt("cb", "cornerBasin", { x: 5.675, y: 3.9 })), 40);
     shell.ui({ type: "setSnapStep", step: 0.1 });
     shell.drag({ x: 5.625, y: 3.725 }, { x: 5.425, y: 3.725 }); // pressed inside the triangle (shapefit.01)
     expect(shell.doc().placements["cb/p0"]).toMatchObject({ at: { x: 5.9, y: 3.675 }, rotation: 270 });
   });
 
   it("a duplicate's ghost takes the corner turn", () => {
-    const shell = shellOn(withCommands(roomDoc(), place("cb", "cornerBasin", { x: 2.775, y: 3.9 })));
+    const shell = shellOn(withCommands(roomDoc(), placeAt("cb", "cornerBasin", { x: 2.775, y: 3.9 })));
     pickUp(shell, { x: 2.725, y: 3.725 }); // inside the triangle (shapefit.01)
     shell.moveTo({ x: 5.58, y: 3.68 }); // raw delta (2.805, 0.005) steps to (2.8, 0): centre (5.575, 3.675), right gap 0.1
     shell.click({ x: 5.58, y: 3.68 });
@@ -289,16 +289,6 @@ describe("corner pieces in the editor (AC-14)", () => {
 // ---- fuzz ----
 
 /** mulberry32, as look.test.ts `rng`: a failure reproduces from its seed. */
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 const KINDS = ["cornerShower", "cornerBasin", "cornerBlock"];
 const ZOOMS = [40, 80, 160];

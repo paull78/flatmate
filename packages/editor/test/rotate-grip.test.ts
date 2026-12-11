@@ -5,9 +5,9 @@ import type { Mods } from "../src/types";
 import { COLORS } from "../src/view/colors";
 import { handles } from "../src/view/handles";
 import { LAYER_ORDER } from "../src/view/scene";
-import type { LayerName, Primitive } from "../src/view/scene-types";
 import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { moving, shellLayer } from "./scene-readers";
 
 // The rotation grip (direct.05, direct.17, direct.18; AC-05). The chair (0.45 × 0.45) anchored at (3, 1.725) is
 // centred on (3, 1.5). `chairBy(deg)` adds a free-standing 2 m wall at `deg` whose centre line passes 0.5 m from that
@@ -52,16 +52,7 @@ function centreOf(doc: Document, id: string): Point {
   return { x: q.reduce((s, p) => s + p.x, 0) / q.length, y: q.reduce((s, p) => s + p.y, 0) / q.length };
 }
 
-function layer(shell: FakeShell, name: LayerName): readonly Primitive[] {
-  return shell.scene().layers.find((l) => l.name === name)?.primitives ?? [];
-}
-
-function moving(shell: FakeShell) {
-  const t = shell.state.tool;
-  return t.name === "select" && t.state.kind === "moving" ? t.state : null;
-}
-
-const texts = (shell: FakeShell, text: string) => layer(shell, "annotations").filter((p) => p.kind === "text" && p.text === text);
+const texts = (shell: FakeShell, text: string) => shellLayer(shell, "annotations").filter((p) => p.kind === "text" && p.text === text);
 
 describe("rotation grip", () => {
   it("the fixtures are valid", () => {
@@ -112,9 +103,9 @@ describe("rotation grip", () => {
     const scene = shell.scene();
     const at = (c: Point): boolean => Math.hypot(c.x - grip.x, c.y - grip.y) * zoom < 1e-6;
     const all = scene.layers.flatMap((l) => l.primitives.map((p) => ({ layer: LAYER_ORDER.indexOf(l.name), p })));
-    const discs = (px: number) => all.flatMap(({ layer, p }) => (p.kind === "disc" && at(p.center) && "px" in p.radius && p.radius.px === px ? [{ layer, p }] : []));
+    const discs = (px: number) => all.flatMap(({ layer: shellLayer, p }) => (p.kind === "disc" && at(p.center) && "px" in p.radius && p.radius.px === px ? [{ layer: shellLayer, p }] : []));
     const backs = discs(5).filter((d) => d.p.color === COLORS.handle);
-    const arcs = all.flatMap(({ layer, p }) => (p.kind === "arc" && at(p.center) && p.color === COLORS.wallSelected ? [{ layer, p }] : []));
+    const arcs = all.flatMap(({ layer: shellLayer, p }) => (p.kind === "arc" && at(p.center) && p.color === COLORS.wallSelected ? [{ layer: shellLayer, p }] : []));
     expect(backs).toHaveLength(1);
     expect(arcs).toHaveLength(1);
     const arc = arcs[0];
@@ -191,7 +182,7 @@ describe("rotation grip", () => {
     shell.down(grip);
     shell.moveTo({ x: 4, y: 0.4 });
     expect(moving(shell)?.attempt.ok).toBe(false);
-    expect(layer(shell, "overlays").filter((p) => p.kind === "polygon" && p.color === COLORS.invalidFill).length).toBeGreaterThan(0);
+    expect(shellLayer(shell, "overlays").filter((p) => p.kind === "polygon" && p.color === COLORS.invalidFill).length).toBeGreaterThan(0);
     expect(texts(shell, "90°")).toEqual([expect.objectContaining({ color: COLORS.invalid })]);
     shell.up({ x: 4, y: 0.4 });
     expect(shell.doc()).toBe(before);

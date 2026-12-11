@@ -9,6 +9,8 @@ import { steppedValue, type Field } from "../src/view/view-model";
 import { labelledDoc, roomDoc, wallBetween, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { setField } from "./scene-readers";
+import { add, P, LINE, SELECTED, row, past, selected } from "./section-kit";
 
 // Selecting a section and Properties (spec "Editing", "Depth", AC-04, AC-05's field and band). roomDoc is a 6 x 4 room.
 //
@@ -16,29 +18,14 @@ import { FakeShell } from "./fake-shell";
 //   A  ▬▬▬ ─ ─ ─ ─ ─ ─ ▬▬▬  A
 //     (1,2)            (5,2)
 
-const P = (x: number, y: number): Point => ({ x, y });
-const add = (a: Point, b: Point, side: 1 | -1 = 1, depth: number | null = null): Command => ({ type: "addSection", a, b, side, depth });
-const LINE = add(P(1, 2), P(5, 2));
-const SELECTED = [{ table: "sections", id: "A" }];
-
 const px = (shell: FakeShell, n: number): number => n / shell.state.camera.zoom;
-const row = (shell: FakeShell) => shell.doc().sections["A"];
-const past = (shell: FakeShell): number => shell.state.undo.past.length;
 const fields = (shell: FakeShell): Field[] => {
   const p = shell.view().properties;
   return "fields" in p ? p.fields : [];
 };
 const field = (shell: FakeShell, id: string): Field | undefined => fields(shell).find((f) => f.id === id);
-const set = (shell: FakeShell, fieldId: string, value: string): void => void shell.ui({ type: "setField", fieldId, value });
 const marks = (shell: FakeShell): readonly Primitive[] => shell.scene().layers.find((l) => l.name === "marks")?.primitives ?? [];
 const bands = (ps: readonly Primitive[]): Primitive[] => ps.filter((p) => p.kind === "polygon" && p.points.length === 4);
-
-function selected(doc: Document = withCommands(roomDoc(), LINE)): FakeShell {
-  const shell = FakeShell.withDocument(doc);
-  shell.click(P(3, 2));
-  expect(shell.state.selection).toEqual(SELECTED);
-  return shell;
-}
 
 describe("selecting a section", () => {
   it("clicking the mark selects the section, on its line", () => {
@@ -225,7 +212,7 @@ describe("Depth", () => {
   ])("%s is stored as %s, in one undo step", (typed, stored, shown) => {
     const shell = selected();
     const before = past(shell);
-    set(shell, "depth", typed);
+    setField(shell, "depth", typed);
     expect(shell.view().toast).toBeNull();
     expect(row(shell)?.depth).toBe(stored);
     expect(field(shell, "depth")?.value).toBe(shown);
@@ -237,7 +224,7 @@ describe("Depth", () => {
   it.each(["", "  "])("a blank (%j) goes back to Whole, which isn't Zero", (blank) => {
     const shell = selected(withCommands(roomDoc(), add(P(1, 2), P(5, 2), 1, 1.5)));
     const before = past(shell);
-    set(shell, "depth", blank);
+    setField(shell, "depth", blank);
     expect(shell.view().toast).toBeNull();
     expect(row(shell)?.depth).toBeNull();
     expect(field(shell, "depth")?.value).toBe("");
@@ -248,7 +235,7 @@ describe("Depth", () => {
     const shell = selected(withCommands(roomDoc(), add(P(1, 2), P(5, 2), 1, 1.5)));
     const doc = shell.doc();
     const before = past(shell);
-    set(shell, "depth", "-1");
+    setField(shell, "depth", "-1");
     expect(shell.view().toast).toBe("A section's depth can't be negative");
     expect(shell.doc().sections).toEqual(doc.sections);
     expect(past(shell)).toBe(before);
@@ -258,7 +245,7 @@ describe("Depth", () => {
     const shell = selected(withCommands(roomDoc(), add(P(1, 2), P(5, 2), 1, 1.5)));
     const doc = shell.doc();
     const before = past(shell);
-    set(shell, "depth", typed);
+    setField(shell, "depth", typed);
     expect(shell.view().toast).toBe(`Can't read ${typed}`);
     expect(shell.doc()).toBe(doc);
     expect(past(shell)).toBe(before);
@@ -268,7 +255,7 @@ describe("Depth", () => {
     const shell = selected();
     const depth = field(shell, "depth");
     if (!depth) throw new Error("no Depth");
-    set(shell, "depth", steppedValue(depth, 1));
+    setField(shell, "depth", steppedValue(depth, 1));
     expect(row(shell)?.depth).toBe(0.01);
   });
 });
@@ -277,10 +264,10 @@ describe("Flip", () => {
   it("swaps the side in one undo step, and back", () => {
     const shell = selected();
     const before = past(shell);
-    set(shell, "flip", "");
+    setField(shell, "flip", "");
     expect(row(shell)?.side).toBe(-1);
     expect(past(shell)).toBe(before + 1);
-    set(shell, "flip", "");
+    setField(shell, "flip", "");
     expect(row(shell)?.side).toBe(1);
     shell.key("z", { ctrl: true });
     expect(row(shell)?.side).toBe(-1);
@@ -292,11 +279,11 @@ describe("Flip", () => {
   it("reaches the other client, and an edit of theirs reaches this one", () => {
     const r = FakeRemote.open(withCommands(roomDoc(), LINE));
     r.shell.click(P(3, 2));
-    set(r.shell, "flip", "");
+    setField(r.shell, "flip", "");
     expect(r.submits()).toHaveLength(1);
     r.accept();
     expect(r.doc.sections["A"]?.side).toBe(-1);
-    set(r.shell, "depth", "2");
+    setField(r.shell, "depth", "2");
     r.accept();
     expect(r.doc.sections["A"]?.depth).toBe(2);
     r.remote({ type: "setSection", sectionId: "A", side: 1 });
@@ -339,7 +326,7 @@ describe("the band", () => {
     const shell = selected(withDepth(1.5));
     expect(marks(shell)[0]).toEqual(band(P(1, 2), P(5, 2), P(5, 3.5), P(1, 3.5)));
     expect(bands(marks(shell))).toHaveLength(1);
-    set(shell, "flip", "");
+    setField(shell, "flip", "");
     expect(marks(shell)[0]).toEqual(band(P(1, 2), P(5, 2), P(5, 0.5), P(1, 0.5)));
     expect(bands(marks(shell))).toHaveLength(1);
   });

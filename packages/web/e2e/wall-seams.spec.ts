@@ -5,6 +5,7 @@ import { startMcp } from "./support/mcp-stdio";
 import { angles3d, panelPixels, projector3d } from "./support/probe3d";
 import { SERVER } from "./support/server";
 import { deleteProjects } from "./support/stored";
+import { frames } from "./support/app-driver";
 
 // Seams on 3D walls in the WebGL panel (snags.10, AC-05). Claude draws the studio's T-joint (a 2.03 partition across a
 // 7 × 2.5 shell under 3.05); from the north-east, the south wall's inside reads as one flat wall above the partition,
@@ -46,7 +47,7 @@ test("the south wall above the partition shows no seam, and the partition's corn
   await page.keyboard.press("]");
   await page.keyboard.press("]");
   await expect.poll(async () => (await angles3d(page)).yaw).toBe(45); // from the north-east: the south wall shows
-  await page.waitForTimeout(200);
+  await frames(page);
 
   const { x, y, rgb, width } = await panelPixels(page);
   const { at } = await projector3d(page, BOUNDS);

@@ -3,21 +3,12 @@ import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import type { Document, Wall } from "../src/model";
 import { wallRange } from "../src/queries/vertical";
-import { loftStudio } from "./helpers";
+import { loftStudio, refusal, run } from "./helpers";
 
 // The deck lock (pillars.05, .23; AC-05, AC-11): a deck that a wall or column references, as base or top, keeps its
 // place, size and turn and can't be deleted, the refusal naming the row before any piece the deck carries; raising,
 // lowering and `solid` are left to validation.
 
-const run = (doc: Document, cmd: Command): Document => {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-};
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 const set = (fields: Omit<Extract<Command, { type: "setDeck" }>, "type" | "deckId">): Command => ({ type: "setDeck", deckId: "loft", ...fields });
 const del = (...ids: Extract<Command, { type: "deleteEntities" }>["ids"]): Command => ({ type: "deleteEntities", ids });
 const LOFT = { table: "decks", id: "loft" } as const;

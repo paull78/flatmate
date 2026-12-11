@@ -45,7 +45,7 @@ const SHOWN: Record<OpeningKind, readonly string[]> = {
   pocket: ["Kind", "Width", "Height", "Pocket at"],
   folding: ["Kind", "Width", "Height", "Side", "Stacks at"],
   slidingGlass: ["Kind", "Width", "Height"],
-  window: ["Kind", "Width", "Sill", "Height", "Sheer curtain", "Shutter box"],
+  window: ["Kind", "Width", "Sill", "Height", "To ceiling", "Sheer curtain", "Shutter box"],
   casement: ["Kind", "Width", "Sill", "Height", "Side", "Hinge", "Sheer curtain", "Shutter box"],
   twoLeaf: ["Kind", "Width", "Sill", "Height", "Side", "Sheer curtain", "Shutter box"],
   passage: ["Kind", "Width", "Height"],

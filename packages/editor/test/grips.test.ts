@@ -4,10 +4,12 @@ import type { Point } from "@fm/protocol";
 import { GESTURE_CANCELLED } from "../src/gestures";
 import { tryCommand } from "../src/tools/drag-commit";
 import { COLORS } from "../src/view/colors";
-import type { LayerName, Primitive } from "../src/view/scene-types";
 import { roomDoc, sofaBed200, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { moving, shellLayer } from "./scene-readers";
+import { nearPoint } from "./numbers";
+import { piece } from "./kit";
 
 // Side grips and the resize drag (direct.03, direct.04, direct.06; AC-01 to AC-04). The room's inner faces are at
 // x 0.1 / 5.9 and y 0.1 / 3.9. The sofa bed in its sofa configuration is 2 × 0.9 (direct.19): anchored at (2, 3) it
@@ -24,19 +26,9 @@ const twoLayouts = (): Document => withCommands(
   { type: "placeObject", linked: false, deck: null, opId: "s2", state: "n/s0", object: { existing: "sofa/o0" }, at: { x: 4, y: 2 } },
   sofaBed200("sofa/o0"),
 );
-const piece = (id: string) => ({ table: "placements", id });
-
-function layer(shell: FakeShell, name: LayerName): readonly Primitive[] {
-  return shell.scene().layers.find((l) => l.name === name)?.primitives ?? [];
-}
 
 function polygons(shell: FakeShell, color: string): number {
-  return layer(shell, "overlays").filter((p) => p.kind === "polygon" && p.color === color).length;
-}
-
-function moving(shell: FakeShell) {
-  const t = shell.state.tool;
-  return t.name === "select" && t.state.kind === "moving" ? t.state : null;
+  return shellLayer(shell, "overlays").filter((p) => p.kind === "polygon" && p.color === color).length;
 }
 
 /** A fresh shell on `doc` (at `zoom`), the piece under `select` selected by a click. */
@@ -55,8 +47,6 @@ function resized(from: Point, to: Point, ctrl: boolean, zoom = 80) {
   return { w: d.objects["sofa/o0"]?.w.sofa, d: d.objects["sofa/o0"]?.d.sofa, at: d.placements["sofa/p0"]?.at };
 }
 
-const near = (x: number, y: number) => ({ x: expect.closeTo(x, 9), y: expect.closeTo(y, 9) });
-
 describe("grips (direct.03, AC-01)", () => {
   it("selecting the sofa shows four side grips and a rotation grip; a wall shows only its joint handles (AC-01)", () => {
     const shell = selected(sofaDoc(), CENTRE);
@@ -64,11 +54,11 @@ describe("grips (direct.03, AC-01)", () => {
     expect(polygons(shell, COLORS.handle)).toBe(4);
     // A ring disc and a fill disc for each of the 4 zone chips (smart.24), and two discs for each of the front zone's
     // 3 handles (furnish.20); the rotation grip's white disc lies in the annotations layer, under its arrow.
-    expect(layer(shell, "overlays").filter((p) => p.kind === "disc")).toHaveLength(14);
-    expect(layer(shell, "overlays").filter((p) => p.kind === "arc")).toHaveLength(1);
+    expect(shellLayer(shell, "overlays").filter((p) => p.kind === "disc")).toHaveLength(14);
+    expect(shellLayer(shell, "overlays").filter((p) => p.kind === "arc")).toHaveLength(1);
     shell.click({ x: 6, y: 2 }); // the right wall
-    expect(layer(shell, "overlays").filter((p) => p.kind === "polygon")).toHaveLength(0);
-    expect(layer(shell, "overlays").filter((p) => p.kind === "disc")).toHaveLength(4);
+    expect(shellLayer(shell, "overlays").filter((p) => p.kind === "polygon")).toHaveLength(0);
+    expect(shellLayer(shell, "overlays").filter((p) => p.kind === "disc")).toHaveLength(4);
   });
 
   it("a group shows no grips (AC-01)", () => {
@@ -115,12 +105,12 @@ describe("resize drag (direct.04, direct.06, AC-02 to AC-04)", () => {
     shell.down(RIGHT);
     shell.moveTo({ x: 5, y: 2.55 }, { ctrl: true }); // 4 m wide: Night would span x 2–6
     expect(moving(shell)?.attempt.ok).toBe(false);
-    const overlays = layer(shell, "overlays");
-    expect(overlays).toContainEqual({ kind: "disc", center: near(5, 2.55), radius: { px: 4 }, color: COLORS.invalid });
+    const overlays = shellLayer(shell, "overlays");
+    expect(overlays).toContainEqual({ kind: "disc", center: nearPoint(5, 2.55), radius: { px: 4 }, color: COLORS.invalid });
     const red = overlays.filter((p) => p.kind === "polygon" && p.color === COLORS.invalidFill);
     expect(red).toHaveLength(1);
-    expect(red[0]).toMatchObject({ points: footprintQuad({ x: 3, y: 3 }, 4, 0.9, 0).map((p) => near(p.x, p.y)) });
-    expect(layer(shell, "annotations")).toContainEqual(expect.objectContaining({ kind: "text", text: "4.00 m", color: COLORS.invalid }));
+    expect(red[0]).toMatchObject({ points: footprintQuad({ x: 3, y: 3 }, 4, 0.9, 0).map((p) => nearPoint(p.x, p.y)) });
+    expect(shellLayer(shell, "annotations")).toContainEqual(expect.objectContaining({ kind: "text", text: "4.00 m", color: COLORS.invalid }));
     shell.up({ x: 5, y: 2.55 }, { ctrl: true });
     expect(shell.doc()).toBe(before);
     expect(shell.state.undo.past).toHaveLength(0);
@@ -129,7 +119,7 @@ describe("resize drag (direct.04, direct.06, AC-02 to AC-04)", () => {
     shell.moveTo({ x: 1, y: 2.55 });
     shell.down({ x: 1, y: 2.55 });
     shell.moveTo({ x: 0, y: 2.55 }, { ctrl: true });
-    const ghost = layer(shell, "overlays");
+    const ghost = shellLayer(shell, "overlays");
     expect(ghost.filter((p) => p.kind === "polygon" && p.color === COLORS.invalidFill)).toHaveLength(1);
     expect(ghost.some((p) => p.kind !== "disc" && p.color === COLORS.invalid)).toBe(true);
     shell.up({ x: 0, y: 2.55 }, { ctrl: true });
@@ -174,8 +164,8 @@ describe("resize drag (direct.04, direct.06, AC-02 to AC-04)", () => {
     shell.moveTo(RIGHT);
     shell.down(RIGHT);
     shell.moveTo({ x: 3.27, y: 2.55 });
-    const annotations = layer(shell, "annotations");
-    expect(annotations).toContainEqual(expect.objectContaining({ kind: "text", text: "2.20 m", color: COLORS.text, at: near(3.2 + 28 / 80, 2.55) }));
+    const annotations = shellLayer(shell, "annotations");
+    expect(annotations).toContainEqual(expect.objectContaining({ kind: "text", text: "2.20 m", color: COLORS.text, at: nearPoint(3.2 + 28 / 80, 2.55) }));
     expect(annotations.some((p) => p.kind === "polygon" && p.color === COLORS.background)).toBe(true);
   });
 

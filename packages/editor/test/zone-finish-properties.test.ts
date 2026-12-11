@@ -5,6 +5,7 @@ import { buildViewModel } from "../src/view/view-model";
 import type { Field } from "../src/view/view-model-types";
 import { labelledDoc, localState, withCommands } from "./builders";
 import { FakeHost, FakeShell } from "./fake-shell";
+import { setField } from "./scene-readers";
 
 // The Room section's finish fields (AC-08, AC-06's note): Floor, then with a finish Colour, Hex, Strength, Size and
 // Angle; a second label in a room shows where the floor is set; refusals come from the domain with the range.
@@ -13,7 +14,7 @@ const host = new FakeHost();
 const selecting = (doc: Document, id: string): EditorState => ({ ...localState(host, doc), selection: [{ table: "zoneLabels", id } satisfies EntityRef] });
 const fieldsOf = (doc: Document, id = "L1"): Field[] => {
   const p = buildViewModel(selecting(doc, id), host).properties;
-  return "fields" in p ? p.fields.filter((f) => !f.id.startsWith("walls") && !f.finish) : []; // the Room section's fields, the summary row aside (inherit step 04)
+  return "fields" in p ? p.fields.filter((f) => !f.id.startsWith("walls") && !f.finish) : []; // the Room section's fields, the summary row aside
 };
 const fieldOf = (doc: Document, fieldId: string, id = "L1"): Field | undefined => fieldsOf(doc, id).find((f) => f.id === fieldId);
 const finished = (finish: Finish | null, doc = labelledDoc()): Document => withCommands(doc, { type: "setFinish", id: "L1", finish });
@@ -26,7 +27,6 @@ function selected(finish: Finish | null): FakeShell {
   expect(shell.state.selection).toEqual([{ table: "zoneLabels", id: "L1" }]);
   return shell;
 }
-const set = (shell: FakeShell, fieldId: string, value: string): void => void shell.ui({ type: "setField", fieldId, value });
 const finishOf = (shell: FakeShell): Finish | null | undefined => shell.doc().zoneLabels.L1?.finish;
 
 describe("the Room section's finish fields (AC-08)", () => {
@@ -70,26 +70,26 @@ describe("the Room section's finish fields (AC-08)", () => {
 
   it("Floor → herringbone from planks at 0 keeps the colour, gives angle 45 and herringbone's size and strength (finishes.37)", () => {
     const shell = selected({ ...motifDefaults("planks"), colour: "#7a5236" });
-    set(shell, "floor", "herringbone");
+    setField(shell, "floor", "herringbone");
     expect(finishOf(shell)).toEqual({ motif: "herringbone", colour: "#7a5236", strength: 50, size: 0.09, angle: 45 });
   });
 
   it("Floor → planks from none gives the motif's defaults", () => {
     const shell = selected(null);
-    set(shell, "floor", "planks");
+    setField(shell, "floor", "planks");
     expect(finishOf(shell)).toEqual(motifDefaults("planks"));
   });
 
   it("Floor → the same motif changes nothing: no reset of size and strength, nothing to undo", () => {
     const shell = selected({ ...motifDefaults("planks"), size: 0.25, strength: 80 });
-    set(shell, "floor", "planks");
+    setField(shell, "floor", "planks");
     expect(finishOf(shell)).toEqual({ ...motifDefaults("planks"), size: 0.25, strength: 80 });
     expect(shell.state.undo.past).toHaveLength(0);
   });
 
   it("Floor → None sends setFinish null", () => {
     const shell = selected(motifDefaults("planks"));
-    set(shell, "floor", "none");
+    setField(shell, "floor", "none");
     expect(finishOf(shell)).toBeNull();
   });
 
@@ -97,29 +97,29 @@ describe("the Room section's finish fields (AC-08)", () => {
     const shell = selected(motifDefaults("planks"));
     const walnut = fieldOf(shell.doc(), "colour")?.options?.find((o) => o.label === "Walnut");
     expect(walnut?.value).toBe("#7a5236");
-    set(shell, "colour", walnut?.value ?? "");
+    setField(shell, "colour", walnut?.value ?? "");
     expect(finishOf(shell)).toEqual({ ...motifDefaults("planks"), colour: "#7a5236" });
   });
 
   it('Hex "#C8A27A" is stored as "#c8a27a" and reads back so', () => {
     const shell = selected({ ...motifDefaults("planks"), colour: "#123456" });
-    set(shell, "hex", "#C8A27A");
+    setField(shell, "hex", "#C8A27A");
     expect(finishOf(shell)?.colour).toBe("#c8a27a");
     expect(fieldOf(shell.doc(), "hex")?.value).toBe("#c8a27a");
   });
 
   it('Hex "c8a27a" without "#" is stored as "#c8a27a" (finishes.48)', () => {
     const shell = selected({ ...motifDefaults("planks"), colour: "#123456" });
-    set(shell, "hex", "c8a27a");
+    setField(shell, "hex", "c8a27a");
     expect(finishOf(shell)?.colour).toBe("#c8a27a");
     expect(fieldOf(shell.doc(), "hex")?.value).toBe("#c8a27a");
   });
 
   it("Strength, Size and Angle send their numbers", () => {
     const shell = selected(motifDefaults("planks"));
-    set(shell, "strength", "60");
-    set(shell, "size", "0.25");
-    set(shell, "angle", "90");
+    setField(shell, "strength", "60");
+    setField(shell, "size", "0.25");
+    setField(shell, "angle", "90");
     expect(finishOf(shell)).toEqual({ ...motifDefaults("planks"), strength: 60, size: 0.25, angle: 90 });
   });
 
@@ -134,7 +134,7 @@ describe("the Room section's finish fields (AC-08)", () => {
     ["strength", "", "Enter a number"],
   ])("%s %j is refused with a toast %j and the finish is unchanged", (fieldId, value, toast) => {
     const shell = selected(motifDefaults("planks"));
-    set(shell, fieldId, value);
+    setField(shell, fieldId, value);
     expect(shell.view().toast).toBe(toast);
     expect(finishOf(shell)).toEqual(motifDefaults("planks"));
     expect(shell.state.undo.past).toHaveLength(0);
@@ -143,14 +143,14 @@ describe("the Room section's finish fields (AC-08)", () => {
   it('a mosaic\'s size reads back "0.025", and a typed 0.205 on planks reads back "0.205"', () => {
     expect(fieldOf(finished(motifDefaults("mosaic")), "size")?.value).toBe("0.025");
     const shell = selected(motifDefaults("planks"));
-    set(shell, "size", "0.205");
+    setField(shell, "size", "0.205");
     expect(finishOf(shell)?.size).toBe(0.205);
     expect(fieldOf(shell.doc(), "size")?.value).toBe("0.205");
   });
 
   it('a mosaic refuses a size out of range with three decimals: "Size must be 0.020–0.050"', () => {
     const shell = selected(motifDefaults("mosaic"));
-    set(shell, "size", "0.06");
+    setField(shell, "size", "0.06");
     expect(shell.view().toast).toBe("Size must be 0.020–0.050");
   });
 
@@ -173,7 +173,7 @@ describe("the Room section's finish fields (AC-08)", () => {
   it("withMotif is what Floor sends, for every motif from planks at 90", () => {
     for (const motif of ["widePlanks", "herringbone", "squareTiles", "largeTiles", "mosaic", "cementTiles", "plain"] as const) {
       const shell = selected({ ...motifDefaults("planks"), angle: 90 });
-      set(shell, "floor", motif);
+      setField(shell, "floor", motif);
       expect(finishOf(shell), motif).toEqual(withMotif({ ...motifDefaults("planks"), angle: 90 }, motif));
     }
   });
@@ -183,7 +183,7 @@ describe("Properties scenario: tune a finished room's size (AC-08)", () => {
   it("select a finished room, change Size, undo restores it", () => {
     const shell = selected(motifDefaults("planks"));
     expect(fieldOf(shell.doc(), "size")?.value).toBe("0.200");
-    set(shell, "size", "0.3");
+    setField(shell, "size", "0.3");
     expect(finishOf(shell)?.size).toBe(0.3);
     const vm = shell.view();
     expect("fields" in vm.properties ? vm.properties.fields.find((f) => f.id === "size")?.value : null).toBe("0.300");

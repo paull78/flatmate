@@ -20,7 +20,7 @@ The one rule for where a thing belongs in height: what it stands on (its surface
 - A piece's surface is its placement's `deck` (a deck's ID, or null for the floor). A wall's or column's surface is its `base` (a deck's ID, or `FLOOR_BASE`).
 - A surface belongs to a level: `levelOf(doc, deck)` in `packages/domain/src/queries/levels.ts`. It answers the floor level for null, for a missing deck and for a deck below the floor's cut. `isFloor(level)` is true for the one level without decks.
 - A piece belongs to the level of its surface (`placementLevel`). A wall belongs to the level of its base.
-- An opening on a wall standing on a loft belongs to that loft's level. An opening on a floor wall shows at each level by its own height range (`openingShown`).
+- An opening on a wall standing on a loft belongs to that loft's level. An opening on a floor wall shows at each level by its own height range (`openingShown`), up to a To ceiling window's highest point.
 - A numeric elevation is measured from the surface's top. An elevation of "ceiling" hangs the piece from what is over it: the lowest ceiling over its footprint, or the underside of a hollow deck that is a level, and for a hung light or fan a beam's underside (`overheadOver` in `packages/domain/src/queries/vertical.ts`).
 - Where a domain query takes a level, the argument is required. None defaults to "every level". Queries with no level argument, such as `clearanceWarnings`, are filtered by their caller. In the editor, `drawnBounds`, `footprintCorner` and `drawnFootprint` default their level to the floor: a caller at an upper level passes it.
 
@@ -84,7 +84,7 @@ Pieces follow `shownAt(doc, placementId, level)` at every level, the floor inclu
 
 An opening draws by `openingShown`: "cut" where the level's cut crosses its range (drawn whole, with its swing), "above" (dashed), or "hidden" (below the cut, under the level, or on a wall of another level's deck). Where an opening is hidden its wall draws across it.
 
-At an upper level the picture has no room fills, room finishes, room tags, named areas or dimensions, and the Dimension tool's draft is not drawn. The tags layer carries the level's "Open to below" marks instead ([guards.md](guards.md)). Section marks and the underlay draw at every level. A deck's finish draws only at the level that owns the deck.
+At an upper level the picture has no room fills, room finishes, room tags, named areas or dimensions, and the Dimension tool's draft is not drawn. The tags layer carries the level's "Open to below" marks instead ([guards.md](guards.md)). Section marks, the underlay and the headroom lines draw at every level. The 1.50 m and 2.00 m lines (`headroomLinesAt`, [roofs.md](headroom.md)) are measured from the level's surface and cut to its floor: at the floor from 0.00, to the rooms' floors less their holes, a platform's top ignored; at a loft from its top, to its decks' fills less their holes. A deck's finish draws only at the level that owns the deck.
 
 Ghost walls are a layer of their own, `ghosts`, first after the grid and before finishes, zone fills, deck floors and decks. A partition below the loft therefore runs under the loft's fill and pieces. One memoised build serves the `ghosts` and `walls` layers.
 
@@ -146,7 +146,7 @@ Presence carries a required wire field `level`: the viewed deck's ID while it is
 
 ## Zones on decks
 
-A use zone has a band in height: from its piece's surface to 1.20 m above it (`ZONE_CLEAR_ABOVE`). The rule lives in `packages/domain/src/queries/clearance.ts` alone. Use zones themselves are in [furniture.md](furniture.md).
+A use zone has a band in height: from its piece's surface to 1.20 m above it (`ZONE_CLEAR_ABOVE`). The rule lives in `packages/domain/src/queries/clearance.ts` alone. Use zones themselves are in [furniture-use.md](furniture-use.md#use-zones).
 
 ```
    loft top 2.45 ─┬──────────────── band of a loft piece's zone: 2.45 → 3.65
@@ -161,13 +161,14 @@ A use zone has a band in height: from its piece's surface to 1.20 m above it (`Z
 - What lies wholly at or below the surface does not block: a bed stowed under a platform.
 - Every wall counts by its range. A full floor wall blocks floor zones. A wall standing on a loft blocks the loft's zones and no floor zone.
 - On a platform the band rises with it: on a 0.45 m platform it runs 0.45 to 1.65 m. There is no special case for platforms.
+- The roof blocks a zone with too little headroom over its surface on the floor and on a platform, never on a loft ([headroom.md](headroom.md#headroom-per-use)).
 - A door on a wall standing on a loft has a swing zone as a floor door has: the same rectangle on its opening side, cut at the deck's edge, with its band starting at the deck's top. A swing wholly past the edge is no zone. A floor door's band is 0.00 to 1.20 m.
 
 ## Room features at a loft
 
 A room's features reach everything on the floor level and stop at a loft, which has no room. The levels table, `packages/domain/test/levels-fixture.test.ts`, holds one row per room feature and per-level query; a new one adds a row.
 
-- **Rooms, tags and areas.** Rooms come only from floor walls (`isFloorWall`). A closed loop of walls on a loft makes no room, tag or area and changes none under it. Named areas stay with the floor's room.
+- **Rooms, tags and areas.** Rooms come only from floor walls (`isFloorWall`). A closed loop of walls on a loft makes no room, tag or area and changes none under it. Named areas stay with the floor's room. A room's area above 1.50 m is measured from 0.00, a platform's top ignored as for its area; a loft has none ([roofs.md](headroom.md)).
 - **Pieces in a room.** A piece on a platform or a raised floor counts in its room. A piece on a loft takes no free floor from the room under it and does not make that room furnished, whatever its height.
 - **Free floor.** Counted at the floor level only, with the floor's 1.20 m.
 - **Wall finishes.** A wall standing on a loft shows its own custom finish on a side, else nothing: no room's walls default and no outside default reaches it. It is not listed under Outside walls, and setting a room's walls at once leaves it alone. In Properties its sides read "Left side" and "Right side", and a side with no custom finish says "On a loft".

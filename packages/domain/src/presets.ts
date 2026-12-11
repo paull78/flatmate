@@ -228,6 +228,8 @@ export const WALL_UNIT_PRESETS: readonly Preset[] = [
 // A wood stove on its hearth: a small one and a medium one, each with its height (pieces.02).
 // A wheel well over one, two or three axles' tyres (trailer.11), 0.40 deep and 0.35 tall.
 export const WHEEL_WELL_PRESETS: readonly Preset[] = [["Single", 0.9], ["Tandem", 1.8], ["Triple", 2.7]].map(([label, w]) => withHeight(preset(String(label), Number(w), standard(0.4)), 0.35));
+/** The stair from below's opening (atticstair.04): its height stays its guard's. */
+export const STAIR_BELOW_PRESETS: readonly Preset[] = [preset("Standard", 0.9, standard(2.6))];
 /** Beams, all hung from the ceiling (beams.03): a beam, a heavy one, and a lighter, shorter collar tie. */
 export const BEAM_PRESETS: readonly Preset[] = [
   withHeight(preset("Beam", 2.4, standard(0.15)), 0.2, "ceiling"),
@@ -311,4 +313,4 @@ export const CEILING_LIGHT_PRESETS: readonly Preset[] = [
 export const TOWEL_RAIL_PRESETS: readonly Preset[] = [hung("Small", 0.5, 0.1, 0.8, 0.15), hung("Medium", 0.5, 0.1, 1.2, 0.15), hung("Tall", 0.6, 0.1, 1.5, 0.15)];
 
 /** The sizes a roof window may have, in metres (roofwin.04): across its slope, and along it in true length. */
-export const ROOF_WINDOW_SIZES = { w: { min: 0.3, max: 2 }, l: { min: 0.3, max: 2.5 } } as const;
+export const ROOF_WINDOW_SIZES = { w: { min: 0.3, max: 2 }, l: { min: 0.3, max: 2.6 } } as const;

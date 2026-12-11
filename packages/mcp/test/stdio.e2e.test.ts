@@ -66,7 +66,7 @@ describe("the MCP server over stdio against a real server process", () => {
       const first: unknown = content[0];
       const text = typeof first === "object" && first !== null && "text" in first && typeof first.text === "string" ? first.text : "";
       expect(JSON.parse(text)).toMatchObject({ project: { name: "E2E", status: "saved" }, rooms: [{ area: 10.64 }] });
-      // A size of Claude's own (sizing step 05, AC-15), through the real process.
+      // A size of Claude's own (AC-15), through the real process.
       const placed = await client.callTool({ name: "place_object", arguments: { layout: "s0", kind: "wardrobe", centre: { x: 2, y: 1.5 }, width: 0.83, depth: 0.55 } });
       expect(placed.isError).toBe(false);
       const after = await client.callTool({ name: "get_drawing", arguments: {} });

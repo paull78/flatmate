@@ -3,8 +3,9 @@ import { unwrap, execute, type Document } from "@fm/domain";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
 import { roomDoc, wallBetween } from "./builders";
+import { selectState } from "./scene-readers";
 
-// Step 15 (spec M2 "Split"): a selected wall's Split arms a one-shot gesture; a typed value and Enter, or a click, split
+// Split (spec: wall-editing): a selected wall's Split arms a one-shot gesture; a typed value and Enter, or a click, split
 // the wall; refusals keep the gesture armed; Esc clears the value, then cancels. The 6 × 4 room's bottom wall W1 runs
 // (0, 0) → (6, 0); its room-side face runs x 0.1 .. 5.9. The grid is 0.2 m at 80 px/m.
 
@@ -19,8 +20,6 @@ function armed(doc: Document = roomDoc()): { shell: FakeShell; wall: string } {
   expect(shell.state.tool.name === "select" && shell.state.tool.state.kind).toBe("splitting");
   return { shell, wall };
 }
-
-const selectState = (shell: FakeShell) => (shell.state.tool.name === "select" ? shell.state.tool.state : null);
 
 describe("the Split gesture", () => {
   it("Split, type 1.20, Enter: two walls, the joint 1.20 from the room face's start (AC-12)", () => {

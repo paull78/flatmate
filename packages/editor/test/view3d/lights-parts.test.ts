@@ -4,7 +4,7 @@ import { OBJECT_KINDS } from "@fm/domain";
 import { appearanceOf } from "../../src/view3d/parts";
 import type { Part } from "../../src/view3d/parts/types";
 
-// The ceiling lights' bodies (lights.12, .27; lights step 08, AC-06): a pendant's shade at the bottom of its height, a
+// The ceiling lights' bodies (lights.12, .27, AC-06): a pendant's shade at the bottom of its height, a
 // linear pendant's bar on two cords (lightlook), a track's spots as many in 3D as on the plan. The parts rules for every kind run in
 // parts-properties.test.ts.
 
@@ -29,7 +29,7 @@ describe("the ceiling lights' bodies", () => {
     expect(Math.max(...parts.map(z1))).toBeCloseTo(1.1, 9);
   });
 
-  it("a linear pendant hangs a dark bar over a white strip on two metal cords and canopies (lightlook step 01, AC-04)", () => {
+  it("a linear pendant hangs a dark bar over a white strip on two metal cords and canopies (AC-04)", () => {
     const [w, d, h] = [1.2, 0.1, 0.8];
     const parts = partsOf("linearPendant", w, d, h);
     const strip = parts.find((p) => p.slot === "plain");
@@ -68,7 +68,7 @@ describe("the ceiling lights' bodies", () => {
   });
 });
 
-describe("the lights' looks (lightlook step 02, AC-06, AC-07)", () => {
+describe("the lights' looks (AC-06, AC-07)", () => {
   const LIGHT_KINDS = OBJECT_KINDS.filter((k) => k.light !== null);
 
   it("no light has a part in fabric: the three shades are linen", () => {

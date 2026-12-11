@@ -4,7 +4,8 @@ import { finishShades, type Shades, type Style3d } from "./style";
 import { sidePattern, type SideFrame, type SideRegion } from "./wall-pattern";
 import { withPattern } from "./pattern-faces";
 import type { Face3d, Opening3d, Point3, WallItem } from "./types";
-import { keptSpan, wallAxes } from "./wall-spans";
+import { lintelRings, slotEnds, soffits, type Slot } from "./wall-lintels";
+import { headAt, keptHead, keptSpan, wallAxes, type HeadPoint } from "./wall-spans";
 
 // A wall with doors and windows in the 3D view (heights.69, .71), one solid wound from outside (real3d.09).
 //
@@ -23,10 +24,12 @@ import { keptSpan, wallAxes } from "./wall-spans";
 // The long sides are the traced boundaries of their wall cells (outer rings and holes); where two neighbouring columns
 // differ, the difference is a jamb or an end; where wall lies under a gap, a sill; under a door, a floor-coloured
 // threshold. Openings are kept to the wall's clear span (where both long sides run), so none reaches into a corner.
+// A To ceiling window's hole is a slot up to the wall's top, its jambs stopped at its top line, and the wall above
+// that line comes back as lintel pieces (`wall-lintels.ts`, gablewin.15).
 
 const EPS = 1e-9;
 
-export type Span = { lo: number; hi: number; bottom: number; top: number; glass: boolean; floor: Opening3d["floor"] };
+export type Span = { lo: number; hi: number; bottom: number; top: number; glass: boolean; floor: Opening3d["floor"]; head?: readonly HeadPoint[] };
 /** A cell coordinate pair (column index, band index), or a point in the (s, z) frame. */
 export type Pair = [number, number];
 
@@ -149,7 +152,7 @@ export const isLongSide = (item: WallItem, n: { x: number; y: number }): boolean
 /** One band of a side as its face (`points` in the world, wound from outside) with its pattern's lines and shapes. */
 export function bandFaces(owner: string, item: WallItem, face: Face3d, band: Band, frame: SideFrame, region: SideRegion, style: Style3d): Face3d[] {
   if (!band.finish) return [face];
-  const { lines, shapes } = sidePattern(owner, frame, region, band.finish, item.planes, isShaded(frame.n), style.patternLift);
+  const { lines, shapes } = sidePattern(owner, frame, region, band.finish, item.planes, isShaded(frame.n), style.patternLift, item.raised);
   return [lines.length > 0 ? { ...face, lines } : face, ...shapes];
 }
 
@@ -183,8 +186,15 @@ export function wallFaces(owner: string, item: WallItem, style: Style3d): Face3d
   const [bottom, top] = [item.bottom, item.top];
 
   const spans: Span[] = item.openings
-    .map((o) => ({ ...keptSpan(axes, o), bottom: o.bottom, top: o.top, glass: o.glass, floor: o.floor }))
+    .map((o): Span => {
+      const kept = keptSpan(axes, o);
+      const head = kept.hi - kept.lo > EPS ? keptHead(axes, o, kept.lo, kept.hi) : null;
+      return { ...kept, bottom: o.bottom, top: head ? top : o.top, glass: o.glass, floor: o.floor, ...(head ? { head } : {}) };
+    })
     .filter((o) => o.hi - o.lo > EPS);
+  const slots: Slot[] = spans.flatMap((o) => (o.head ? [{ lo: o.lo, hi: o.hi, head: o.head }] : []));
+  /** The slot open in column `i`, whose jambs stop at its top line. */
+  const slotIn = (i: number): Slot | undefined => slots.find((o) => columnMid(i) > o.lo && columnMid(i) < o.hi);
   const zs = uniqueSorted([bottom, top, ...spans.flatMap((o) => [o.bottom, o.top])].filter((z) => z >= bottom - EPS && z <= top + EPS));
   const xs = uniqueSorted([c0, c1, ...spans.flatMap((o) => [o.lo, o.hi])]);
   const bandMid = (j: number): number => ((zs[j] ?? 0) + (zs[j + 1] ?? 0)) / 2;
@@ -223,7 +233,9 @@ export function wallFaces(owner: string, item: WallItem, style: Style3d): Face3d
         if (!solid(wallSide, j) || solid(gapSide, j) || (j > 0 && solid(wallSide, j - 1) && !solid(gapSide, j - 1))) continue;
         let k = j;
         while (k + 1 < zs.length - 1 && solid(wallSide, k + 1) && !solid(gapSide, k + 1)) k++;
-        const [z0, z1] = [zs[j] ?? 0, zs[k + 1] ?? 0];
+        const slot = slotIn(gapSide);
+        const [z0, z1] = [zs[j] ?? 0, slot ? Math.min(zs[k + 1] ?? 0, headAt(slot.head, s)) : zs[k + 1] ?? 0];
+        if (z1 - z0 < EPS) continue; // a side 0 tall: a triangle's corner
         const quad = (d0: number, d1: number): Point3[] => orient([at(s, d0, z0), at(s, d1, z0), at(s, d1, z1), at(s, d0, z1)], { ...n, z: 0 });
         backs.push(face(quad(-half, half), sideShade(n, style.wall)));
       }
@@ -263,7 +275,11 @@ export function wallFaces(owner: string, item: WallItem, style: Style3d): Face3d
       for (const poly of traceCells(fx, zsSide, (k, j) => inBand(j) && solidAt(spans, mid(k), midOf(j)))) {
         sides.push(...bandFaces(owner, item, face(toWorld(poly.ring), color, poly.holes.map(toWorld)), band, frame, poly, style));
       }
+      for (const ring of lintelRings(slots, lo, hi, band.lo, band.hi, top)) {
+        sides.push(...bandFaces(owner, item, face(toWorld(ring), color), band, frame, { ring, holes: [], span: [lo, hi] }, style));
+      }
     }
   });
+  backs.push(...soffits(owner, axes, slots, style), ...slotEnds(owner, axes, slots, top, style));
   return [...flats, ...backs, ...sides, face(r.map((p) => ({ ...p, z: top })), style.wall.top)];
 }

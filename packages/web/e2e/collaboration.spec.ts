@@ -1,9 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { clickAt, dragFromTo, drawSampleRoom, moveTo } from "./support/canvas";
 import { SERVER } from "./support/server";
-
-const canvasOf = (page: Page) => page.getByTestId("canvas");
-
+import { canvasOf } from "./support/app-driver";
 
 async function openAs(browser: Browser, name: string): Promise<Page> {
   const context = await browser.newContext();

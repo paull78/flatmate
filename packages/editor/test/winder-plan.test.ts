@@ -3,11 +3,11 @@ import { STAIR_RULES, emptyDocument, rectangleRoom, stairEdges, stairGeometry, w
 import { objectsLayer } from "../src/view/objects-layer";
 import { CANVAS_STYLE } from "../src/view/plan-style";
 import { floorView } from "../src/view/plan-view";
-import type { Primitive } from "../src/view/scene-types";
 import { stairLines } from "../src/view/stair-lines";
 import { stairGhostPlan } from "../src/view/stair-plan";
 import { stairGhost } from "../src/tools/stair-gesture";
 import { withCommands } from "./builders";
+import { segments, texts } from "./scene-readers";
 
 // A Winder stair on the plan (steps.04, .09, AC-03, AC-04): its three winders radiating from the inner corner of the
 // square at its front, its straight treads, a walking line from a dot on the side you walk in from, turning through the
@@ -54,8 +54,6 @@ function studio(...more: Command[]): Document {
   return withCommands(emptyDocument(), ...rectangleRoom({ x: 0, y: 0 }, 7, 2.5, "st"), { type: "setCeiling", height: 3.05 }, { type: "addDeck", opId: "loft", preset: "loft", at: { x: 1.85, y: 1.25 }, w: 3.5, d: 2.3 }, ...more);
 }
 const winder: Command = { type: "placeObject", opId: "w", state: "s0", object: { kind: "winderStair" }, at: { x: 3.6, y: 1.95 }, rotation: 90, deck: null, reaches: "loft/k0" };
-const texts = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "text" ? [p.text] : []));
-const segments = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
 
 describe("a winder at the floor", () => {
   const doc = studio(winder);

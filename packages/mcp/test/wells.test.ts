@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
 import { createTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 
 // Wheel wells over MCP (trailer.07, .11; AC-06): place_object takes the kind, at its centre, half over a wall;
 // get_drawing lists it in every layout.
@@ -12,10 +12,7 @@ afterEach(() => {
   for (const s of sessions.splice(0)) s.close();
 });
 type Placed = DrawingSummary & { result: { object?: string } };
-const parsed = (r: Reply): Placed => {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-};
+const parsed = (r: Reply): Placed => replyJson(r);
 
 describe("a wheel well through place_object", () => {
   it("a Single well half over the long wall is accepted, stands in both layouts, and the default bench over it fits", async () => {

@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Command } from "@fm/domain";
-import { Net, sharedRoom, type Client } from "./net";
+import { Net, sharedRoom, type Client, run, firstState } from "./net";
 
 // A stair's options with two editors and the real server (steps.07, AC-04, AC-07): a winder's "Enters from the left"
 // and a rung ladder's "Hooks" are one object edit each, through setOption or setStair, and converge.
 
-const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
-const firstState = (c: Client): string => Object.values(c.shell.doc().states)[0]?.id ?? "";
 const optionsOf = (c: Client, id: string) => c.shell.doc().objects[id]?.options;
 
 describe("stair options with two editors", () => {

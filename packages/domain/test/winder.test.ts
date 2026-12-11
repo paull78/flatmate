@@ -1,7 +1,6 @@
 import { unwrap } from "@fm/protocol";
 import { describe, expect, it } from "vitest";
 import { execute } from "../src/commands/execute";
-import type { Command } from "../src/commands/types";
 import { emptyDocument, type Document } from "../src/model";
 import { flightHandrails } from "../src/queries/handrails";
 import { placementFit } from "../src/queries/fit";
@@ -12,6 +11,7 @@ import { goingFor, stairGeometry } from "../src/queries/stairs";
 import { winderTreads } from "../src/queries/winders";
 import { rectangleRoom } from "../src/scripts";
 import { STAIR_RULES } from "../src/stairs";
+import { runAll } from "./helpers";
 
 // The Winder stair (steps.04, .09, AC-03 to AC-05): one rectangle, its first three treads winding through a quarter
 // turn inside the square at its front (a triangle, a kite, a triangle from the inner corner), the rest a straight
@@ -26,17 +26,16 @@ import { STAIR_RULES } from "../src/stairs";
 //     │     ╲   ·    1   │
 //     └──────────────────┘ a = 0, the front edge
 
-const run = (doc: Document, cmds: readonly Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const W = 0.9;
 
 /** An 8 m room under 3.20 with a 2.00 × 1.40 deck at `top` over x 0.60–2.60, y 4.80–6.20: its front edge y 4.80. */
 function withDeck(top: number): Document {
-  const doc = run(emptyDocument(), [
+  const doc = runAll(emptyDocument(), [
     ...rectangleRoom({ x: 0.37, y: 0.21 }, 8, 8, "r"),
     { type: "setCeiling", height: 3.2 },
     { type: "addDeck", opId: "d", preset: top >= 1.2 ? "loft" : "platform", at: { x: 1.6, y: 5.5 }, w: 2, d: 1.4, name: "Deck" },
   ]);
-  return run(doc, [{ type: "setDeck", deckId: "d/k0", top }]);
+  return runAll(doc, [{ type: "setDeck", deckId: "d/k0", top }]);
 }
 
 /** A Winder stair drawn up to the deck's front edge at x 1.6, standing on the floor. */
@@ -44,7 +43,7 @@ function winderTo(top: number): { doc: Document; id: string } {
   const doc = withDeck(top);
   const edge = stairEdges(doc, null, W).find((e) => e.deck === "d/k0" && e.normal.y === -1);
   if (!edge) throw new Error("no edge");
-  const placed = run(doc, [{ type: "placeStair", opId: "w", state: "s0", kind: "winderStair", deck: "d/k0", at: { x: 1.6, y: edge.a.y }, shape: "straight", surface: null }]);
+  const placed = runAll(doc, [{ type: "placeStair", opId: "w", state: "s0", kind: "winderStair", deck: "d/k0", at: { x: 1.6, y: edge.a.y }, shape: "straight", surface: null }]);
   const object = Object.values(placed.objects).find((o) => o.kind === "winderStair");
   if (!object) throw new Error("not placed");
   return { doc: placed, id: object.id };
@@ -108,7 +107,7 @@ describe("the Winder stair's limits (AC-05)", () => {
 
   it("typing a going keeps the front square: the run is the width plus the straight treads", () => {
     const { doc, id } = winderTo(2.15);
-    const after = run(doc, [{ type: "setStair", objectId: id, going: 0.25 }]);
+    const after = runAll(doc, [{ type: "setStair", objectId: id, going: 0.25 }]);
     expect(after.objects[id]?.d.standard).toBeCloseTo(W + 8 * 0.25, 3);
   });
 
@@ -116,7 +115,7 @@ describe("the Winder stair's limits (AC-05)", () => {
     const { doc, id } = winderTo(2.15);
     const r = execute(doc, { type: "setObjectSize", objectId: id, w: W, d: { standard: W + 0.04 } });
     expect(r.ok ? null : r.error.message).toContain("A winder stair is deeper than it is wide");
-    const stair = run(withDeck(2.15), [{ type: "placeObject", opId: "s", state: "s0", object: { kind: "stair", size: { w: 0.9, d: 0.9 } }, at: { x: 4, y: 3 }, deck: null }]);
+    const stair = runAll(withDeck(2.15), [{ type: "placeObject", opId: "s", state: "s0", object: { kind: "stair", size: { w: 0.9, d: 0.9 } }, at: { x: 4, y: 3 }, deck: null }]);
     const k = execute(stair, { type: "setObjectKind", objectId: "s/o0", kind: "winderStair" });
     expect(k.ok ? null : k.error.message).toContain("A winder stair is deeper than it is wide");
   });
@@ -163,14 +162,14 @@ const LEFT = { front: false, back: false, left: true, right: false };
 describe("entering from the left (AC-12, steps.39)", () => {
   it("is an option of the Winder stair only, and takes the use zone to the left in every layout; off brings it back", () => {
     const { doc: one, id } = winderTo(2.15);
-    const doc = run(one, [{ type: "addState", opId: "n", name: "Night" }]);
+    const doc = runAll(one, [{ type: "addState", opId: "n", name: "Night" }]);
     expect(sidesOf(doc, id)).toEqual([RIGHT, RIGHT]);
-    const after = run(doc, [{ type: "setOption", objectId: id, option: "leftEntry", on: true }]);
+    const after = runAll(doc, [{ type: "setOption", objectId: id, option: "leftEntry", on: true }]);
     expect(after.objects[id]?.options).toEqual({ leftEntry: true });
     expect(sidesOf(after, id)).toEqual([LEFT, LEFT]);
-    const back = run(after, [{ type: "setOption", objectId: id, option: "leftEntry", on: false }]);
+    const back = runAll(after, [{ type: "setOption", objectId: id, option: "leftEntry", on: false }]);
     expect(back.placements).toEqual(doc.placements);
-    const stair = run(withDeck(2.15), [{ type: "placeObject", opId: "s", state: "s0", object: { kind: "stair" }, at: { x: 4, y: 5 }, deck: null }]);
+    const stair = runAll(withDeck(2.15), [{ type: "placeObject", opId: "s", state: "s0", object: { kind: "stair" }, at: { x: 4, y: 5 }, deck: null }]);
     const r = execute(stair, { type: "setOption", objectId: "s/o0", option: "leftEntry", on: true });
     expect(r.ok).toBe(false);
   });
@@ -179,8 +178,8 @@ describe("entering from the left (AC-12, steps.39)", () => {
     const { doc: placed, id } = winderTo(2.15);
     const p0 = placementsOf(placed, id)[0];
     if (!p0) throw new Error("no placement");
-    const doc = run(placed, [{ type: "setZoneExtent", placementId: p0.id, side: "right", extent: { depth: 0.7, start: 2.0, end: 0.05 } }]);
-    const after = run(doc, [{ type: "setOption", objectId: id, option: "leftEntry", on: true }]);
+    const doc = runAll(placed, [{ type: "setZoneExtent", placementId: p0.id, side: "right", extent: { depth: 0.7, start: 2.0, end: 0.05 } }]);
+    const after = runAll(doc, [{ type: "setOption", objectId: id, option: "leftEntry", on: true }]);
     const p = placementsOf(after, id)[0];
     if (!p) throw new Error("no placement");
     expect(zoneExtent(after, p, "left")).toEqual({ depth: 0.7, start: 2.0, end: 0.05 });
@@ -199,7 +198,7 @@ describe("entering from the left (AC-12, steps.39)", () => {
 
 /** An 8 m room (inner faces x 0.47 / 8.27) under 3.20 with a loft over x 6.27–8.27, y 4.80–6.20, against the east wall. */
 function deckByEastWall(): Document {
-  return run(emptyDocument(), [
+  return runAll(emptyDocument(), [
     ...rectangleRoom({ x: 0.37, y: 0.21 }, 8, 8, "r"),
     { type: "setCeiling", height: 3.2 },
     { type: "addDeck", opId: "d", preset: "loft", at: { x: 7.27, y: 5.5 }, w: 2, d: 1.4, name: "Deck" },
@@ -208,7 +207,7 @@ function deckByEastWall(): Document {
 
 /** A 1.60 m wide room (inner faces x 0.10 / 1.50) with a loft across it, its front edge at y 4.00. */
 function narrowRoom(): Document {
-  return run(emptyDocument(), [
+  return runAll(emptyDocument(), [
     ...rectangleRoom({ x: 0, y: 0 }, 1.6, 6, "r"),
     { type: "setCeiling", height: 3.2 },
     { type: "addDeck", opId: "d", preset: "loft", at: { x: 0.8, y: 4.9 }, w: 1.4, d: 1.8, name: "Deck" },
@@ -227,7 +226,7 @@ describe("a winder drawn at a deck's edge picks its entry away from a wall (AC-1
     const doc = deckByEastWall();
     const parts = winderAt(doc, 7.8, 4.8); // x 7.35–8.25: 0.02 m from the east wall's face
     expect(parts.ok && parts.value.flights[0]).toMatchObject({ leftEntry: true, sides: LEFT });
-    const placed = run(doc, [{ type: "placeStair", opId: "w", state: "s0", kind: "winderStair", deck: "d/k0", at: { x: 7.8, y: 4.8 }, shape: "straight", surface: null }]);
+    const placed = runAll(doc, [{ type: "placeStair", opId: "w", state: "s0", kind: "winderStair", deck: "d/k0", at: { x: 7.8, y: 4.8 }, shape: "straight", surface: null }]);
     expect(placed.objects["w/s0/o0"]?.options).toEqual({ leftEntry: true });
     expect(sidesOf(placed, "w/s0/o0")).toEqual([LEFT]);
   });
@@ -239,7 +238,7 @@ describe("a winder drawn at a deck's edge picks its entry away from a wall (AC-1
 
   it("a straight flight has no entry: leftEntry false, its sides the kind's", () => {
     const parts = stairOnEdge(deckByEastWall(), { state: "s0", kind: "stair", surface: null, deck: "d/k0", at: { x: 7.7, y: 4.8 }, shape: "straight" });
-    expect(parts.ok && parts.value.flights[0]?.leftEntry).toBe(false);
+    expect(unwrap(parts).flights[0]?.leftEntry).toBe(false);
   });
 });
 
@@ -254,7 +253,7 @@ describe("setStair with options (steps.07, AC-04, AC-07, AC-11)", () => {
 
   it("setStair leftEntry swaps the zone as setOption does, and setting the side it already has changes nothing", () => {
     const { doc, id } = winderTo(2.15);
-    const left = run(doc, [{ type: "setStair", objectId: id, leftEntry: true }]);
+    const left = runAll(doc, [{ type: "setStair", objectId: id, leftEntry: true }]);
     expect(sidesOf(left, id)).toEqual([LEFT]);
     const again = unwrap(execute(left, { type: "setStair", objectId: id, leftEntry: true }));
     expect(sidesOf(again.doc, id)).toEqual([LEFT]);
@@ -264,7 +263,7 @@ describe("setStair with options (steps.07, AC-04, AC-07, AC-11)", () => {
   });
 
   it("refuses Enters from the left on a stair that isn't a winder, and Hooks on anything but a rung ladder", () => {
-    const stair = run(withDeck(2.15), [{ type: "placeObject", opId: "s", state: "s0", object: { kind: "stair" }, at: { x: 4, y: 5 }, deck: null }]);
+    const stair = runAll(withDeck(2.15), [{ type: "placeObject", opId: "s", state: "s0", object: { kind: "stair" }, at: { x: 4, y: 5 }, deck: null }]);
     const left = execute(stair, { type: "setStair", objectId: "s/o0", leftEntry: true });
     expect(left.ok ? null : left.error.message).toBe("Only a winder stair is entered from the left");
     const hooks = execute(stair, { type: "setStair", objectId: "s/o0", hooks: true });

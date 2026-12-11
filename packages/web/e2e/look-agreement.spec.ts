@@ -6,6 +6,7 @@ import { drag3d, square3d, view3d } from "./support/probe3d";
 import { SERVER } from "./support/server";
 import { deleteProjects } from "./support/stored";
 import { copyStudio, withSurroundings } from "./support/studio-copy";
+import { frames } from "./support/app-driver";
 
 // Claude sees what the user sees (real3d AC-10): the seeded sample Studio in the panel's WebGL picture and in look's
 // raster3d PNG, from the real MCP over stdio at the angles the panel reads back, agree on at least 97 % of pixels
@@ -14,7 +15,7 @@ import { copyStudio, withSurroundings } from "./support/studio-copy";
 
 const AGREE = 0.97;
 // Zoomed in, a patterned floor's fine lines fill more of the picture, and the two renderers draw thin lines a little
-// differently: 96.85 % to 97.3 % measured on the six styles with the same framing, pan and cutaway (camera3d step 09).
+// differently: 96.85 % to 97.3 % measured on the six styles with the same framing, pan and cutaway.
 const AGREE_ZOOMED = 0.965;
 const TOLERANCE = 8;
 
@@ -24,7 +25,7 @@ const drag = (page: Page, dx: number, dy: number): Promise<void> => drag3d(page,
 /** The panel's picture square as a PNG, at the page's device pixels. */
 async function panelSquare(page: Page): Promise<Buffer> {
   const { x, y, side } = await square3d(page);
-  await page.waitForTimeout(200); // the frame after the last move is drawn
+  await frames(page); // the frame after the last move is drawn
   return page.screenshot({ clip: { x, y, width: side, height: side } });
 }
 
@@ -94,7 +95,7 @@ async function agreeOn(browser: Browser, name: string, style?: string | null): P
         await page.getByTestId("view3d").dblclick();
         await drag(page, 0, -62.5);
       }],
-      ["panned and zoomed", async () => { // camera3d step 09, AC-08: a pan, then a zoom at the cursor, which holds the stop
+      ["panned and zoomed", async () => { // AC-08: a pan, then a zoom at the cursor, which holds the stop
         await page.getByTestId("view3d").dblclick();
         const sq = await square3d(page);
         const [cx, cy] = [sq.x + sq.side / 2, sq.y + sq.side / 2];
@@ -131,7 +132,7 @@ async function agreeOn(browser: Browser, name: string, style?: string | null): P
   }
 }
 
-// The seeded studio stands on wheels (surroundings step 13): the menu and every caption name it, and it agrees as any
+// The seeded studio stands on wheels: the menu and every caption name it, and it agrees as any
 // style does.
 test("the studio in WebGL and in look's PNG agree on 97 % of pixels at five views (AC-10)", async ({ browser }) => {
   test.setTimeout(180_000);
@@ -140,7 +141,7 @@ test("the studio in WebGL and in look's PNG agree on 97 % of pixels at five view
 
 // Cement tiles draw their filled shapes in 3D 1 mm above the floor (shown.04, AC-09): the studio's main room in the
 // motif's defaults (the domain's MOTIFS), on a copy, since other specs read the seed. With no surroundings row, so it
-// measures the tiles at today's framing, not the seed's wheels (surroundings step 13).
+// measures the tiles at today's framing, not the seed's wheels.
 test("the studio with its main room in cement tiles agrees too, at 97 % at five views (shown AC-09)", async ({ browser }) => {
   test.setTimeout(180_000);
   const name = "Studio cement";
@@ -159,9 +160,9 @@ test("the studio with its main room in cement tiles agrees too, at 97 % at five 
   }
 });
 
-// Each surroundings drawn so far on a copy of the studio (surroundings steps 04, 08, AC-10), its list taken from the
+// Each surroundings drawn so far on a copy of the studio (08, AC-10), its list taken from the
 // editor's table so a style joins on arrival (surroundings.33), and a copy with the row taken out, which agrees as
-// before this cycle whatever the seed says (step 13 seeds the studio on wheels). A panel stuck on white agrees at
+// before this cycle whatever the seed says (the studio is seeded on wheels). A panel stuck on white agrees at
 // 44.80 % on Outside (surroundings.26); the probe outside the square (AC-02) is the menu test's in surroundings.spec.ts.
 for (const style of [...Object.keys(SURROUNDINGS), null]) {
   test(`a copy ${style === null ? "with no row" : `in ${style}`} agrees at 97 % at the five views (AC-10)`, async ({ browser }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, motifDefaults, rectangleRoom, unwrap, type Command, type Document, type Finish } from "@fm/domain";
+import { motifDefaults, type Command, type Document, type Finish } from "@fm/domain";
 import { capFaces } from "../../src/view3d/cap-faces";
 import { faces3d } from "../../src/view3d/faces";
 import { view3dItems } from "../../src/view3d/items";
@@ -8,7 +8,8 @@ import { prism } from "../../src/view3d/prism";
 import { sceneFaces } from "../../src/view3d/scene-faces";
 import { STYLE_3D } from "../../src/view3d/style";
 import type { Face3d, Point3, WallItem } from "../../src/view3d/types";
-import { wallBetween } from "../builders";
+import { wallBetween, withCommands } from "../builders";
+import { partitioned } from "./kit";
 
 // A joint cap in its wall's finish (spec capfinish, AC-02, AC-03, AC-05): the cap face lying in its owner wall's long
 // side shows what that side shows at the same heights; its other faces and its top stay plain.
@@ -16,13 +17,6 @@ import { wallBetween } from "../builders";
 // The studio's T (studio.05, .10): a 7 × 2.5 shell under 3.05, a 2.03 partition across at x 1.5. The south T's cap is
 // the triangle (1.4, 0.1)–(1.5, 0)–(1.6, 0.1) from 2.03 to 3.05; its face between the tips lies in y = 0.1, the plane
 // of the halves' inside faces.
-
-const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
-function partitioned(): Document {
-  const shell = run(emptyDocument(), ...rectangleRoom({ x: 0, y: 0 }, 7, 2.5, "s"), { type: "setCeiling", height: 3.05 });
-  const doc = run(shell, { type: "addWall", opId: "part", from: { at: { x: 1.5, y: 0 } }, to: { at: { x: 1.5, y: 2.5 } } });
-  return run(doc, { type: "setWallTop", wallId: wallBetween(doc, { x: 1.5, y: 0 }, { x: 1.5, y: 2.5 }), top: 2.03 });
-}
 
 const SAGE: Finish = { ...motifDefaults("plain"), colour: "#a8b59a" };
 const NAVY: Finish = { ...motifDefaults("plain"), colour: "#2f3e57" };
@@ -37,10 +31,10 @@ const sides = (wallId: string, finish: Finish, lower: Finish | null = null, heig
 /** The studio with both south halves in `finish` (and `lower` to `height`), or the west and east halves apart. */
 const finished = (westFinish: Finish, eastFinish = westFinish, lower: Finish | null = null, height?: number): Document => {
   const doc = partitioned();
-  return run(doc, ...sides(west(doc), westFinish, lower, height), ...sides(east(doc), eastFinish, lower, height));
+  return withCommands(doc, ...sides(west(doc), westFinish, lower, height), ...sides(east(doc), eastFinish, lower, height));
 };
 
-const items = (doc: Document, finishes = true) => view3dItems(doc, "s0", null, new Set(), finishes);
+const items = (doc: Document, finishes = true) => view3dItems(doc, "s0", { finishes });
 const wallItem = (doc: Document, wallId: string): WallItem => {
   const item = items(doc).find((i): i is WallItem => i.item === "wall" && i.wall === wallId);
   if (!item) throw new Error(`no wall ${wallId}`);
@@ -179,15 +173,15 @@ describe("a joint cap's pattern", () => {
   });
 });
 
-// The owner with a window (step 02's note): a side with an opening is laid through `wallAxes`, not the plain prism;
+// The owner with a window: a side with an opening is laid through `wallAxes`, not the plain prism;
 // the cap still continues it.
 describe("a joint cap's pattern beside a window", () => {
   const TILE: Finish = { ...motifDefaults("squareTiles"), size: 0.15 };
   const base = partitioned();
-  const withWindows = run(base,
+  const withWindows = withCommands(base,
     { type: "addOpening", opId: "ww", wall: west(base), kind: "window", offset: 0.4, width: 0.6 },
     { type: "addOpening", opId: "we", wall: east(base), kind: "window", offset: 2, width: 0.8 });
-  const doc = run(withWindows, ...sides(west(withWindows), TILE), ...sides(east(withWindows), TILE));
+  const doc = withCommands(withWindows, ...sides(west(withWindows), TILE), ...sides(east(withWindows), TILE));
   const faces = allFaces(doc);
   const ownerIsWest = southOwner(doc) === west(doc);
   const [x0, x1] = ownerIsWest ? [0.1, 1.4] : [1.6, 6.9];

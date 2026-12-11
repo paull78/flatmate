@@ -1,3 +1,4 @@
+import { parseRoofStructure } from "./roof-structure";
 import { isRecord, isWireId, MAX_NAME_CHARS } from "@fm/protocol";
 import type { Point } from "@fm/protocol";
 import { parseFinish, rowFinish, type Finish } from "./finishes";
@@ -9,7 +10,7 @@ import {
 import { MIN_ZONE_SIZE, SIDE_ZONE_KEYS, nullZones, type ZoneExtents } from "./use-zone";
 import { parseGuardValue, parseLayoutObject } from "./shape-objects";
 import { parseSheet } from "./shape-sheets";
-import { FALLS, ROOF_SHAPES } from "./roof-shapes";
+import { ENDS, FALLS, ROOF_SHAPES } from "./roof-shapes";
 
 export { parseLayoutObject, parseSheet }; // their own modules (shape-objects.ts, shape-sheets.ts), re-exported so imports stay here
 
@@ -210,7 +211,7 @@ export function parseOpening(v: unknown): Opening | null {
   const { id, wall, kind, offset, width, side, hinge, glazed, sill, head, sheer, shutterBox } = v;
   if ((sheer !== undefined && !isSheer(sheer)) || (shutterBox !== undefined && shutterBox !== true)) return null;
   if (!isValidId(id) || !isValidId(wall) || !isFiniteNumber(offset) || !isFiniteNumber(width) || typeof glazed !== "boolean") return null;
-  if (!isFiniteNumber(sill) || !isFiniteNumber(head)) return null;
+  if (!isFiniteNumber(sill) || (!isFiniteNumber(head) && head !== "ceiling")) return null;
   if (!isOpeningKind(kind)) return null;
   if (side !== "left" && side !== "right") return null;
   if (hinge !== "a" && hinge !== "b") return null;
@@ -260,29 +261,33 @@ export function parseLogo(v: unknown): Logo | null {
   return isValidId(id) && typeof data === "string" && isFiniteNumber(width) && isFiniteNumber(height) ? { id, data, width, height } : null;
 }
 
-const CEILING_KEYS = ["id", "height", "shape", "pitch", "falls", "overhang", "covering", "outside", "outsideLower", "outsideLowerHeight"];
+const CEILING_KEYS = ["id", "height", "shape", "pitch", "falls", "overhang", "ends", "covering", "structure", "outside", "outsideLower", "outsideLowerHeight"];
 const isOneOf = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === "string" && list.some((x) => x === v);
 
 /**
- * Shape only: an id and a height, and a roof's shape, pitch, falls and overhang when given (roofs.20); bounds are I17
- * (heights.28). A row without the roof's fields is a flat ceiling, as saved before the roofs cycle.
+ * Shape only: an id and a height, and a roof's shape, pitch, falls, overhang and ends when given (roofs.20, attic.17);
+ * bounds are I17 (heights.28). A row without the roof's fields is a flat ceiling, as saved before the roofs cycle. The
+ * only list of the row's keys.
  */
 export function parseCeiling(v: unknown): Ceiling | null {
   if (!isRecord(v) || !Object.keys(v).every((k) => CEILING_KEYS.includes(k))) return null;
-  const { id, height, shape, pitch, falls, overhang } = v;
-  const covering = v.covering === undefined ? undefined : parseFinish(v.covering); // its rules are I8's (surfaces step 11)
+  const { id, height, shape, pitch, falls, overhang, ends } = v;
+  const covering = v.covering === undefined ? undefined : parseFinish(v.covering); // its rules are I8's
   if (covering === null) return null;
+  const structure = v.structure === undefined ? undefined : parseRoofStructure(v.structure); // rafters.06
+  if (structure === null) return null;
   const outside = defaultFields(v, ["outside", "outsideLower", "outsideLowerHeight"]); // the house's walls default (inherit.07)
   if (!outside) return null;
   if (!isValidId(id) || !isFiniteNumber(height)) return null;
   if (shape !== undefined && !isOneOf(ROOF_SHAPES, shape)) return null;
   if (falls !== undefined && !isOneOf(FALLS, falls)) return null;
+  if (ends !== undefined && !isOneOf(ENDS, ends)) return null;
   if ((pitch !== undefined && !isFiniteNumber(pitch)) || (overhang !== undefined && !isFiniteNumber(overhang))) return null;
   return {
     id, height,
     ...(shape === undefined ? {} : { shape }), ...(pitch === undefined ? {} : { pitch }),
-    ...(falls === undefined ? {} : { falls }), ...(overhang === undefined ? {} : { overhang }),
-    ...(covering === undefined ? {} : { covering }),
+    ...(falls === undefined ? {} : { falls }), ...(overhang === undefined ? {} : { overhang }), ...(ends === undefined ? {} : { ends }),
+    ...(covering === undefined ? {} : { covering }), ...(structure === undefined ? {} : { structure }),
     ...(outside.finish ? { outside: outside.finish } : {}), ...(outside.lower ? { outsideLower: outside.lower } : {}),
     ...(outside.height !== undefined ? { outsideLowerHeight: outside.height } : {}),
   };

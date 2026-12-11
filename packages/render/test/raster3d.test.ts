@@ -13,7 +13,7 @@ const cam = camera3d(bounds, DEFAULT_ANGLES); // from the south-west, 35° down
 
 /**
  * A box as the faces a camera-culled builder lists from the south-west (top, south, west), or all six with `closed`:
- * until faces are culled by winding (step 06), a back face meets a front face at the silhouette at equal depth.
+ * until faces are culled by winding, a back face meets a front face at the silhouette at equal depth.
  */
 function box(owner: string, x0: number, y0: number, x1: number, y1: number, z0: number, z1: number, colors: { top: string; side: string }, closed = false): Face3d[] {
   const p = (x: number, y: number, z: number): Point3 => ({ x, y, z });

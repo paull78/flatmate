@@ -10,7 +10,7 @@ import { nearestObstacles } from "../src/queries/nearest";
 import { stairEdges } from "../src/queries/stair-edge";
 import { orphanLabelIds, zones } from "../src/queries/zones";
 import { validateDocument } from "../src/validate";
-import { loftStudio, place, withDeck, withOpening } from "./helpers";
+import { loftStudio, place, withDeck, withOpening, refusal } from "./helpers";
 
 // Walls on a loft (pillars.08, .09, .24; AC-06, AC-07): the pair checks and the column body check apply only to walls
 // whose ranges overlap, every wall at a joint has one base, and rooms, clearance warnings, nearest distances and stair
@@ -61,10 +61,6 @@ function withLoop(doc: Document, x0: number, y0: number, x1: number, y1: number,
 const messages = (doc: Document): string[] => {
   const r = validateDocument(doc);
   return r.ok ? [] : r.error.map((v) => v.message);
-};
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
 };
 
 describe("a wall on the loft over a partition (AC-07)", () => {

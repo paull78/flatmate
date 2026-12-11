@@ -2,23 +2,17 @@ import { afterEach, describe, expect, it } from "vitest";
 import { FakeShell, roomDoc } from "@fm/editor/testing";
 import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
-import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer } from "./harness";
+import { createTools, type DrawingTools } from "../src/tools";
+import { TestServer, ok, listing } from "./harness";
 import { KINKED_WALLS, kinkedPoint } from "./fixtures/kinked-house";
 
-// Step 17 (straight.05, .14, .18): split_wall; move_joint connects where it lands; delete joins a straight joint and
+// straight.05, .14, .18: split_wall; move_joint connects where it lands; delete joins a straight joint and
 // stitches; each sends the gesture's command, so the same input leaves the same drawing (AC-24).
 
 const sessions: EditorSession[] = [];
 afterEach(() => {
   for (const s of sessions.splice(0)) s.close();
 });
-
-function ok(r: Reply): string {
-  expect(r.isError, r.text).toBe(false);
-  return r.text;
-}
-const listing = async (tools: DrawingTools): Promise<DrawingSummary> => JSON.parse(ok(await tools.getDrawing({})));
 
 async function project(): Promise<{ tools: DrawingTools; claude: EditorSession }> {
   const server = new TestServer();
@@ -46,13 +40,14 @@ const jointAt = (s: DrawingSummary, id: string) => s.joints.find((j) => near(j.a
 const bottom = (s: DrawingSummary) => s.walls.find((w) => w.from[1] === 0 && w.to[1] === 0);
 
 describe("split_wall", () => {
-  it("splits at the typed distance from the room face's start: two walls, the reply naming the wall", async () => {
+  it("splits at the typed distance from the room face's start: two walls, the reply naming the wall and both halves (toolsreview AC-03)", async () => {
     const { tools } = await room();
     const wall = bottom(await listing(tools));
     if (!wall) throw new Error("no bottom wall");
     const reply = JSON.parse(ok(await tools.splitWall({ wall: wall.id, offset: 1.2 })));
-    expect(reply.result).toEqual({ wall: wall.id });
     const after = await listing(tools);
+    expect(reply.result).toEqual({ wall: wall.id, walls: [wall.id, expect.any(String)] });
+    expect(after.walls.map((w) => w.id)).toContain(reply.result.walls[1]);
     expect(after.walls).toHaveLength(5);
     expect(after.joints.some((j) => near(j.at, { x: 1.3, y: 0 }))).toBe(true);
   });

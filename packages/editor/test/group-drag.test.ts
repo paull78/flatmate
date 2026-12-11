@@ -3,6 +3,7 @@ import type { Command } from "@fm/domain";
 import { COLORS } from "../src/view/colors";
 import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { piece } from "./kit";
 
 // 0.6 × 0.6 m blocks in Layout (s0), front facing −y: anchored at (2, 2) a/p0 spans x 1.7–2.3, y 1.4–2.0, centre
 // (2, 1.7); b/p0 at (3, 2) spans x 2.7–3.3; c/p0 at (4.5, 2) spans x 4.2–4.8. The room's inner faces are at x 0.1
@@ -11,7 +12,6 @@ const block = (opId: string, x: number): Command => ({ type: "placeObject", deck
 const A = { x: 2, y: 1.7 };
 const B = { x: 3, y: 1.7 };
 const C = { x: 4.5, y: 1.7 };
-const piece = (id: string) => ({ table: "placements", id });
 
 /** a and b (and c), with a and b selected by a click and a Shift-click. */
 function group(withC = false): FakeShell {

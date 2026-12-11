@@ -300,7 +300,7 @@ describe("a card's 3D with surroundings (surroundings.07, AC-07)", () => {
     }
   });
 
-  it("a card on wheels draws its trailer and no ground, its bounds pulled with the bottom (step 12)", () => {
+  it("a card on wheels draws its trailer and no ground, its bounds pulled with the bottom", () => {
     const today = cardFrame3d(roomDoc(), "s0", null, 225, 35);
     const shell = shellBounds(roomDoc());
     if (!today || !shell) throw new Error("the room should frame a card");

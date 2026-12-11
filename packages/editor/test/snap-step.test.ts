@@ -3,8 +3,9 @@ import { boxOf, footprints, placementCentre, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { TRACING_STEP, snapStep } from "../src/snapping/snap";
 import { SNAP_STEPS, type SnapStep } from "../src/types";
-import { bed160x200, jointAt, pointOf, roomDoc, studioDoc, underlayDoc, wallBetween, wallDoc, withCommands } from "./builders";
+import { bed160x200, jointAt, pointOf, roomDoc, studioDoc, underlayDoc, wallDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { doorDoc } from "./kit";
 
 // The chosen snap step (direct.14, AC-14). studioDoc's bed bed/p0 is anchored at (1.5, 3): x 0.7–2.3, y 1–3, width
 // 1.6, centre (1.5, 2). Drags round their delta from the press; joints and wall drawing snap absolute points.
@@ -24,10 +25,6 @@ function bedAt(shell: FakeShell): Point | undefined {
 }
 
 /** A swing door d/d0 on the bottom wall (0, 0)–(6, 0), offset 2.6: span x 2.6–3.4 (as select-openings.test.ts). */
-const doorDoc = (): Document => {
-  const doc = roomDoc();
-  return withCommands(doc, { type: "addOpening", opId: "d", wall: wallBetween(doc, { x: 0, y: 0 }, { x: 6, y: 0 }), kind: "swing", offset: 2.6, side: "left" });
-};
 
 describe("snap step", () => {
   it("snapStep: the zoom grid on Auto, 1 cm on Auto while a shown underlay exists, else the chosen step", () => {

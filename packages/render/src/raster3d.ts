@@ -135,7 +135,7 @@ function triangle(a: Vertex, b: Vertex, c: Vertex, n: number, plot: (x: number, 
   // In a y-down raster, positive area is clockwise on screen: an edge is "top" or "left" by the direction it runs.
   const topLeft = (u: Vertex, v: Vertex): boolean => (u.y === v.y && v.x < u.x) || v.y > u.y;
   const edges: [Vertex, Vertex][] = [[p, q], [q, r], [r, p]];
-  const bias = edges.map(([u, v]) => (topLeft(u, v) ? 0 : -1e-9));
+  const owns = edges.map(([u, v]) => topLeft(u, v));
   const x0 = Math.max(0, Math.floor(Math.min(p.x, q.x, r.x)));
   const x1 = Math.min(n - 1, Math.ceil(Math.max(p.x, q.x, r.x)));
   const y0 = Math.max(0, Math.floor(Math.min(p.y, q.y, r.y)));
@@ -146,13 +146,26 @@ function triangle(a: Vertex, b: Vertex, c: Vertex, n: number, plot: (x: number, 
       const cx = x + 0.5;
       let inside = true;
       edges.forEach(([u, v], i) => {
-        const w = (v.x - u.x) * (cy - u.y) - (v.y - u.y) * (cx - u.x);
-        if (!(w + (bias[i] ?? 0) >= 0)) inside = false;
+        const w = edgeSide(u, v, cx, cy);
+        if (!(w > 0 || (w === 0 && owns[i]))) inside = false;
       });
       if (!inside) continue;
       plot(x, y, p.z + zx * (cx - p.x) + zy * (cy - p.y) + offset, p);
     }
   }
+}
+
+/**
+ * Which side of the edge u → v the sample (cx, cy) lies on, as twice the signed area. Worked out from the edge's ends in
+ * one fixed order and negated for the other, so two triangles sharing an edge get exact opposites and a sample on it
+ * goes to exactly one of them by the top-left rule: computed both ways, rounding could leave it to neither, a crack
+ * along the seam (sweep AC-06, camera3d.37).
+ */
+function edgeSide(u: Vertex, v: Vertex, cx: number, cy: number): number {
+  const swap = u.x > v.x || (u.x === v.x && u.y > v.y);
+  const [s, t] = swap ? [v, u] : [u, v];
+  const w = (t.x - s.x) * (cy - s.y) - (t.y - s.y) * (cx - s.x);
+  return swap ? -w : w;
 }
 
 /** One line about one output pixel wide (SS samples across), depth interpolated along it. */

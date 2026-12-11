@@ -7,6 +7,7 @@ import { emptyDocument, rectangleRoom, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { dividedRoomDoc, roomDoc, wallBetween, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { east } from "./kit";
 
 const camera = (zoom: number): Camera => ({ center: { x: 3, y: 2 }, zoom, viewport: { width: 1200, height: 800 }, dpr: 1 });
 
@@ -39,11 +40,11 @@ const helperTexts = (shell: FakeShell) =>
 describe("helper placement (spec: tools)", () => {
   it("centres the text 18 px beyond the wall's room-side face, at the face's middle", () => {
     const doc = roomDoc();
-    const right = wallBetween(doc, { x: 6, y: 0 }, { x: 6, y: 4 }); // a = (6, 0): the left of a → b is −x
-    const at80 = helperLabelAt(doc, right, camera(80));
+    const east = wallBetween(doc, { x: 6, y: 0 }, { x: 6, y: 4 }); // a = (6, 0): the left of a → b is −x
+    const at80 = helperLabelAt(doc, east, camera(80));
     expect(at80?.x).toBeCloseTo(6 - 0.1 - 18 / 80, 9); // 5.675
     expect(at80?.y).toBeCloseTo(2, 9);
-    expect(helperLabelAt(doc, right, camera(160))?.x).toBeCloseTo(6 - 0.1 - 18 / 160, 9); // 5.7875
+    expect(helperLabelAt(doc, east, camera(160))?.x).toBeCloseTo(6 - 0.1 - 18 / 160, 9); // 5.7875
     const bottom = wallBetween(doc, { x: 0, y: 0 }, { x: 6, y: 0 });
     expect(helperLabelAt(doc, bottom, camera(80))?.y).toBeCloseTo(0.1 + 18 / 80, 9); // 0.325
     expect(helperLabelAt(doc, "missing", camera(80))).toBeNull();
@@ -124,9 +125,9 @@ describe("helper editing looks like a text field (spec: tools, U2)", () => {
   }
   function editRight(): FakeShell {
     const shell = FakeShell.withDocument(roomDoc());
-    const right = wallBetween(shell.doc(), { x: 6, y: 0 }, { x: 6, y: 4 });
+    const east = wallBetween(shell.doc(), { x: 6, y: 0 }, { x: 6, y: 4 });
     shell.click({ x: 6, y: 1 });
-    const at = helperLabelAt(shell.doc(), right, shell.state.camera);
+    const at = helperLabelAt(shell.doc(), east, shell.state.camera);
     if (!at) throw new Error("no helper");
     shell.click(at);
     return shell;
@@ -167,11 +168,10 @@ describe("helper editing looks like a text field (spec: tools, U2)", () => {
 });
 
 // roomDoc's right wall runs from a = (6, 0) to b = (6, 4): 4.00 m, its helper rows on the −x side.
-const right = (doc: Document): string => wallBetween(doc, { x: 6, y: 0 }, { x: 6, y: 4 });
 /** The right wall with openings x/d0, y/d0, … at the given offsets (default widths: door 0.80, window 1.00). */
 function rightWithOpenings(...openings: { kind: "swing" | "window"; offset: number }[]): Document {
   const doc = roomDoc();
-  return withCommands(doc, ...openings.map((o, i) => ({ type: "addOpening" as const, opId: "xyz"[i] ?? "w", wall: right(doc), ...o })));
+  return withCommands(doc, ...openings.map((o, i) => ({ type: "addOpening" as const, opId: "xyz"[i] ?? "w", wall: east(doc), ...o })));
 }
 /** The helper texts in rows, nearest the right wall first, each row a → b (bottom to top). */
 function rows(shell: FakeShell): string[][] {
@@ -184,7 +184,7 @@ describe("split dimensions on a wall with openings (ux-polish item 2)", () => {
   it("the AC-16 wall shows 3.80 as the total and 1.00, 0.80, 2.00 in the chain, on its room side (AC-16)", () => {
     const shell = FakeShell.withDocument(rightWithOpenings({ kind: "swing", offset: 1.1 }));
     shell.click({ x: 6, y: 0.5 });
-    expect(shell.state.selection).toEqual([{ table: "walls", id: right(shell.doc()) }]);
+    expect(shell.state.selection).toEqual([{ table: "walls", id: east(shell.doc()) }]);
     expect(rows(shell)).toEqual([["1.00", "0.80", "2.00"], ["3.80"]]);
     // The chain row's text sits 18 px beyond the room-side face (x = 5.9); the total further out, at the face's middle.
     const texts = layer(shell, "annotations").flatMap((p) => (p.kind === "text" ? [p] : []));
@@ -192,7 +192,7 @@ describe("split dimensions on a wall with openings (ux-polish item 2)", () => {
     const total = texts.find((t) => t.text === "3.80")?.at;
     expect(total?.x).toBeLessThan(6 - 0.1 - 18 / 80);
     expect(total?.y).toBeCloseTo(2, 9);
-    expect(helperLabelAt(shell.doc(), right(shell.doc()), shell.state.camera)).toEqual(total);
+    expect(helperLabelAt(shell.doc(), east(shell.doc()), shell.state.camera)).toEqual(total);
     // The total's ticks stand at the face's ends, 0.10 in from each joint.
     const totalTicks = helperSegments(shell).filter((s) => Math.abs(s.a.y - s.b.y) < 1e-9 && (s.a.x + s.b.x) / 2 < 6 - 0.1 - 8 / 80 - 1e-6);
     expect(totalTicks.map((s) => Math.round(s.a.y * 1000) / 1000).sort((p, q) => p - q)).toEqual([0.1, 3.9]);
@@ -276,17 +276,17 @@ describe("the chain at the viewed level (review.09)", () => {
   // (0.90–2.00, 1.00 wide at offset 1) under a loft-level window (2.30–2.75, 1.20 wide at offset 0.9).
   it("selecting the wall at the floor measures the floor window only, at the loft the loft window only", () => {
     let doc = withCommands(roomDoc(), { type: "setCeiling", height: 3 });
-    const right = wallBetween(doc, { x: 6, y: 0 }, { x: 6, y: 4 });
+    const east = wallBetween(doc, { x: 6, y: 0 }, { x: 6, y: 4 });
     doc = withCommands(
       doc,
       { type: "addDeck", opId: "loft", preset: "loft", at: { x: 4.9, y: 2 }, w: 2, d: 3.8 },
-      { type: "addOpening", opId: "low", wall: right, kind: "window", offset: 1, width: 1, sill: 0.9, head: 2 },
-      { type: "addOpening", opId: "high", wall: right, kind: "window", offset: 0.9, width: 1.2, sill: 2.3, head: 2.75 },
+      { type: "addOpening", opId: "low", wall: east, kind: "window", offset: 1, width: 1, sill: 0.9, head: 2 },
+      { type: "addOpening", opId: "high", wall: east, kind: "window", offset: 0.9, width: 1.2, sill: 2.3, head: 2.75 },
     );
     const shell = FakeShell.withDocument(doc);
     shell.click({ x: 6, y: 0.5 });
-    expect(shell.state.selection).toEqual([{ table: "walls", id: right }]);
-    const widths = () => chainBoxes(shell.state, shell.doc(), right).filter((b) => b.piece.role === "opening").map((b) => b.text);
+    expect(shell.state.selection).toEqual([{ table: "walls", id: east }]);
+    const widths = () => chainBoxes(shell.state, shell.doc(), east).filter((b) => b.piece.role === "opening").map((b) => b.text);
     expect(widths()).toEqual(["1.00"]);
     shell.ui({ type: "setViewedLevel", deck: "loft/k0" });
     expect(widths()).toEqual(["1.20"]);

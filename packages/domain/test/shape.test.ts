@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sameGuards } from "../src/model";
+import { sameGuards, type Ceiling } from "../src/model";
 import { emptyStored } from "@fm/protocol";
 import { SIDE_IDS } from "../src/kinds";
 import { isValidId, parseCeiling, parseDeck, parseDeckHole, parseJoint, parseLayoutObject, parseLayoutState, parseOpening, parsePlacement, parseWall, parseZoneLabel } from "../src/shape";
@@ -7,6 +7,7 @@ import { fromStored, toStored } from "../src/shape-tables";
 import { nullZones } from "../src/use-zone";
 import { validateDocument } from "../src/validate";
 import { docOf } from "./helpers";
+import { deserialize, serialize } from "../src/serialize";
 
 describe("shape (I8)", () => {
   it("accepts plain IDs and rejects others", () => {
@@ -144,11 +145,18 @@ describe("shape (I8)", () => {
     for (const kind of ["sliding", "window"]) expect(parseOpening({ ...door, kind })).not.toBeNull();
   });
 
-  it("parseOpening refuses a 0.4 m door, a 3.5 m window, an unknown kind, a non-boolean glazed (spec: openings)", () => {
+  it("parseOpening takes a head of \"ceiling\" and refuses any other string (gablewin.09)", () => {
+    const win = { id: "w0", wall: "w1", kind: "window", offset: 1, width: 1, side: "left", hinge: "a", glazed: false, sill: 0.9, head: "ceiling" };
+    expect(parseOpening(win)).toEqual(win);
+    expect(parseOpening({ ...win, head: "roof" })).toBeNull();
+    expect(parseOpening({ ...win, head: null })).toBeNull();
+  });
+
+  it("parseOpening refuses a 0.4 m door, a 4.5 m window, an unknown kind, a non-boolean glazed (spec: openings)", () => {
     const door = { id: "d0", wall: "w1", kind: "swing", offset: 1, width: 0.8, side: "left", hinge: "a", glazed: false, sill: 0, head: 2.1 };
     expect(parseOpening({ ...door, width: 0.4 })).toBeNull();
     expect(parseOpening({ ...door, kind: "sliding", width: 2.1 })).toBeNull();
-    expect(parseOpening({ ...door, kind: "window", width: 3.5 })).toBeNull();
+    expect(parseOpening({ ...door, kind: "window", width: 4.5 })).toBeNull();
     expect(parseOpening({ ...door, kind: "window", width: 0.25 })).toBeNull();
     expect(parseOpening({ ...door, kind: "hatch" })).toBeNull();
     expect(parseOpening({ ...door, glazed: 1 })).toBeNull();
@@ -210,6 +218,17 @@ describe("shape of heights", () => {
     expect(parseCeiling({ ...shed, pitch: "10" })).toBeNull();
     expect(parseCeiling({ ...shed, overhang: Number.NaN })).toBeNull();
     expect(parseCeiling({ ...shed, ridge: "x" })).toBeNull();
+  });
+
+  it("parseCeiling takes ends when given (attic.17)", () => {
+    const shed = { id: "ceiling", height: 2.75, shape: "shed", pitch: 10, falls: "-y", overhang: 0.3 };
+    expect(parseCeiling({ ...shed, ends: "hips" })).toEqual({ ...shed, ends: "hips" });
+    expect(parseCeiling({ ...shed, ends: "hip" })).toBeNull();
+    expect(parseCeiling({ ...shed, ends: "half" })).toBeNull();
+    const row: Ceiling = { id: "ceiling", height: 0, shape: "gable", pitch: 45, falls: "-x", overhang: 0.3, ends: "hips" };
+    const doc = { ...docOf({}), ceilings: { ceiling: row } };
+    const back = deserialize(serialize(doc));
+    expect(back.ok && back.value.ceilings.ceiling?.ends).toBe("hips");
   });
 });
 

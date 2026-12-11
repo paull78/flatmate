@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { unwrap, type Point } from "@fm/protocol";
-import { execute } from "../src/commands/execute";
-import type { Command } from "../src/commands/types";
+import { type Point } from "@fm/protocol";
 import { SIDE_IDS, type Side } from "../src/kinds";
 import type { Document } from "../src/model";
 import { clearanceWarnings } from "../src/queries/clearance";
@@ -9,7 +7,7 @@ import { anchorAtMm, footprints, useZones } from "../src/queries/footprints";
 import { freeFloor } from "../src/queries/free-floor";
 import { deserialize, serialize } from "../src/serialize";
 import { validateDocument } from "../src/validate";
-import { BED_160x200, place, rectDoc, rng, withOpening, withStoredZone } from "./helpers";
+import { BED_160x200, place, rectDoc, rng, withOpening, withStoredZone, run } from "./helpers";
 
 // Use zones by side and the seat rule (smart.08, .10, .19; spec: layouts): one band per active side, as deep as the
 // state's zone and as long as the kind's default along that side (furnish.15: a bed's sides stop 0.45 m short of the
@@ -17,7 +15,6 @@ import { BED_160x200, place, rectDoc, rng, withOpening, withStoredZone } from ".
 // (inner faces x 0.1/5.9, y 0.1/3.9; walls W1 bottom, W2 right, W3 top, W4 left) unless said otherwise.
 
 const ALL = { front: true, back: true, left: true, right: true };
-const ok = (doc: Document, cmd: Command): Document => unwrap(execute(doc, cmd)).doc;
 const r9 = (v: number): number => +v.toFixed(9) + 0;
 const round = (zones: readonly { side: Side; quad: readonly Point[] }[] | undefined) =>
   (zones ?? []).map((z) => ({ side: z.side, quad: z.quad.map((p) => ({ x: r9(p.x), y: r9(p.y) })) }));
@@ -36,8 +33,8 @@ describe("useZones by side (smart.08, AC-05)", () => {
   });
 
   it("turning front on in Day leaves Night with left and right (AC-05, a layout pair where only one has a side on)", () => {
-    const night = ok(bed(rectDoc(0, 0, 6, 4)), { type: "copyState", opId: "n", from: "s0", name: "Night" });
-    const doc = ok(night, { type: "setZoneSides", placementId: "bed/s0", sides: { front: true, back: false, left: true, right: true } });
+    const night = run(bed(rectDoc(0, 0, 6, 4)), { type: "copyState", opId: "n", from: "s0", name: "Night" });
+    const doc = run(night, { type: "setZoneSides", placementId: "bed/s0", sides: { front: true, back: false, left: true, right: true } });
     const front = { side: "front", quad: pts([2.2, 1.3], [3.8, 1.3], [3.8, 1.9], [2.2, 1.9]) };
     expect(round(useZones(doc).get("bed/s0"))).toEqual([front, LEFT, RIGHT]);
     const nightIds = Object.values(doc.placements).filter((p) => p.state !== "s0").map((p) => p.id);
@@ -48,7 +45,7 @@ describe("useZones by side (smart.08, AC-05)", () => {
   it("a state with no zone has none whatever its toggles; the open state has all four", () => {
     const folded = place(rectDoc(0, 0, 6, 4), { object: "m", kind: "murphyBed", at: [3, 3.9], sides: ALL });
     expect(useZones(folded).has("m/s0")).toBe(false);
-    const down = ok(folded, { type: "setConfiguration", placementId: "m/s0", config: "down" }); // 1.6 × 2.1: y 1.8–3.9
+    const down = run(folded, { type: "setConfiguration", placementId: "m/s0", config: "down" }); // 1.6 × 2.1: y 1.8–3.9
     const zones = round(useZones(down).get("m/s0"));
     expect(zones).toEqual([
       { side: "front", quad: pts([2.3, 1.2], [3.7, 1.2], [3.7, 1.8], [2.3, 1.8]) }, // the mattress, 0.10 m in at each end
@@ -192,7 +189,7 @@ describe("clearanceWarnings by side and the seat rule (smart.10, .19, AC-07)", (
     const blocked = place(table, { object: "b", kind: "block", at: [2.0, 2.2] }); // x 1.7–2.3: its near edge 0.30 m from the side
     expect(validateDocument(blocked).ok).toBe(true);
     expect(clearanceWarnings(blocked, "s0")).toEqual([{ zone: zoneOf("t/s0", "left"), against: { table: "placements", id: "b/s0" } }]);
-    const extended = ok(table, { type: "setConfiguration", placementId: "t/s0", config: "extended" });
+    const extended = run(table, { type: "setConfiguration", placementId: "t/s0", config: "extended" });
     expect(useZones(extended).get("t/s0")?.map((z) => z.side)).toEqual(["left", "right"]);
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { anchorAtMm, deserialize, emptyDocument, execute, rectangleRoom, serialize, unwrap, type Command, type Document } from "@fm/domain";
+import { anchorAtMm, deserialize, emptyDocument, rectangleRoom, serialize, unwrap, type Command, type Document } from "@fm/domain";
 import { MAX_LISTED_WALLS, summarize, type DrawingOverview, type DrawingSummary, type RoomSummary } from "../src/drawing";
-import { perLayout, type Listing } from "./harness";
+import { perLayout, type Listing, runAll } from "./harness";
 import { mulberry32 } from "./pictures";
 
 const project = { id: "p1", name: "Apartment", status: "saved" } as const;
@@ -33,13 +33,9 @@ function grid(n: number): Document {
   return doc;
 }
 
-function run(doc: Document, cmds: Command[]): Document {
-  return cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
-}
-
 describe("summarize", () => {
   it("lists walls with joint ids, endpoints and lengths, and one room with its clear area", () => {
-    const doc = run(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"));
+    const doc = runAll(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"));
     const s = listing(summarize(project, doc));
     expect(s.project).toEqual(project);
     expect(s.units).toBe("m");
@@ -57,8 +53,8 @@ describe("summarize", () => {
   });
 
   it("names rooms by their labels and lists labels outside every room", () => {
-    const room = run(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"));
-    const doc = run(room, [{ type: "labelZone", id: "L1", at: { x: 2, y: 1.5 }, name: "Bathroom", finish: null }]);
+    const room = runAll(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"));
+    const doc = runAll(room, [{ type: "labelZone", id: "L1", at: { x: 2, y: 1.5 }, name: "Bathroom", finish: null }]);
     const withOrphan: Document = { ...doc, zoneLabels: { ...doc.zoneLabels, L2: { id: "L2", at: { x: 9, y: 9 }, name: "Lost", finish: null } } };
     const s = listing(summarize(project, withOrphan));
     expect(s.rooms[0]?.labels).toEqual([{ id: "L1", name: "Bathroom", finish: null }]);
@@ -66,10 +62,10 @@ describe("summarize", () => {
   });
 
   it("get_drawing lists each label's finish (null or its five fields) beside its name (finishes.14, AC-10)", () => {
-    const room = run(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"));
+    const room = runAll(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"));
     const mosaic = { motif: "mosaic", colour: "#a9c9d6", strength: 50, size: 0.025, angle: 0 };
     const planks = { motif: "planks", colour: "#d8bc94", strength: 45, size: 0.2, angle: 90 };
-    const doc = run(room, [{ type: "labelZone", id: "L1", at: { x: 2, y: 1.5 }, name: "Bathroom", finish: mosaic }]);
+    const doc = runAll(room, [{ type: "labelZone", id: "L1", at: { x: 2, y: 1.5 }, name: "Bathroom", finish: mosaic }]);
     const withOrphan: Document = { ...doc, zoneLabels: { ...doc.zoneLabels, L2: { id: "L2", at: { x: 9, y: 9 }, name: "Lost", finish: planks } } };
     const s = listing(summarize(project, withOrphan));
     expect(s.rooms[0]?.labels).toEqual([{ id: "L1", name: "Bathroom", finish: mosaic }]);
@@ -77,8 +73,8 @@ describe("summarize", () => {
   });
 
   it("get_drawing prints the thickness of a 0.30 wall and omits it for 0.20", () => {
-    const room = run(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"));
-    const doc = run(room, [{ type: "setWallThickness", wallId: "r-1/w0", thickness: 0.3 }]);
+    const room = runAll(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"));
+    const doc = runAll(room, [{ type: "setWallThickness", wallId: "r-1/w0", thickness: 0.3 }]);
     const s = listing(summarize(project, doc));
     expect(s.walls.map((w) => [w.id, w.thickness])).toEqual([
       ["r-1/w0", 0.3],
@@ -90,7 +86,7 @@ describe("summarize", () => {
   });
 
   it("rounds coordinates to millimetres and areas to hundredths", () => {
-    const doc = run(emptyDocument(), [{ type: "addWall", opId: "w", from: { at: { x: 0.12345, y: 0 } }, to: { at: { x: 1, y: 0 } } }]);
+    const doc = runAll(emptyDocument(), [{ type: "addWall", opId: "w", from: { at: { x: 0.12345, y: 0 } }, to: { at: { x: 1, y: 0 } } }]);
     const s = listing(summarize(project, doc));
     expect(s.walls[0]).toMatchObject({ from: [0.123, 0], length: 0.877 });
   });
@@ -98,8 +94,8 @@ describe("summarize", () => {
   it("get_drawing lists two states, a bed with its placement per state, and free floor per room per state", () => {
     // A 4 × 5 room (clear 3.8 × 4.8 = 18.24 m²); a default 1.70 × 2.10 bed anchored at (2, 3.5), the middle of its
     // back edge: centred at (2, 2.45). An empty second state; a second room with nothing in it.
-    const room = run(emptyDocument(), [...rectangleRoom({ x: 0, y: 0 }, 4, 5, "r"), ...rectangleRoom({ x: 10, y: 0 }, 2, 2, "q")]);
-    const doc = run(room, [
+    const room = runAll(emptyDocument(), [...rectangleRoom({ x: 0, y: 0 }, 4, 5, "r"), ...rectangleRoom({ x: 10, y: 0 }, 2, 2, "q")]);
+    const doc = runAll(room, [
       { type: "placeObject", deck: null, opId: "b", state: "s0", object: { kind: "bed" }, at: { x: 2, y: 3.5 }, linked: false },
       { type: "addState", opId: "e", name: "Empty" },
     ]);
@@ -122,11 +118,11 @@ describe("summarize", () => {
   });
 
   it("get_drawing lists stored and default zones; a placement stored before this cycle lists the defaults (AC-21)", () => {
-    const room = run(emptyDocument(), [...rectangleRoom({ x: 0, y: 0 }, 4, 5, "r"), ...rectangleRoom({ x: 10, y: 0 }, 2, 2, "q")]);
-    const doc = run(room, [{ type: "placeObject", deck: null, opId: "b", state: "s0", object: { kind: "bed" }, at: { x: 2, y: 3.5 } }]);
+    const room = runAll(emptyDocument(), [...rectangleRoom({ x: 0, y: 0 }, 4, 5, "r"), ...rectangleRoom({ x: 10, y: 0 }, 2, 2, "q")]);
+    const doc = runAll(room, [{ type: "placeObject", deck: null, opId: "b", state: "s0", object: { kind: "bed" }, at: { x: 2, y: 3.5 } }]);
     const zonesOf = (d: Document) => listing(summarize(project, d)).objects[0]?.placements["s0"]?.zones;
     const DEFAULT = { depth: 0.6, start: 0.45, end: 0 };
-    const stored = run(doc, [{ type: "setZoneExtent", placementId: "b/p0", side: "right", extent: { depth: 0.3, start: 0.2, end: 0.1 } }]);
+    const stored = runAll(doc, [{ type: "setZoneExtent", placementId: "b/p0", side: "right", extent: { depth: 0.3, start: 0.2, end: 0.1 } }]);
     expect(zonesOf(stored)).toEqual({ left: DEFAULT, right: { depth: 0.3, start: 0.2, end: 0.1 } });
     // A drawing saved before zones existed: the load fill gives each placement the defaults.
     const json = serialize(doc);
@@ -139,8 +135,8 @@ describe("summarize", () => {
 
   it("the glazed flag appears in the door line", () => {
     // Under the 4 m wall r-1/w0, by offset: a glazed sliding door at 2.5, a plain swing door at 0.5; a window on r-2/w0.
-    const room = run(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"));
-    const doc = run(room, [
+    const room = runAll(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"));
+    const doc = runAll(room, [
       { type: "addOpening", opId: "g", wall: "r-1/w0", kind: "sliding", offset: 2.5, width: 1, side: "right", glazed: true },
       { type: "addOpening", opId: "d", wall: "r-1/w0", kind: "swing", offset: 0.5, hinge: "b" },
       { type: "addOpening", opId: "w", wall: "r-2/w0", kind: "window", offset: 1 },
@@ -166,7 +162,7 @@ describe("blocked clearances per layout (smart.13, .20, AC-10)", () => {
   //   past both inner faces (outer corners (−0.237, 0.258) and (0.258, −0.237));
   // - a door on the bottom wall at offset 2.5 (swing x 2.5–3.3, y 0.1–0.9) with a block in its swing.
   const doc = (): Document =>
-    run(run(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 5, "r")), [
+    runAll(runAll(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 5, "r")), [
       { type: "placeObject", deck: null, opId: "w", state: "s0", object: { kind: "wardrobe" }, at: { x: 1, y: 4.9 } },
       { type: "placeObject", deck: null, opId: "b", state: "s0", object: { kind: "block" }, at: { x: 1, y: 4.2 } },
       { type: "placeObject", deck: null, opId: "d", state: "s0", object: { kind: "desk" }, at: { x: 1, y: 1 }, rotation: 315 },
@@ -179,7 +175,7 @@ describe("blocked clearances per layout (smart.13, .20, AC-10)", () => {
     // The room under 5.20 m with a loft at 2.45 over x 0.1–2.1; a wall on it at x 1.5 with a door (y 1.6–2.4) swinging
     // west over x 0.6–1.4.
     const loft = (deck: string | null): Document =>
-      run(run(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 5, "r")), [
+      runAll(runAll(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 5, "r")), [
         { type: "setCeiling", height: 5.2 },
         { type: "addDeck", opId: "k", preset: "loft", at: { x: 1.1, y: 2.5 }, w: 2, d: 4.8, top: 2.45 },
         { type: "addWall", opId: "lw", from: { at: { x: 1.5, y: 0.1 } }, to: { at: { x: 1.5, y: 4.9 } }, base: "k/k0" },
@@ -231,22 +227,22 @@ describe("dimensions and floor outlines (dims, AC-15)", () => {
   }
 
   it("rooms list their clear floor outline, rounded to the millimetre", () => {
-    const room = listing(summarize(project, run(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"))));
+    const room = listing(summarize(project, runAll(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"))));
     expect(sorted(room.rooms[0]?.floor)).toEqual([[0.1, 0.1], [0.1, 2.9], [3.9, 0.1], [3.9, 2.9]]);
     // The hypotenuse 2x + 5y = 10 moves in by 0.1·√29: corners (4.480742, 0.1) and (0.1, 1.852297).
-    const tri = listing(summarize(project, run(emptyDocument(), triangle)));
+    const tri = listing(summarize(project, runAll(emptyDocument(), triangle)));
     expect(sorted(tri.rooms[0]?.floor)).toEqual([[0.1, 0.1], [0.1, 1.852], [4.481, 0.1]]);
   });
 
   it("lists dimensions with their worked-out ends and length, left out when there are none", () => {
-    const room = run(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"));
+    const room = runAll(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"));
     expect(listing(summarize(project, room))).not.toHaveProperty("dimensions");
-    const doc = run(room, [{ type: "addDimension", opId: "m", a: { x: 3.9, y: 0.1 }, b: { x: 0.1, y: 0.1 }, offset: 0.5 }]);
+    const doc = runAll(room, [{ type: "addDimension", opId: "m", a: { x: 3.9, y: 0.1 }, b: { x: 0.1, y: 0.1 }, offset: 0.5 }]);
     const s = listing(summarize(project, doc));
     expect(s.dimensions).toEqual([{ id: "m/m0", from: [3.9, 0.1], to: [0.1, 0.1], offset: 0.5, length: 3.8 }]);
     expect(s.counts.dimensions).toBe(1);
     // The mitred inner corner follows the joint to (4.285782, 0.1): not the stored point (3.8), nor a fixed offset from the centre (4.2).
-    const moved = run(doc, [{ type: "moveJoints", moves: [{ jointId: jointAt(doc, 4, 0), to: { x: 4.4, y: 0 } }] }]);
+    const moved = runAll(doc, [{ type: "moveJoints", moves: [{ jointId: jointAt(doc, 4, 0), to: { x: 4.4, y: 0 } }] }]);
     expect(listing(summarize(project, moved)).dimensions).toEqual([{ id: "m/m0", from: [4.286, 0.1], to: [0.1, 0.1], offset: 0.5, length: 4.186 }]);
     const far = listing(summarize(project, doc, { min: { x: 10, y: 10 }, max: { x: 11, y: 11 } }));
     expect(far).not.toHaveProperty("dimensions");
@@ -257,9 +253,9 @@ describe("dimensions and floor outlines (dims, AC-15)", () => {
 
   it("get_drawing lists decks with corners and ranges, each placement's on, and counts.decks", () => {
     // A 4 × 3 room; a platform turned 90° at (2, 1.5), 1.00 × 0.60 before turning; a hollow loft at the left end.
-    const room = run(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"));
+    const room = runAll(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"));
     expect(listing(summarize(project, room)).decks).toEqual([]);
-    const doc = run(room, [
+    const doc = runAll(room, [
       { type: "addDeck", opId: "p", preset: "platform", at: { x: 2, y: 1.5 }, w: 1, d: 0.6, rotation: 90 },
       { type: "addDeck", opId: "l", preset: "loft", at: { x: 0.6, y: 1.5 }, w: 1, d: 2.8 },
       { type: "placeObject", opId: "c", state: "s0", object: { kind: "chair" }, at: anchorAtMm({ x: 2, y: 1.5 }, 0.45, 0), deck: "p/k0" },
@@ -336,7 +332,7 @@ describe("rooms with holes (holes, AC-10)", () => {
   const sorted = (ps: readonly [number, number][] | undefined): [number, number][] =>
     [...(ps ?? [])].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
   const donut = (): Document =>
-    run(emptyDocument(), [...rectangleRoom({ x: 0, y: 0 }, 10, 8, "a"), ...rectangleRoom({ x: 3.5, y: 2.5 }, 3, 3, "c")]);
+    runAll(emptyDocument(), [...rectangleRoom({ x: 0, y: 0 }, 10, 8, "a"), ...rectangleRoom({ x: 3.5, y: 2.5 }, 3, 3, "c")]);
   const roomWith = (s: DrawingSummary, x: number, y: number): RoomSummary => {
     const r = s.rooms.find((room) => room.outline.some(([px, py]) => px === x && py === y));
     if (!r) throw new Error(`no room with an outline corner at ${x},${y}`);
@@ -360,7 +356,7 @@ describe("rooms with holes (holes, AC-10)", () => {
   });
 
   it("a room without holes has no holes field", () => {
-    const s = listing(summarize(project, run(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"))));
+    const s = listing(summarize(project, runAll(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"))));
     expect(s.rooms[0]).not.toHaveProperty("holes");
     expect(JSON.stringify(s)).not.toContain('"holes"');
     const region = listing(summarize(project, grid(50), { min: { x: 0, y: 0 }, max: { x: 3, y: 3 } }));
@@ -369,7 +365,7 @@ describe("rooms with holes (holes, AC-10)", () => {
   });
 
   it("a hole belongs to the innermost room only: three levels (AC-03)", () => {
-    const s = listing(summarize(project, run(donut(), rectangleRoom({ x: 4.7, y: 3.7 }, 0.6, 0.6, "k", 0.1))));
+    const s = listing(summarize(project, runAll(donut(), rectangleRoom({ x: 4.7, y: 3.7 }, 0.6, 0.6, "k", 0.1))));
     expect(s.rooms).toHaveLength(3);
     const a = apartment(s);
     expect(a.area).toBe(66.2);
@@ -386,7 +382,7 @@ describe("rooms with holes (holes, AC-10)", () => {
   });
 
   it("two cores give two holes (AC-04)", () => {
-    const doc = run(emptyDocument(), [
+    const doc = runAll(emptyDocument(), [
       ...rectangleRoom({ x: 0, y: 0 }, 10, 8, "a"),
       ...rectangleRoom({ x: 2, y: 2 }, 1, 1, "c1"),
       ...rectangleRoom({ x: 7, y: 5 }, 1, 1, "c2"),
@@ -399,7 +395,7 @@ describe("rooms with holes (holes, AC-10)", () => {
   });
 
   it("an unavailable room still lists its holes' outlines, without floors (AC-05)", () => {
-    const doc = run(emptyDocument(), [...rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"), ...rectangleRoom({ x: 0.3, y: 1 }, 1, 1, "g", 0.5)]);
+    const doc = runAll(emptyDocument(), [...rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"), ...rectangleRoom({ x: 0.3, y: 1 }, 1, 1, "g", 0.5)]);
     const outer = roomWith(listing(summarize(project, doc)), 0, 0);
     expect(outer.area).toBeNull();
     expect(outer.note).toBe("Area unavailable: unsupported geometry");
@@ -410,12 +406,25 @@ describe("rooms with holes (holes, AC-10)", () => {
   });
 });
 
+describe("a room's area above 1.50 m (attic.12; AC-06)", () => {
+  /** AC-05's 8 × 6 m box (inner 0.20–7.80, 0.20–5.80: 42.56 m²) under the ceiling given (the default flat 2.50 without). */
+  const attic = (...ceiling: Command[]): Document =>
+    runAll(emptyDocument(), [...rectangleRoom({ x: 0.1, y: 0.1 }, 7.8, 5.8, "a"), ...ceiling, { type: "labelZone", id: "L1", at: { x: 4, y: 3 }, name: "Attic", finish: null }]);
+
+  it("a room partly under 1.50 m lists areaAbove150 (AC-06)", () => {
+    const gable = attic({ type: "setCeiling", shape: "gable", falls: "-y", height: 0, pitch: 45 });
+    expect(listing(summarize(project, gable)).rooms[0]).toMatchObject({ area: 42.56, areaAbove150: 22.8 });
+    expect(listing(summarize(project, attic())).rooms[0]).not.toHaveProperty("areaAbove150");
+    expect(listing(summarize(project, attic({ type: "setCeiling", height: 1.2 }))).rooms[0]).toMatchObject({ area: 42.56, areaAbove150: 0 });
+  });
+});
+
 describe("a logo (sheetset.21)", () => {
   const BYTES = `/9j/${"logoBytes".repeat(100)}`;
   const logo: Command = { type: "setLogo", data: BYTES, width: 600, height: 200 };
 
   it("neither a listing nor an overview carries its bytes, or says anything of it", () => {
-    for (const s of [listing(summarize(project, run(grid(1), [logo]))), overview(summarize(project, run(grid(12), [logo])))]) {
+    for (const s of [listing(summarize(project, runAll(grid(1), [logo]))), overview(summarize(project, runAll(grid(12), [logo])))]) {
       expect(JSON.stringify(s)).not.toContain("logoBytes");
       expect(s).not.toHaveProperty("logos");
     }
@@ -428,9 +437,9 @@ describe("the underlay block (import.08, .11; AC-10)", () => {
   const place = (width: number, height: number, at: { x: number; y: number }): Command => ({ type: "placeUnderlay", pictureId: "p-1", data, width, height, at });
 
   it("summarize lists the underlay block, null without one", () => {
-    const room = run(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"));
+    const room = runAll(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"));
     expect(listing(summarize(project, room)).underlay).toBeNull();
-    const s = listing(summarize(project, run(room, [place(640, 360, { x: -2.37, y: 5.81 })])));
+    const s = listing(summarize(project, runAll(room, [place(640, 360, { x: -2.37, y: 5.81 })])));
     expect(s.underlay).toEqual({ bounds: { min: [-2.37, 2.21], max: [4.03, 5.81] }, metresPerPixel: 0.01, scaled: false });
     expect(JSON.stringify(s)).not.toContain(data);
     expect(JSON.stringify(s)).not.toContain("UExBTi1QSUNUVVJF");
@@ -439,7 +448,7 @@ describe("the underlay block (import.08, .11; AC-10)", () => {
   it("the overview carries the underlay block too", () => {
     const plain = overview(summarize(project, grid(12))); // 312 walls
     expect(plain.underlay).toBeNull();
-    const o = overview(summarize(project, run(grid(12), [place(640, 360, { x: -2.37, y: 5.81 })])));
+    const o = overview(summarize(project, runAll(grid(12), [place(640, 360, { x: -2.37, y: 5.81 })])));
     expect(o.underlay).toEqual({ bounds: { min: [-2.37, 2.21], max: [4.03, 5.81] }, metresPerPixel: 0.01, scaled: false });
     expect(o.bounds).toEqual(plain.bounds); // joints only
     expect(o.bounds).toEqual({ min: [0, 0], max: [12, 12] });
@@ -458,7 +467,7 @@ describe("the underlay block (import.08, .11; AC-10)", () => {
       const len = between(0.1, 50);
       const b = { x: a.x + len * Math.cos(angle), y: a.y + len * Math.sin(angle) };
       const distance = len * between(0.5, 20); // at least 5 mm a pixel: a 1 px side stays apart after rounding
-      const doc = run(emptyDocument(), [place(width, height, at), { type: "scaleUnderlay", a, b, distance }]);
+      const doc = runAll(emptyDocument(), [place(width, height, at), { type: "scaleUnderlay", a, b, distance }]);
       const row = doc.underlays["underlay"];
       if (!row) throw new Error("no row");
       const block = listing(summarize(project, doc)).underlay;
@@ -480,8 +489,8 @@ describe("the class legend (furnish.19, AC-15)", () => {
   it("lists each kind among the listed objects once, in kinds-table order, region-aware; none without objects", () => {
     // An 8 × 5 room (inner faces 0.1 / 7.9 and 0.1 / 4.9): beds b1 (x 0.15–1.85) and b2 (x 2.15–3.85) and a wardrobe
     // (x 4.4–5.6, y 4.25–4.85) against the top wall; a kitchen block at x 4.8–7.2, y 1.4–2.0.
-    const room = run(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 8, 5, "r"));
-    const doc = run(room, [
+    const room = runAll(emptyDocument(), rectangleRoom({ x: 0, y: 0 }, 8, 5, "r"));
+    const doc = runAll(room, [
       { type: "placeObject", deck: null, opId: "b1", state: "s0", object: { kind: "bed" }, at: { x: 1, y: 4.85 } },
       { type: "placeObject", deck: null, opId: "b2", state: "s0", object: { kind: "bed" }, at: { x: 3, y: 4.85 } },
       { type: "placeObject", deck: null, opId: "w", state: "s0", object: { kind: "wardrobe" }, at: { x: 5, y: 4.85 } },
@@ -492,5 +501,17 @@ describe("the class legend (furnish.19, AC-15)", () => {
     expect("classes" in s).toBe(false);
     expect(JSON.stringify(s)).not.toContain("IfcFurniture");
     expect("classes" in listing(summarize(project, doc, { min: { x: 4.5, y: 4.5 }, max: { x: 5.5, y: 4.8 } }))).toBe(false);
+  });
+});
+
+describe("a door's swing blocked by the roof (sweep AC-08)", () => {
+  it("lists the swing with by: \"roof\" when it runs down the slope under the door's head, and not when it runs up", () => {
+    // A 6 × 4 room under a 45° gable falling −y from 1.20 m; a partition across the slope at y 1.6 holds a door, head 2.10.
+    const base = runAll(emptyDocument(), [...rectangleRoom({ x: 0, y: 0 }, 6, 4, "r"), { type: "setCeiling", shape: "gable", falls: "-y", height: 1.2, pitch: 45 },
+      { type: "addWall", opId: "p", from: { at: { x: 0, y: 1.6 } }, to: { at: { x: 6, y: 1.6 } } }]);
+    const wall = Object.keys(base.walls).find((id) => [base.walls[id]?.a, base.walls[id]?.b].every((j) => Math.abs((base.joints[j ?? ""]?.y ?? 0) - 1.6) < 1e-9)) ?? "";
+    const blocked = (side: "left" | "right") =>
+      listing(summarize(project, runAll(base, [{ type: "addOpening", opId: "d", wall, kind: "swing", offset: 1, width: 0.8, sill: 0, head: 2.1, side }]))).layouts[0]?.blocked ?? [];
+    expect([blocked("left"), blocked("right")].filter((b) => b.length > 0)).toEqual([[{ zone: "Door d/d0 swing", by: "roof" }]]);
   });
 });

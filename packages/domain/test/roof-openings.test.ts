@@ -1,28 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
-import { CEILING_ID, sameGuards, type Ceiling, type Document } from "../src/model";
+import { sameGuards, type Ceiling, type Document } from "../src/model";
+import type { OrCeiling } from "../src/kinds";
 import { ceilingAtPoint } from "../src/roof";
 import { stairChecks } from "../src/queries/stair-checks";
 import { stairGeometry } from "../src/queries/stairs";
 import { kindOf } from "../src/kinds";
-import { cutAt, wallRange } from "../src/queries/vertical";
+import { cutAt, defaultOpeningHeights, wallRange } from "../src/queries/vertical";
 import { levels } from "../src/queries/levels";
 import { openingDefaults } from "../src/queries/openings";
 import { guardRuns, missingGuards } from "../src/queries/guards";
-import { rectDoc, tinyHouse, withDeck } from "./helpers";
+import { rectDoc, tinyHouse, withDeck, run } from "./helpers";
+import { roofed, house } from "./roof-kit";
 
 // Openings, stairs, the cut and new walls under a slope (roofs.10, .17, .18, .19; AC-07, AC-13, AC-14).
 
-const roofed = (doc: Document, c: Omit<Ceiling, "id">): Document => ({ ...doc, ceilings: { [CEILING_ID]: { id: CEILING_ID, ...c } } });
 const shedOn = (doc: Document, height: number, falls: Ceiling["falls"] = "-y", pitch = 10): Document => roofed(doc, { height, shape: "shed", pitch, falls, overhang: 0.3 });
-const run = (doc: Document, cmd: Command): Document => {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-};
 /** A 6.00 × 2.55 m outer box; W1 is the bottom wall, from J1 (0.1, 0.1) to J2 (5.9, 0.1). */
-const house = (): Document => rectDoc(0.1, 0.1, 5.9, 2.45);
 const window = (offset: number, head: number): Command => ({ type: "addOpening", opId: "o1", wall: "W1", kind: "window", offset, width: 0.6, side: "left", hinge: "a", sill: 0.9, head });
 
 describe("an opening's head under a slope (AC-14)", () => {
@@ -122,5 +117,79 @@ describe("new walls under a slope", () => {
     const next = run(doc, { type: "addWall", opId: "w9", from: { at: { x: 3, y: 0.2 } }, to: { at: { x: 3, y: 2.35 } } });
     const id = Object.keys(next.walls).find((k) => !doc.walls[k]);
     expect(id && wallRange(next, id)?.top).toBeGreaterThan(3.1);
+  });
+});
+
+describe("addOpening's default heights under a slope (attic AC-10)", () => {
+  // A 6.00 × 4.00 m outer box under a gable falling −y at 45°: W1 is the bottom wall, an eave wall, the ceiling 2.00 at
+  // its outer face and 2.20 at its inner face.
+  const eaveAt = (height: number): Document => roofed(rectDoc(0.1, 0.1, 5.9, 3.9), { height, shape: "gable", pitch: 45, falls: "-y", overhang: 0.3 });
+  const add = (extra: Partial<Extract<Command, { type: "addOpening" }>> = {}): Command => ({ type: "addOpening", opId: "d", wall: "W1", kind: "swing", offset: 1, ...extra });
+  const heights = (doc: Document): { sill: number; head: OrCeiling } | null => {
+    const o = doc.openings["d/d0"];
+    return o ? { sill: o.sill, head: o.head } : null;
+  };
+
+  it("a door with no heights takes 0.00–1.90 from the lowest ceiling over its span", () => {
+    expect(heights(run(eaveAt(2), add()))).toEqual({ sill: 0, head: 1.9 });
+    // Before: the default from the wall's highest point, 2.20, gave head 2.10, which I12 refuses.
+    expect(defaultOpeningHeights(true, 2.2).head).toBeCloseTo(2.1, 9);
+    const old = execute(eaveAt(2), add({ head: 2.1 }));
+    expect(old.ok ? "accepted" : old.error.violations[0]?.invariant).toBe("I12");
+  });
+
+  it("at eave 0 a door on the long wall is refused as 0.00 m tall, never a negative height", () => {
+    // The ceiling over W1 is 0.00 at its outer face: the default head would be −0.10, under its sill.
+    const r = execute(eaveAt(0), add());
+    expect(r.ok ? "accepted" : r.error.violations[0]?.invariant).toBe("I12");
+    expect(r.ok ? "" : r.error.message).toContain("0.00 m tall");
+    expect(r.ok ? "" : r.error.message).not.toContain("-0.");
+    expect(defaultOpeningHeights(true, 0)).toEqual({ sill: 0, head: 0 });
+    expect(defaultOpeningHeights(false, 0.5)).toEqual({ sill: 0.9, head: 0.9 });
+  });
+
+  it("a window with no heights takes 0.90–1.90", () => {
+    expect(heights(run(eaveAt(2), add({ kind: "window", offset: 3 })))).toEqual({ sill: 0.9, head: 1.9 });
+  });
+
+  it("on a gable end the head comes from the span's low end, whichever end that is", () => {
+    // Eave 1.50: past the ridge (y 2.00) the ceiling is 1.50 + (4 − y). A 0.80 m door over y 3.00–3.80 has 2.50 over
+    // one end and 1.70 over the other: head 1.70 − 0.10 = 1.60, where the ceiling at the high end alone would give 2.10.
+    // W2 runs +y from J2 (y 0.10), so its offset 2.90 is the high end; W4 runs −y from J4 (y 3.90), so 0.10 is the low.
+    const doc = eaveAt(1.5);
+    const door = (wall: string, offset: number): Command => add({ wall, offset, width: 0.8 });
+    expect(heights(run(doc, door("W2", 2.9)))).toEqual({ sill: 0, head: 1.6 });
+    expect(heights(run(doc, door("W4", 0.1)))).toEqual({ sill: 0, head: 1.6 });
+  });
+
+  it("a given height wins and only the missing one is filled", () => {
+    expect(heights(run(eaveAt(2), add({ head: 1.5 })))).toEqual({ sill: 0, head: 1.5 });
+    expect(heights(run(eaveAt(2), add({ kind: "window", offset: 3, sill: 0.5 })))).toEqual({ sill: 0.5, head: 1.9 });
+  });
+
+  it("unchanged under a flat 2.50 m ceiling and on a half wall", () => {
+    const flat = rectDoc(0.1, 0.1, 5.9, 3.9);
+    expect(heights(run(flat, add()))).toEqual({ sill: 0, head: 2.1 });
+    expect(heights(run(flat, add({ kind: "window", offset: 3 })))).toEqual({ sill: 0.9, head: 2.1 });
+    const half = run(flat, { type: "setWallTop", wallId: "W1", top: 1.5 });
+    expect(heights(run(half, add()))?.head).toBeCloseTo(1.4, 9);
+  });
+
+  it("a bad offset or width is still refused by its own words", () => {
+    const bad = execute(eaveAt(2), add({ offset: Number.NaN }));
+    expect(bad.ok ? "accepted" : bad.error.message).toBe("Invalid offset");
+    const wide = execute(eaveAt(2), add({ width: 9 }));
+    expect(wide.ok ? "accepted" : wide.error.message).toMatch(/width must be between/);
+  });
+
+  it("on an eave-0 long wall a door with no heights is still refused under I12 (attic AC-01)", () => {
+    // Over the span the lowest ceiling is 0 at the outer face: head 0 − 0.10 would be −0.10, kept at its sill, 0.00
+    // (attic.45), and refused by the minimum height, not by fieldError and not by the head's clearance.
+    const r = execute(eaveAt(0), add());
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error.kind).toBe("invalid");
+    expect(r.error.violations[0]?.invariant).toBe("I12");
+    expect(r.error.violations[0]?.message).toMatch(/ 0\.00 m tall; an opening must be at least/);
   });
 });

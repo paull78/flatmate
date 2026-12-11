@@ -17,7 +17,7 @@ test("a client typed in the Project section is saved with the drawing", async ({
   await page.keyboard.press("Escape");
 
   const section = page.getByTestId("project-section");
-  await openSection(section); // closed until opened (inherit step 06)
+  await openSection(section); // closed until opened
   const client = section.locator('[data-field-id="project.client"]');
   await client.fill("Rossi");
   await client.press("Enter");

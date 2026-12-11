@@ -3,8 +3,9 @@ import type { Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { snapStep } from "../src/snapping/snap";
 import type { SnapStep } from "../src/types";
-import { jointAt, pointOf, roomDoc, studioDoc, underlayCommand, wallBetween, wallDoc, withCommands } from "./builders";
+import { jointAt, pointOf, roomDoc, studioDoc, underlayCommand, wallDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { doorDoc } from "./kit";
 
 // The tracing step (furnish.08, AC-10): on Auto, while the drawing has a plan picture and this viewer shows it, every
 // snapped gesture rounds to 1 cm instead of the zoom grid (0.2 m at zoom 80). The picture (underlayCommand) spans
@@ -26,10 +27,6 @@ function closeTo(actual: Point, expected: Point): void {
 }
 
 /** A swing door d/d0 on roomDoc's bottom wall (0, 0)–(6, 0), offset 2.6: span x 2.6–3.4 (as snap-step.test.ts). */
-const doorDoc = (): Document => {
-  const doc = roomDoc();
-  return withCommands(doc, { type: "addOpening", opId: "d", wall: wallBetween(doc, { x: 0, y: 0 }, { x: 6, y: 0 }), kind: "swing", offset: 2.6, side: "left" });
-};
 
 describe("the tracing step (AC-10)", () => {
   it.each([

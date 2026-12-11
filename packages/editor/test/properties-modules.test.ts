@@ -55,4 +55,11 @@ describe("Properties modules decode every field they show", () => {
     const doc: Document = withCommands(room, { type: "addOpening", opId: "o", wall: wallBetween(room, { x: 0, y: 0 }, { x: 6, y: 0 }), kind, offset: 1 });
     expectDecoded(openingFields(doc, "o/d0"), (id, v) => openingFieldCommand(doc, "o/d0", id, v));
   });
+
+  it("a To ceiling window (gablewin.16)", () => {
+    const room = roomDoc();
+    const doc: Document = withCommands(room, { type: "addOpening", opId: "o", wall: wallBetween(room, { x: 0, y: 0 }, { x: 6, y: 0 }), kind: "window", offset: 1, head: "ceiling" });
+    expect(openingFields(doc, "o/d0")).toMatchObject({ fields: expect.arrayContaining([expect.objectContaining({ id: "toCeiling", value: "true" })]) });
+    expectDecoded(openingFields(doc, "o/d0"), (id, v) => openingFieldCommand(doc, "o/d0", id, v));
+  });
 });

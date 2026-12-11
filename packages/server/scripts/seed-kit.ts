@@ -36,7 +36,7 @@ export function wallThrough(doc: Document, p: Point): { wall: string; along: num
   throw new Error(`no wall through (${p.x}, ${p.y})`);
 }
 
-export type OpeningExtra = { side?: "left" | "right"; hinge?: "a" | "b"; sill?: number; head?: number; sheer?: "glass" | "floor" };
+export type OpeningExtra = { side?: "left" | "right"; hinge?: "a" | "b"; sill?: number; head?: number | "ceiling"; sheer?: "glass" | "floor" };
 
 /** An opening `width` wide centred at `p` on the wall through it; side, hinge, sill, head and sheer as `addOpening` takes them. */
 export const opening = (opId: string, kind: OpeningKind, p: Point, width: number, extra: OpeningExtra = {}): Step => (doc) => {

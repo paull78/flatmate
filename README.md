@@ -10,18 +10,19 @@ You draw walls, rooms, doors and windows, furniture, lofts, stairs and the roof 
 
 **A pet project.** I build Flatmate to learn, and I try to make it useful for people with a real home to plan. It is written by one developer working with coding agents, mostly Claude Code.
 
-**Status: early.** It runs on your own machine. The server upgrades an older drawing when it opens it, but while the versions are 0.x the stored format may still change in a way that old drawings can't follow.
+**Status: early.** It runs on your own machine. The server upgrades an older drawing when it opens it, but while the versions are 0.x the stored format may still change in a way that old drawings can't follow. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## What you can do
 
 - **Draw the shell.** Walls with real thickness that join at their corners, rooms that show their clear size and area, columns, beams and named areas. Type a length while you draw, in metres or in feet and inches.
 - **Doors, windows and stairs.** Swing, sliding, pocket and folding doors, casement windows, open passages and curtains. Straight, L-shaped, winder and spiral stairs, storage steps and ladders, drawn from the edge of a loft.
-- **Furniture that fits.** Beds, sofas, tables, kitchens, bathrooms, storage, pictures, mirrors and plants, in standard sizes. A piece turns its back to the wall it touches and is refused where it doesn't fit.
+- **Furniture that fits.** Beds, sofas, tables, kitchens, bathrooms, storage, pictures, mirrors and plants, in standard sizes. A piece turns its back to the wall it touches and is refused where it doesn't fit; a wall light or shelf too high for a low slope is hung lower so it fits.
+- **Lights and heat.** Ceiling lights, pendants and fans that hang from the ceiling or from a beam, wall and floor lamps, and wood stoves and fireplaces with their flues and chimneys.
 - **Layouts.** The walls are shared and only the furniture moves. A Murphy bed is closed by day and open at night, and the free floor of each layout is measured.
 
   ![The 20 ft studio by day and by night](docs/images/day-night.webp)
 
-- **Heights.** Lofts and platforms, half walls, a flat, shed or gable roof. A desk fits under a loft bed, and a bed that would hit the ceiling is refused.
+- **Heights and roofs.** Lofts and platforms, half walls, a flat, shed or gable roof, hipped or reaching down to the floor as in an A-frame, with roof windows, dormers and its rafters and beams on show. A desk fits under a loft bed, a bed that would hit the ceiling is refused, and a stair can come up through the floor from below.
 - **Finishes.** Colours, wood, tiles and brick on each side of a wall, floor finishes, and the roof's covering.
 - **Tiny houses on wheels.** The trailer, its wheel wells and the steps at the doors.
 - **Trace a plan you already have.** Put a picture of a plan under the drawing, set its scale with two clicks, and draw over it.
@@ -42,7 +43,7 @@ pnpm install
 pnpm start
 ```
 
-Then open http://localhost:5173/?name=Alice. The first time, the project list holds five sample houses, ready to open. Open a second window as http://localhost:5173/?name=Bob to edit the same drawing as someone else.
+Then open http://localhost:5173/?name=Alice. The first time, the project list holds seven sample houses, ready to open. Open a second window as http://localhost:5173/?name=Bob to edit the same drawing as someone else.
 
 `pnpm start` runs the collaboration server and the web app together. Drawings are saved as JSON files in `packages/server/data/`.
 
@@ -89,14 +90,11 @@ pnpm e2e      # Playwright in Chromium
 
 There are no dates. These are the next things on the list, roughly in order:
 
-- lights and fans, as pieces on the ceiling and the walls;
-- a fireplace with its chimney;
-- roof windows, a roof terrace and the A-frame house;
 - pieces outside the walls, such as an outdoor AC unit;
 - dropped ceilings over part of a room;
 - furniture drawn from your own outline;
 - homes on several floors;
-- in the 3D view: zoom, pan and perspective, shadows, and see-through glass.
+- in the 3D view: shadows and see-through glass, an eye-level view, and a clipping plane.
 
 The full list is in the [roadmap](docs/specs/roadmap.md).
 

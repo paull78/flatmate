@@ -54,7 +54,7 @@ export function sameSides(a: WallSides | undefined, b: WallSides | undefined): b
   return sameSide(a?.left ?? null, b?.left ?? null) && sameSide(a?.right ?? null, b?.right ?? null);
 }
 
-/** The finishes of a wall run the other way: left and right swap, so each stays on its face (surfaces step 10). */
+/** The finishes of a wall run the other way: left and right swap, so each stays on its face. */
 export function swapSides(sides: WallSides | undefined): WallSides | undefined {
   return sides ? { left: sides.right, right: sides.left } : undefined;
 }

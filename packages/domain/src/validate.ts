@@ -14,6 +14,7 @@ import {
   isFiniteNumber, isValidId, isValidName, parseDeck, parseDeckHole, parseDimension, parseLayoutObject, parseLayoutState, parseLogo, parseOpening, parsePlacement, parseProjectField, parseSheet, parseUnderlay, parseCeiling,
 } from "./shape";
 import { stairViolations } from "./stair-links";
+import { stairBelowViolations } from "./stair-below-checks";
 import { ceilingViolations } from "./ceiling";
 import { deckHoleViolations } from "./deck-holes";
 import { deckViolations } from "./decks";
@@ -25,9 +26,11 @@ import { underlayViolations } from "./underlay";
 import { parseSection } from "./shape-sections";
 import { parseArea } from "./shape-areas";
 import { parseRoofWindow } from "./shape-roof-windows";
+import { parseDormer } from "./shape-dormers";
 import { sectionViolations } from "./validate-sections";
 import { areaViolations } from "./validate-areas";
 import { roofWindowViolations } from "./roof-windows";
+import { dormerViolations } from "./dormers";
 import { sheetViolations } from "./validate-sheets";
 import { openingViolations } from "./validate-openings";
 
@@ -101,7 +104,7 @@ function shapeViolations(doc: Document): Violation[] {
       case "logos": rows("logos", doc.logos, parseLogo); break;
       case "ceilings":
         rows("ceilings", doc.ceilings, parseCeiling);
-        for (const [key, c] of Object.entries(doc.ceilings)) { // the roof's covering (surfaces step 11)
+        for (const [key, c] of Object.entries(doc.ceilings)) { // the roof's covering
           const problem = c.covering === undefined ? null : finishProblem(c.covering, "roof");
           if (problem) bad("ceilings", key, problem.replace(/^finish\./, "covering."));
           const outside = defaultProblem({ finish: c.outside, lower: c.outsideLower, height: c.outsideLowerHeight }, ["outside", "outsideLower", "outsideLowerHeight"]); // inherit.07
@@ -112,6 +115,7 @@ function shapeViolations(doc: Document): Violation[] {
       case "sections": rows("sections", doc.sections, parseSection); break;
       case "areas": rows("areas", doc.areas, parseArea); break;
       case "roofWindows": rows("roofWindows", doc.roofWindows, parseRoofWindow); break;
+      case "dormers": rows("dormers", doc.dormers, parseDormer); break;
       default: assertNever(table);
     }
   }
@@ -230,9 +234,10 @@ export function validateDocument(doc: Document): Result<void, Violation[]> {
   const layout = layoutViolations(doc);
   out.push(...layout);
   // Decks and fit need well-formed walls, fit also placements: skip them while I1 (or I9) fails, so a broken reference
-  // is reported once. I18 comes before fit, so a deck's own refusal is the one named (decks.15).
+  // is reported once. I18 and I29 come before fit, so a deck's or a dormer's own refusal is the one named (decks.15,
+  // sweep AC-05): the row typed into says more than a piece it moves the roof over.
   const wallsOk = !out.some((v) => v.invariant === "I1");
-  if (wallsOk) out.push(...columnViolations(doc), ...wallRangeViolations(doc), ...deckViolations(doc));
+  if (wallsOk) out.push(...columnViolations(doc), ...wallRangeViolations(doc), ...deckViolations(doc), ...dormerViolations(doc));
   out.push(...deckHoleViolations(doc)); // a hole's own rules need no walls (stairwell.20)
   if (wallsOk && layout.length === 0) out.push(...fitViolations(doc));
   out.push(...openingViolations(doc));
@@ -242,7 +247,7 @@ export function validateDocument(doc: Document): Result<void, Violation[]> {
   out.push(...logoViolations(doc));
   out.push(...ceilingViolations(doc));
   if (wallsOk) out.push(...roofWindowViolations(doc)); // the walls' box needs well-formed walls (roofwin.21)
-  out.push(...stairViolations(doc));
+  out.push(...stairViolations(doc), ...stairBelowViolations(doc));
   out.push(...sheetViolations(doc));
   out.push(...sectionViolations(doc));
   out.push(...areaViolations(doc));

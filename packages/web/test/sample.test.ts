@@ -88,7 +88,22 @@ describe("readDrawing", () => {
     expect(readDrawing(JSON.stringify({ name: "Old", doc: without(emptyStored(), "roofWindows") }))).toEqual({ name: "Old", stored: emptyStored() });
   });
 
-  it("only the roofWindows table is filled: a file missing another table is still refused", () => {
+  it("a drawing with a To ceiling window opens with it, and a window saved with numbers keeps them (AC-10)", () => {
+    const row = { wall: "w", kind: "window", width: 1, side: "left", hinge: "a", glazed: false, sill: 0.9 };
+    const doc = {
+      ...emptyStored(),
+      joints: { a: { id: "a", x: 0, y: 0 }, b: { id: "b", x: 6, y: 0 } },
+      walls: { w: { id: "w", a: "a", b: "b", thickness: 0.2, top: "ceiling", base: "floor" } },
+      openings: { up: { ...row, id: "up", offset: 1, head: "ceiling" }, old: { ...row, id: "old", offset: 3, head: 2.1 } },
+    };
+    expect(readDrawing(JSON.stringify({ name: "Gable", doc }))).toEqual({ name: "Gable", stored: doc });
+  });
+
+  it("a drawing saved before dormers (no dormers table, nor roofWindows) opens with none (dormers.05, AC-15)", () => {
+    expect(readDrawing(JSON.stringify({ name: "Old", doc: without(without(emptyStored(), "roofWindows"), "dormers") }))).toEqual({ name: "Old", stored: emptyStored() });
+  });
+
+  it("only the roofWindows and dormers tables are filled: a file missing another table is still refused", () => {
     expect(readDrawing(JSON.stringify({ name: "Broken", doc: without(emptyStored(), "walls") }))).toBeNull();
   });
 

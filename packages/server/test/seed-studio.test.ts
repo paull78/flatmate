@@ -8,7 +8,7 @@ import { unwrap } from "@fm/protocol";
 import { createJsonFileRepository } from "../src/adapters/json-file-repository";
 import { STUDIO_NAME, seedStudio } from "../scripts/seed-studio";
 
-// The furnished sample Studio (parts step 04, parts.17): the decks.20 shell and decks, furnished with the kinds in parts,
+// The furnished sample Studio (parts.17): the decks.20 shell and decks, furnished with the kinds in parts,
 // laid out as a room that works (studio.01–.03, .07, .08). The seed owns the coordinates; these tests check what
 // matters about them (studio.11).
 

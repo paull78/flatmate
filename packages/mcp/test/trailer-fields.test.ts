@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
 import { createTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 
 // The trailer's settings over MCP (trailer.03; AC-02): set_project_field takes them, get_drawing lists them.
 
@@ -10,10 +10,7 @@ const sessions: EditorSession[] = [];
 afterEach(() => {
   for (const s of sessions.splice(0)) s.close();
 });
-const parsed = (r: Reply): DrawingSummary => {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-};
+const parsed = (r: Reply): DrawingSummary => replyJson(r);
 
 describe("set_project_field for the trailer", () => {
   it("takes the hitch, the axles and the tongue box, lists them under fields, and refuses a wrong value with its reason", async () => {

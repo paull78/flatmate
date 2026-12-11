@@ -1,5 +1,5 @@
-import { cross, distanceToSegment, pointInPolygon, sub } from "@fm/domain";
 import type { Point } from "@fm/protocol";
+import { cross, distanceToSegment, pointInPolygon, sub } from "./geometry";
 
 // A pattern line against a floor with holes (finishes.13, .18). Lines along wall faces and through corners are the
 // normal case on grid-aligned rooms, so parallel edges cut nothing and near-equal cuts are one.
@@ -7,7 +7,7 @@ import type { Point } from "@fm/protocol";
 type Ring = readonly Point[];
 
 /** A kept piece of a segment, in the segment's direction. */
-export type Piece = { a: Point; b: Point };
+export type SegmentPiece = { a: Point; b: Point };
 
 const MIN_PIECE = 1e-6; // metres: shorter pieces are dropped
 const SAME_CUT = 1e-9; // segment parameters this close are one cut
@@ -49,7 +49,7 @@ export function clipFloor(outer: Ring, holes: readonly Ring[]): ClipFloor {
  * The pieces of segment ab on the floor: inside its outer ring and outside every hole by even-odd, judged at each
  * piece's midpoint between cuts, dropping pieces along an edge and pieces under 1 µm. Touching kept pieces join.
  */
-export function clipSegment(a: Point, b: Point, { outer, holes, edges: ringEdges }: ClipFloor): Piece[] {
+export function clipSegment(a: Point, b: Point, { outer, holes, edges: ringEdges }: ClipFloor): SegmentPiece[] {
   const d = sub(b, a);
   const len = Math.hypot(d.x, d.y);
   if (!(len >= MIN_PIECE)) return [];

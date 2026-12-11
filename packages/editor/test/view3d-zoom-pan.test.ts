@@ -2,20 +2,14 @@ import { describe, expect, it } from "vitest";
 import { closeDocument } from "../src/session";
 import { view3dFrame } from "../src/view3d-state";
 import { camera3d, maxZoom, pivotOf, planeAt, type Camera3d } from "../src/view3d/camera3d";
-import { studioDoc } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { open3d } from "./kit";
 
-// Zoom and pan in the editor (camera3d step 06, AC-02 to AC-05): zoom3d scales the camera about the cursor's point on
+// Zoom and pan in the editor (AC-02 to AC-05): zoom3d scales the camera about the cursor's point on
 // the pivot's plane (camera3d.15), within the stops; pan3d moves the pivot over its plane, held inside the box
 // (camera3d.14); a pan keeps the stored zoom and the built camera backs off at the ends (camera3d.21).
 
 const PX = 2 / 600; // a pixel of a 600 px picture, in clip units
-
-function open3d(): FakeShell {
-  const s = FakeShell.withDocument(studioDoc());
-  s.key("3");
-  return s;
-}
 
 function cameraOf(s: FakeShell): Camera3d {
   const f = view3dFrame(s.state);

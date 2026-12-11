@@ -3,7 +3,7 @@ import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import type { Document, Placement } from "../src/model";
 import { validateDocument } from "../src/validate";
-import { tinyHouse, withDeck } from "./helpers";
+import { tinyHouse, withDeck, refusal } from "./helpers";
 
 // A stair is in every layout (stairs.08, .18, AC-05): one placement per state, equal in pose, surface, sides and zones;
 // every stair edit in one state is made in all of them, a new state gets it, and furniture stays per layout.
@@ -12,10 +12,6 @@ const run = (doc: Document, cmd: Command): Document => {
   const r = execute(doc, cmd);
   if (!r.ok) throw new Error(`${r.error.message} ${r.error.violations.map((v) => v.message).join("; ")}`);
   return r.value.doc;
-};
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
 };
 
 /** The decks' tiny house under 3.20 with a loft over x 4.9–6.9 and two layouts, Day (s0) and Night (n/s0). */

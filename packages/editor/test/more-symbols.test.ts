@@ -2,19 +2,18 @@ import { describe, expect, it } from "vitest";
 import { OBJECT_KINDS, kindConfigs, kindOf, pieceShape } from "@fm/domain";
 import { furnitureSymbol, objectLook } from "../src/view/furniture";
 import type { Primitive } from "../src/view/scene-types";
-import { insideRing, reach, roundRects } from "./object-look-helpers";
+import { insideRing, reach, roundRects, LOOK } from "./object-look-helpers";
+import { segments } from "./scene-readers";
+import { near } from "./numbers";
 
 // The plant, cot, radiator, towel rail and rugs on the plan (catalog.14, .23): segments and arcs only (ux-polish.05), every
 // point inside the kind's shape at its default, its presets and the extreme sizes, the mockup's lines at the default
 // (docs/current/mockup-corners.mjs.txt). Footprint space: x from −w/2 to w/2, y from −d (front) to 0 (back).
 
 const KINDS = ["plant", "cot", "radiator", "towelRail", "rug", "roundRug"] as const;
-const LOOK = { fill: "F", line: "L", frontPx: 3, linePx: 1, detail: "D" };
 const TOL = 1e-6;
 const detail = (kind: string, w: number, d: number): Primitive[] => objectLook(kind, "standard", w, d, LOOK).filter((p) => p.color === "D");
-const segments = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
 const arcs = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "arc" ? [p] : []));
-const near = (u: number, v: number, tol = 1e-9) => Math.abs(u - v) < tol;
 
 function sizesOf(kind: string): [number, number][] {
   const c = kindConfigs(kind)[0];
@@ -143,7 +142,7 @@ describe("the heavier front line (the kinds' `front` column, catalog.54)", () =>
   });
 
   it("every other kind but a set keeps it", () => {
-    expect(OBJECT_KINDS.filter((k) => !k.front).map((k) => k.id)).toEqual(["toilet", "bidet", "washbasin", "nightstand", "plant", "rug", "roundRug", "palm", "fern", "rosette", "stool", "wheelWell", "beam", "coatStand", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]);
+    expect(OBJECT_KINDS.filter((k) => !k.front).map((k) => k.id)).toEqual(["toilet", "bidet", "washbasin", "nightstand", "plant", "rug", "roundRug", "palm", "fern", "rosette", "stool", "wheelWell", "stairFromBelow", "beam", "coatStand", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]);
     expect(heavy("roundTable", 1, 1).length).toBeGreaterThan(0);
     expect(heavy("sofa", 2.1, 0.9).length).toBeGreaterThan(0);
   });

@@ -5,7 +5,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createMcpServer } from "../src/server";
 import type { EditorSession } from "../src/session";
 import { createTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 
 // Beams over MCP (beams.03, .05; AC-08): place_object takes the kind and a preset; a beam stretched into both walls is
 // accepted; get_drawing lists it in every layout with its "ceiling" elevation; the description says so.
@@ -15,10 +15,7 @@ afterEach(() => {
   for (const s of sessions.splice(0)) s.close();
 });
 type Placed = DrawingSummary & { result: { object?: string } };
-const parsed = (r: Reply): Placed => {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-};
+const parsed = (r: Reply): Placed => replyJson(r);
 
 describe("a beam through place_object", () => {
   it("a Collar tie is placed, stretched into both walls, and listed in both layouts hung from the ceiling", async () => {
@@ -53,8 +50,8 @@ describe("a beam through place_object", () => {
     expect(text).toContain("a beam's ends may run into walls");
     expect(text).toContain("hangs from what is over it: the ceiling, or a loft's underside");
     // A hung light or fan also hangs from a beam over it (beamlights.01; AC-07).
-    expect(text).toContain("a ceiling light, a pendant, a track light or a ceilingFan also hangs from a beam's underside over it");
+    expect(text).toContain("a hung light or ceilingFan also hangs from a beam over it");
     // A stove's flue and a fireplace's chimney are drawn up through lofts, beams and the roof (chimney.06; AC-05).
-    expect(text).toContain("A woodStove's flue and a fireplace's chimney are drawn from its top up through any loft, beam and the roof, and refuse nothing");
+    expect(text).toContain("A woodStove's flue or a fireplace's chimney rises through any loft, beam and the roof, refusing nothing");
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SURROUNDINGS_VALUES, ceilingHeight, execute, pointInPolygon, unwrap, type Command, type Document, type Section } from "@fm/domain";
+import { SURROUNDINGS_VALUES, ceilingHeight, pointInPolygon, type Command, type Document, type Section } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { textWidth } from "../../src/view/fonts";
 import { CANVAS_STYLE, LOOK_STYLE, PRESENTATION_STYLE } from "../../src/view/plan-style";
@@ -8,12 +8,11 @@ import type { Primitive } from "../../src/view/scene-types";
 import { view3dItems } from "../../src/view3d/items";
 import { clipRing, lineInside, sectionFrame } from "../../src/view3d/section-cut";
 import { sectionBounds, sectionPicture, type SectionPicture } from "../../src/view3d/section-picture";
-import { roomDoc, wallBetween, wallDoc } from "../builders";
+import { roomDoc, wallBetween, wallDoc, withCommands } from "../builders";
 
 // A section's cut (AC-06, AC-08): what the plane passes through, in metres with x along the line and y up. Every rule is
 // read back as the picture: is this point of the picture filled, and in what colour.
 
-const ok = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const cutting = (a: Point, b: Point, side: 1 | -1 = 1, depth: number | null = null): Section => ({ id: "A", a, b, side, depth });
 const picture = (doc: Document, s: Section, layout = "s0", style: PlanStyle = CANVAS_STYLE, zoom = 70): SectionPicture => sectionPicture(doc, s, layout, style, zoom);
 
@@ -39,7 +38,7 @@ function openingsRoom(): Document {
   const wall = northWall(doc);
   const joint = doc.joints[doc.walls[wall]?.a ?? ""];
   const offset = (x0: number, x1: number): number => (joint?.x === 0 ? x0 : (joint?.x ?? 0) - x1);
-  return ok(doc, { type: "addOpening", opId: "door", wall, kind: "swing", offset: offset(2, 2.8), width: 0.8 }, { type: "addOpening", opId: "win", wall, kind: "window", offset: offset(3.5, 4.5), width: 1 });
+  return withCommands(doc, { type: "addOpening", opId: "door", wall, kind: "swing", offset: offset(2, 2.8), width: 0.8 }, { type: "addOpening", opId: "win", wall, kind: "window", offset: offset(3.5, 4.5), width: 1 });
 }
 
 const HEAD = 2.1; // a door's and window's head in a 2.50 m room
@@ -143,7 +142,7 @@ describe("an oblique cut", () => {
   });
 
   it("across a door's jamb shows full wall on one side of it and the gap on the other", () => {
-    const doc = ok(free(), { type: "addOpening", opId: "door", wall: Object.keys(free().walls)[0] ?? "", kind: "swing", offset: 2, width: 0.8 });
+    const doc = withCommands(free(), { type: "addOpening", opId: "door", wall: Object.keys(free().walls)[0] ?? "", kind: "swing", offset: 2, width: 0.8 });
     // Through (2, 0), the jamb: y = −0.1 meets the wall at x 1.9, y = 0.1 at x 2.1.
     const p = picture(doc, cutting({ x: 1, y: -1 }, { x: 3, y: 1 }));
     const middle = Math.SQRT2;
@@ -154,7 +153,7 @@ describe("an oblique cut", () => {
 });
 
 describe("decks in section", () => {
-  const room = (...cmds: Command[]): Document => ok(roomDoc(), { type: "setCeiling", height: 3 }, ...cmds);
+  const room = (...cmds: Command[]): Document => withCommands(roomDoc(), { type: "setCeiling", height: 3 }, ...cmds);
   const across: Section = cutting({ x: 3, y: 0.5 }, { x: 3, y: 3.5 }); // x 0 is y 0.5
 
   it("a slab with a hole cuts in two", () => {
@@ -190,7 +189,7 @@ describe("furniture in section", () => {
   const place = (opId: string, kind: string, x: number, y: number, state = "s0", rotation = 0): Command => ({ type: "placeObject", linked: false, deck: null, opId, state, object: { kind }, at: { x, y }, rotation });
   /** Crosses the corner desk's two arms with its empty quarter between them. Its legs stay clear of the line. */
   const twice: Section = cutting({ x: 2, y: 0.77 }, { x: 4, y: 1.57 });
-  const desk = (): Document => ok(roomDoc(), place("c", "cornerDesk", 3, 2));
+  const desk = (): Document => withCommands(roomDoc(), place("c", "cornerDesk", 3, 2));
 
   it("an L piece cut twice gives two grey shapes", () => {
     const p = picture(desk(), twice);
@@ -225,7 +224,7 @@ describe("furniture in section", () => {
   });
 
   it("a part draws its outline in the style's line", () => {
-    const p = picture(ok(roomDoc(), place("b", "block", 3, 2)), cutting({ x: 3, y: 0.5 }, { x: 3, y: 3.5 }));
+    const p = picture(withCommands(roomDoc(), place("b", "block", 3, 2)), cutting({ x: 3, y: 0.5 }, { x: 3, y: 3.5 }));
     expect(polygons(p, INK.furniture)).toHaveLength(1);
     const lines = p.primitives.filter((q) => q.kind === "segment" && q.color === INK.furnitureLine);
     expect(lines).toHaveLength(4);
@@ -234,21 +233,21 @@ describe("furniture in section", () => {
 
   it("a plane on a piece's face cuts nothing", () => {
     // Placed by its back edge's middle: the block's back face lies on y 2.
-    const doc = ok(roomDoc(), place("b", "block", 3, 2));
+    const doc = withCommands(roomDoc(), place("b", "block", 3, 2));
     for (const side of [1, -1] as const) expect(polygons(picture(doc, cutting({ x: 1, y: 2 }, { x: 5, y: 2 }, side)), INK.furniture)).toHaveLength(0);
   });
 
   it("a section shows the layout it's asked for", () => {
-    const doc = ok(roomDoc(), place("b", "block", 3, 2), { type: "addState", opId: "n", name: "Night" });
+    const doc = withCommands(roomDoc(), place("b", "block", 3, 2), { type: "addState", opId: "n", name: "Night" });
     const across = cutting({ x: 3, y: 0.5 }, { x: 3, y: 3.5 });
     expect(polygons(picture(doc, across, "s0"), INK.furniture)).toHaveLength(1);
     expect(polygons(picture(doc, across, "n/s0"), INK.furniture)).toHaveLength(0);
   });
 
   it("a stair the plane passes through makes no cut", () => {
-    const doc = ok(roomDoc(), { type: "addDeck", opId: "k", preset: "loft", at: { x: 1, y: 2 }, w: 1.8, d: 3.6 }, place("s", "storageStair", 1.9, 2, "s0", 90));
+    const doc = withCommands(roomDoc(), { type: "addDeck", opId: "k", preset: "loft", at: { x: 1, y: 2 }, w: 1.8, d: 3.6 }, place("s", "storageStair", 1.9, 2, "s0", 90));
     const s = cutting({ x: 3, y: 1 }, { x: 3, y: 3 });
-    const stair = view3dItems(doc, "s0", null, new Set(), false).find((i) => i.item === "piece");
+    const stair = view3dItems(doc, "s0").find((i) => i.item === "piece");
     expect(stair?.item === "piece" && lineInside(sectionFrame(s), [stair.ring]).length).toBe(1);
     expect(polygons(picture(doc, s), INK.furniture)).toHaveLength(0);
   });
@@ -257,8 +256,8 @@ describe("furniture in section", () => {
 describe("half walls", () => {
   /** A 7 × 2.5 shell under a 3.05 ceiling, a partition at x 1.5 across it, 2.03 tall, a T at each end. */
   function partitioned(): Document {
-    const shell = ok(roomDoc(), { type: "setCeiling", height: 3.05 }, { type: "addWall", opId: "part", from: { at: { x: 1.5, y: 0 } }, to: { at: { x: 1.5, y: 4 } } });
-    return ok(shell, { type: "setWallTop", wallId: wallBetween(shell, { x: 1.5, y: 0 }, { x: 1.5, y: 4 }), top: 2.03 });
+    const shell = withCommands(roomDoc(), { type: "setCeiling", height: 3.05 }, { type: "addWall", opId: "part", from: { at: { x: 1.5, y: 0 } }, to: { at: { x: 1.5, y: 4 } } });
+    return withCommands(shell, { type: "setWallTop", wallId: wallBetween(shell, { x: 1.5, y: 0 }, { x: 1.5, y: 4 }), top: 2.03 });
   }
   /** Along the partition's centre line, from y 1 into the north wall; x is y − 1. */
   const along: Section = cutting({ x: 1.5, y: 1 }, { x: 1.5, y: 5 });
@@ -319,45 +318,45 @@ describe("the heights at the side", () => {
   });
 
   it("and each deck top the section sees: one the plane passes through, one beyond it", () => {
-    const doc = ok(roomDoc(), deck("a", "platform", 2, 2), deck("b", "loft", 3, 3));
+    const doc = withCommands(roomDoc(), deck("a", "platform", 2, 2), deck("b", "loft", 3, 3));
     expect(values(picture(doc, line()))).toEqual(["±0.00", "+0.45", "+2.15", "+2.50"]);
   });
 
   it("not a deck off the line, past an end of it", () => {
-    expect(values(picture(ok(roomDoc(), deck("a", "platform", 5, 3)), line()))).toEqual(["±0.00", "+2.50"]);
+    expect(values(picture(withCommands(roomDoc(), deck("a", "platform", 5, 3)), line()))).toEqual(["±0.00", "+2.50"]);
   });
 
   it("not a deck behind the line, on the side it doesn't look at", () => {
-    const doc = ok(roomDoc(), deck("a", "platform", 2, 1));
+    const doc = withCommands(roomDoc(), deck("a", "platform", 2, 1));
     expect(values(picture(doc, line()))).toEqual(["±0.00", "+2.50"]);
     expect(values(picture(doc, line(null, -1)))).toEqual(["±0.00", "+0.45", "+2.50"]);
   });
 
   it("not a deck past the depth; a deck within it, or that it crosses, still counts", () => {
-    const doc = ok(roomDoc(), deck("a", "platform", 2, 3.2));
+    const doc = withCommands(roomDoc(), deck("a", "platform", 2, 3.2));
     expect(values(picture(doc, line(0.5)))).toEqual(["±0.00", "+2.50"]);
     expect(values(picture(doc, line(0.8)))).toEqual(["±0.00", "+0.45", "+2.50"]);
   });
 
   it("Zero sees only what the plane passes through", () => {
-    const doc = ok(roomDoc(), deck("a", "platform", 2, 2), deck("b", "loft", 3, 3));
+    const doc = withCommands(roomDoc(), deck("a", "platform", 2, 2), deck("b", "loft", 3, 3));
     expect(values(picture(doc, line(0)))).toEqual(["±0.00", "+0.45", "+2.50"]);
   });
 
   it("Zero through a slab's hole sees no deck top; a depth still sees the slab around it", () => {
-    const doc = ok(roomDoc(), { type: "addDeck", opId: "l", preset: "loft", at: { x: 3, y: 2 }, w: 2, d: 2 }, { type: "addDeckHole", opId: "h", deck: "l/k0", at: { x: 3, y: 2 }, w: 1, d: 1 });
+    const doc = withCommands(roomDoc(), { type: "addDeck", opId: "l", preset: "loft", at: { x: 3, y: 2 }, w: 2, d: 2 }, { type: "addDeckHole", opId: "h", deck: "l/k0", at: { x: 3, y: 2 }, w: 1, d: 1 });
     const inHole = cutting({ x: 2.8, y: 2 }, { x: 3.2, y: 2 });
     expect(values(picture(doc, { ...inHole, depth: 0 }))).toEqual(["±0.00", "+2.50"]);
     expect(values(picture(doc, { ...inHole, depth: 1 }))).toEqual(["±0.00", "+2.15", "+2.50"]);
   });
 
   it("two decks at one height make one label", () => {
-    const doc = ok(roomDoc(), deck("a", "platform", 2, 3), deck("b", "platform", 3, 3));
+    const doc = withCommands(roomDoc(), deck("a", "platform", 2, 3), deck("b", "platform", 3, 3));
     expect(values(picture(doc, line()))).toEqual(["±0.00", "+0.45", "+2.50"]);
   });
 
   it("values too close for their text stack, while their lines stay at the real height", () => {
-    const doc = ok(roomDoc(), deck("a", "platform", 2, 3, 0.5), deck("b", "platform", 3, 3, 0.55));
+    const doc = withCommands(roomDoc(), deck("a", "platform", 2, 3, 0.5), deck("b", "platform", 3, 3, 0.55));
     const zoom = 70;
     const p = picture(doc, line(), "s0", CANVAS_STYLE, zoom);
     expect(heightLines(p).map((l) => l.a.y)).toEqual([0, 0.5, 0.55, 2.5]);
@@ -403,7 +402,7 @@ describe("the ends of the line", () => {
   });
 
   it("clip furniture that crosses an end", () => {
-    const doc = ok(roomDoc(), { type: "placeObject", linked: false, deck: null, opId: "b", state: "s0", object: { kind: "block" }, at: { x: 3, y: 2 } });
+    const doc = withCommands(roomDoc(), { type: "placeObject", linked: false, deck: null, opId: "b", state: "s0", object: { kind: "block" }, at: { x: 3, y: 2 } });
     const whole = polygons(picture(doc, cutting({ x: 1, y: 1.8 }, { x: 5, y: 1.8 })), INK.furniture);
     const cut = polygons(picture(doc, cutting({ x: 3, y: 1.8 }, { x: 5, y: 1.8 })), INK.furniture);
     expect(whole).toHaveLength(1);
@@ -443,7 +442,7 @@ describe("float noise", () => {
   });
 
   it("a plane on the line where two walls meet cuts them both: no slit between them", () => {
-    const doc = ok(wallDoc({ x: 0, y: 0 }, { x: 3, y: 0 }), { type: "addWall", opId: "w2", from: { at: { x: 3, y: 0 } }, to: { at: { x: 6, y: 0 } } });
+    const doc = withCommands(wallDoc({ x: 0, y: 0 }, { x: 3, y: 0 }), { type: "addWall", opId: "w2", from: { at: { x: 3, y: 0 } }, to: { at: { x: 6, y: 0 } } });
     const p = picture(doc, cutting({ x: 3, y: -1 }, { x: 3, y: 1 }));
     expect(dark(p, 1, 1)).toBe(true);
     expect(dark(p, 0.85, 1)).toBe(false);
@@ -462,7 +461,7 @@ describe("clipRing", () => {
 
 describe("the picture's title and bounds", () => {
   it("the title is A–A and the layout, apart from the primitives", () => {
-    const doc = ok(roomDoc(), { type: "addState", opId: "n", name: "Night" });
+    const doc = withCommands(roomDoc(), { type: "addState", opId: "n", name: "Night" });
     const p = picture(doc, { ...cutting({ x: 1, y: 2 }, { x: 4, y: 2 }), id: "B" }, "n/s0");
     expect(p.title.text).toBe("B–B · Night");
     expect(p.primitives.some((q) => q.kind === "text" && q.text === p.title.text)).toBe(false);
@@ -496,7 +495,7 @@ describe("the picture's title and bounds", () => {
   });
 
   it("the bounds hold the picture, on screen and on paper at 1:100, whatever the layout", () => {
-    const doc = ok(roomDoc(), { type: "setCeiling", height: 3.05 }, { type: "addDeck", opId: "l", preset: "loft", at: { x: 2, y: 3 }, w: 1, d: 1 });
+    const doc = withCommands(roomDoc(), { type: "setCeiling", height: 3.05 }, { type: "addDeck", opId: "l", preset: "loft", at: { x: 2, y: 3 }, w: 1, d: 1 });
     const s = cutting({ x: 1, y: 2 }, { x: 4, y: 2 });
     const b = sectionBounds(doc, s);
     expect(b.min.x).toBeLessThanOrEqual(0);
@@ -516,8 +515,8 @@ describe("the picture's title and bounds", () => {
   it("the bounds follow the ceiling and the line's length, nothing else in the drawing", () => {
     const s = cutting({ x: 1, y: 2 }, { x: 4, y: 2 });
     const base = sectionBounds(roomDoc(), s);
-    expect(sectionBounds(ok(roomDoc(), { type: "placeObject", linked: false, deck: null, opId: "b", state: "s0", object: { kind: "block" }, at: { x: 3, y: 2 } }), s)).toEqual(base);
-    expect(sectionBounds(ok(roomDoc(), { type: "setCeiling", height: 3 }), s).max.y).toBeCloseTo(base.max.y + 0.5, 9);
+    expect(sectionBounds(withCommands(roomDoc(), { type: "placeObject", linked: false, deck: null, opId: "b", state: "s0", object: { kind: "block" }, at: { x: 3, y: 2 } }), s)).toEqual(base);
+    expect(sectionBounds(withCommands(roomDoc(), { type: "setCeiling", height: 3 }), s).max.y).toBeCloseTo(base.max.y + 0.5, 9);
     expect(sectionBounds(roomDoc(), cutting({ x: 1, y: 2 }, { x: 5, y: 2 })).max.x).toBeCloseTo(base.max.x + 1, 9);
     expect(sectionBounds(roomDoc(), cutting({ x: 4, y: 2 }, { x: 1, y: 2 }, -1))).toEqual(base);
   });
@@ -527,7 +526,7 @@ describe("the picture's title and bounds", () => {
 // they can't see a section that does; this one has walls, a door, a window, a loft and a piece in the cut.
 describe("a section with surroundings set", () => {
   const furnished = (...cmds: Command[]): Document =>
-    ok(openingsRoom(), { type: "setCeiling", height: 3 }, { type: "addDeck", opId: "l", preset: "loft", at: { x: 2.4, y: 1.5 }, w: 2, d: 1.5 }, ...cmds);
+    withCommands(openingsRoom(), { type: "setCeiling", height: 3 }, { type: "addDeck", opId: "l", preset: "loft", at: { x: 2.4, y: 1.5 }, w: 2, d: 1.5 }, ...cmds);
   const piece: Command = { type: "placeObject", linked: false, deck: null, opId: "b", state: "s0", object: { kind: "block" }, at: { x: 2.4, y: 3 } };
   const through = cutting({ x: 2.4, y: -0.5 }, { x: 2.4, y: 4.5 });
   const drawn = (doc: Document) => ({

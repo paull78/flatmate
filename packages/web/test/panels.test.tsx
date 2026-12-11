@@ -150,7 +150,7 @@ describe("CommandBar", () => {
     expect(blurs).toBe(1);
   });
 
-  it("shows Width and Depth for the armed size and sends setArmedSize on commit, one field at a time (sizing step 03)", () => {
+  it("shows Width and Depth for the armed size and sends setArmedSize on commit, one field at a time", () => {
     const fields = { kind: "wardrobe", width: "1.20", depth: "0.60", height: "2.05", bad: [] };
     const html = renderToStaticMarkup(<CommandBar view={viewFixture({ sizeFields: fields })} send={send} />);
     expect(html).toMatch(/data-testid="size-width"[^>]*value="1.20"|value="1.20"[^>]*data-testid="size-width"/);
@@ -165,7 +165,7 @@ describe("CommandBar", () => {
     expect(sent).toEqual([{ type: "setArmedSize", kind: "wardrobe", width: "0.83" }, { type: "setArmedSize", kind: "wardrobe", depth: "0.55" }]);
   });
 
-  it("shows Height for a kind that may be lowered and sends it; none where height is null (sizing step 06)", () => {
+  it("shows Height for a kind that may be lowered and sends it; none where height is null", () => {
     const fields = { kind: "wardrobe", width: "1.20", depth: "0.60", height: "2.05", bad: [] };
     const html = renderToStaticMarkup(<CommandBar view={viewFixture({ sizeFields: fields })} send={send} />);
     expect(html).toMatch(/data-testid="size-height"[^>]*value="2.05"|value="2.05"[^>]*data-testid="size-height"/);
@@ -251,7 +251,7 @@ describe("the 3D panel's surroundings menu (surroundings.15, AC-06)", () => {
     expect(sent.at(-1)).toEqual({ type: "setSheetSetting", key: "surroundings", value: "" });
   });
 
-  it("the 3D panel's header shows the Roof switch, pressed when on (roofs.13), named Outside under a flat ceiling (inherit step 07)", () => {
+  it("the 3D panel's header shows the Roof switch, pressed when on (roofs.13), named Outside under a flat ceiling", () => {
     const base = { open: true, size: "corner" as const, yaw: 225, tilt: 35, pivot: null, zoom: 1, projection: "perspective" as const, lofts: null, layout: "Layout", surroundings: { value: "", options, canEdit: true } };
     const panel = (roof: boolean | null, outside = false) => renderToStaticMarkup(<View3dPanel view3d={{ ...base, roof, outside }} frames={viewFixture().frames} send={send} hostRef={null} onSwap={send} />);
     expect(panel(null)).not.toContain('data-action="roof3d"');

@@ -13,11 +13,16 @@ import { ceilingOver, wallRange } from "./vertical";
 // A deck's guards (spec "Guards", guards.02): worked out from the geometry, with only the deck's setting stored, so every
 // drawing reads this one list and they can't disagree. Guards only draw: nothing here refuses anything (guards.08).
 
+/** The sides of a stair from below a guard may stand on (atticstair.03): named as a stair's rails, as you walk up. */
+export type BelowSide = "left" | "right" | "end";
+
 /**
- * One straight stretch of guard, on a deck's edge, from `bottom` (its deck's top) to `top`: its guard's height above
- * the deck, or as much as fits under the ceiling (guards.04, edges.02). `side` or `hole` is what it lies on (edges.01).
+ * One straight stretch of guard, from `bottom` (what it stands on) to `top`: its guard's height above it, or as much as
+ * fits under the ceiling (guards.04, edges.02). On a deck's edge: `deck`, and its `side` or `hole` (edges.01), in every
+ * layout (`state` null). On a stair from below's side (atticstair.09): `object`, its `side`, and the layout its
+ * placement stands in (`state`); `deck` null.
  */
-export type GuardRun = { deck: string; kind: Exclude<Guard, "none">; a: Point; b: Point; bottom: number; top: number; side: DeckSide | null; hole: string | null };
+export type GuardRun = { deck: string | null; object: string | null; state: string | null; kind: Exclude<Guard, "none">; a: Point; b: Point; bottom: number; top: number; side: DeckSide | BelowSide | null; hole: string | null };
 
 /** The guard an edge takes: its side's, or its hole's (edges.01). */
 function ownerGuard(deck: DeckView, owner: EdgeOwner): GuardValue {
@@ -102,12 +107,38 @@ function openRuns(doc: Document, deck: DeckView): OpenRun[] {
   });
 }
 
-/** Every deck's guard runs, by deck and then boundary order; a side or hole set to None has none. */
-export const guardRuns = memo((doc: Document): readonly GuardRun[] => deckViews(doc).flatMap((deck) =>
-  openRuns(doc, deck).flatMap(({ guard, ...run }): GuardRun[] => {
+/**
+ * A stair from below's runs (atticstair.03, .09): each side that is on, its left, end and right (q3→q0, q0→q1, q1→q2 of
+ * its footprint; never its back, the arrival end), from the floor to its height, cut where a wall as tall closes it.
+ */
+function belowRuns(doc: Document): GuardRun[] {
+  const quads = footprints(doc);
+  return sortedIds(doc.placements).flatMap((id) => {
+    const p = doc.placements[id];
+    const object = p ? doc.objects[p.object] : undefined;
+    const guard = object?.belowGuard;
+    const [q0, q1, q2, q3] = quads.get(id) ?? [];
+    if (!p || !object || !guard || !q0 || !q1 || !q2 || !q3) return [];
+    const sides: [BelowSide, Point, Point][] = [["left", q3, q0], ["end", q0, q1], ["right", q1, q2]];
+    return sides.filter(([side]) => guard[side]).flatMap(([side, a, b]): GuardRun[] => {
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      const top = Math.min(object.h[p.config] ?? 0, ceilingOver(doc, [a, b]));
+      if (length <= 0 || top <= EPS) return [];
+      const edge = { a, b, normal: { x: (b.y - a.y) / length, y: -(b.x - a.x) / length } };
+      const point = (t: number): Point => ({ x: a.x + ((b.x - a.x) * t) / length, y: a.y + ((b.y - a.y) * t) / length });
+      return openSpans(length, againstSpans(doc, edge, length, 0, top, null)).map(([from, to]) => ({ deck: null, object: object.id, state: p.state, kind: guard.kind, a: point(from), b: point(to), bottom: 0, top, side, hole: null }));
+    });
+  });
+}
+
+/** Every guard run: the decks', by deck and then boundary order (a side or hole set to None has none), then the stairs from below's. */
+export const guardRuns = memo((doc: Document): readonly GuardRun[] => [
+  ...deckViews(doc).flatMap((deck) => openRuns(doc, deck).flatMap(({ guard, ...run }): GuardRun[] => {
     const kind = guard.kind;
-    return kind === "none" ? [] : [{ deck: deck.id, kind, a: run.a, b: run.b, bottom: deck.top, top: run.top, side: run.side, hole: run.hole }];
-  })));
+    return kind === "none" ? [] : [{ deck: deck.id, object: null, state: null, kind, a: run.a, b: run.b, bottom: deck.top, top: run.top, side: run.side, hole: run.hole }];
+  })),
+  ...belowRuns(doc),
+]);
 
 /**
  * A side or hole that wants a guard and has none (guards.05, edges.04): on a deck higher than GUARD_DROP, set to None,

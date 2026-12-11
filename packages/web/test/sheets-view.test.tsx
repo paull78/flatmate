@@ -146,7 +146,7 @@ describe("PNG and SVG of the plan, a small menu", () => {
   });
 });
 
-describe("the floating bar's shortcut titles (cleanup step 16)", () => {
+describe("the floating bar's shortcut titles", () => {
   it("Undo and Redo name the platform's keys", () => {
     const html = renderToStaticMarkup(FloatingBar({ view: viewFixture({}), send: () => {} }));
     expect(html).toContain(`title="Undo (${keyLabel("Mod+Z", IS_MAC)})"`);

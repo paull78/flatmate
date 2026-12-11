@@ -7,7 +7,7 @@ import { deserialize, serialize } from "../src/serialize";
 import { parseTables } from "../src/shape-tables";
 import { rectDoc } from "./helpers";
 
-// The roofWindows table (roofwin step 01, roofwin.03, .20): a drawing stored before the cycle loads with the table
+// The roofWindows table (roofwin.03, .20): a drawing stored before the cycle loads with the table
 // empty through both load paths; a row round-trips; the generic delete removes one and its inverse brings it back.
 
 const ROW = { id: "sky/r0", at: { x: 2, y: 1.5 }, w: 0.78, l: 1.18 };
@@ -32,6 +32,17 @@ describe("the roofWindows table", () => {
     const bad = (row: unknown) => deserialize(JSON.parse(JSON.stringify({ ...serialize(rectDoc(0, 0, 6, 4)), roofWindows: { [ROW.id]: row } })));
     expect(bad({ ...ROW, kind: "fixed" }).ok).toBe(false);
     expect(bad({ ...ROW, w: "wide" }).ok).toBe(false);
+  });
+
+  it("a row with falls round-trips; a bad falls is a shape error", () => {
+    const load = (row: unknown) => deserialize(JSON.parse(JSON.stringify({ ...serialize(withWindow()), roofWindows: { [ROW.id]: row } })));
+    // Under a shed falling −x, so the stored slope is the roof's and the file passes I28 on load.
+    const stored = { ...ROW, falls: "-x" };
+    const doc: Document = { ...withWindow(), ceilings: { [CEILING_ID]: { ...SHED, falls: "-x" } }, roofWindows: { [ROW.id]: { ...ROW, falls: "-x" } } };
+    expect(unwrap(deserialize(JSON.parse(JSON.stringify(serialize(doc))))).roofWindows).toEqual({ [ROW.id]: stored });
+    expect(load({ ...ROW, falls: "down" }).ok).toBe(false);
+    expect(load({ ...ROW, falls: "-x", kind: "fixed" }).ok).toBe(false);
+    expect(unwrap(load(ROW)).roofWindows).toEqual({ [ROW.id]: ROW });
   });
 
   it("delete removes a roof window and its inverse restores it", () => {

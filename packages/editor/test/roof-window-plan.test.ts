@@ -7,16 +7,15 @@ import { CANVAS_STYLE, LOOK_STYLE, PRESENTATION_STYLE as PAPER_STYLE, type PlanS
 import { floorView, viewAt } from "../src/view/plan-view";
 import { roofLines } from "../src/view/roof-layer";
 import type { Primitive } from "../src/view/scene-types";
-import { roomDoc } from "./builders";
+import { segments } from "./scene-readers";
+import { shed } from "./kit";
 
 // A roof window on the plan (roofwin.13, AC-05): its rectangle on the plan in the roof's long dash, a thin solid
 // rectangle 0.06 m inside it, in the roof's layer: at every level, on paper, in PNG, SVG and look; not on cards.
 // roomDoc's outer box is −0.1…6.1 × −0.1…4.1.
 
 type Segment = Extract<Primitive, { kind: "segment" }>;
-const segments = (ps: readonly Primitive[]): Segment[] => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
 const run = (doc: Document, cmd: Command): Document => unwrap(execute(doc, cmd)).doc;
-const shed = (): Document => run(roomDoc(), { type: "setCeiling", shape: "shed", pitch: 30, falls: "-y", height: 2.5 });
 const withWindow = (): Document => run(shed(), { type: "addRoofWindow", opId: "sky", at: { x: 2, y: 2 }, w: 0.78, l: 1.18 });
 const round = (v: number): number => Math.round(v * 1e6) / 1e6;
 /** The segments lying on a rectangle's sides, as [minX, minY, maxX, maxY] of their points. */

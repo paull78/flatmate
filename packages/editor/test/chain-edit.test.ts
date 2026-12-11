@@ -2,24 +2,24 @@ import { describe, expect, it } from "vitest";
 import type { Document } from "@fm/domain";
 import { COLORS } from "../src/view/colors";
 import { chainBoxes, helperLabelAt } from "../src/view/helper";
-import { jointAt, pointOf, roomDoc, wallBetween, withCommands } from "./builders";
+import { jointAt, pointOf, roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { east } from "./kit";
 
 // roomDoc's right wall runs from a = (6, 0) to b = (6, 4): 4.00 m.
-const right = (doc: Document): string => wallBetween(doc, { x: 6, y: 0 }, { x: 6, y: 4 });
 /** The right wall with a 0.80 door x/d0 at 1.10: clear chain 1.00, 0.80, 2.00 (the face runs 0.10 to 3.90). */
-const doorDoc = (): Document => withCommands(roomDoc(), { type: "addOpening", opId: "x", wall: right(roomDoc()), kind: "swing", offset: 1.1 });
+const doorDoc = (): Document => withCommands(roomDoc(), { type: "addOpening", opId: "x", wall: east(roomDoc()), kind: "swing", offset: 1.1 });
 /** The right wall with a 0.80 door x/d0 at 0.60 and a 1.00 window y/d0 at 2.00: clear chain 0.50, 0.80, 0.60, 1.00, 0.90. */
 const doorAndWindowDoc = (): Document =>
-  withCommands(doorDoc(), { type: "moveOpening", openingId: "x/d0", offset: 0.6 }, { type: "addOpening", opId: "y", wall: right(roomDoc()), kind: "window", offset: 2 });
+  withCommands(doorDoc(), { type: "moveOpening", openingId: "x/d0", offset: 0.6 }, { type: "addOpening", opId: "y", wall: east(roomDoc()), kind: "window", offset: 2 });
 
-const chainTexts = (shell: FakeShell): string[] => chainBoxes(shell.state, shell.doc(), right(shell.doc())).map((b) => b.text);
+const chainTexts = (shell: FakeShell): string[] => chainBoxes(shell.state, shell.doc(), east(shell.doc())).map((b) => b.text);
 const opening = (shell: FakeShell, id: string) => shell.doc().openings[id];
 
 /** Selects the right wall, clicks chain piece `index` and types `value` then Enter. */
 function typeInto(shell: FakeShell, index: number, value: string): void {
   shell.click({ x: 6, y: 0.3 });
-  const box = chainBoxes(shell.state, shell.doc(), right(shell.doc()))[index];
+  const box = chainBoxes(shell.state, shell.doc(), east(shell.doc()))[index];
   if (!box) throw new Error(`no chain piece ${index}`);
   shell.click(box.at);
   shell.type(value);
@@ -30,11 +30,11 @@ describe("editing a chain piece (ux-polish item 4)", () => {
   it("a click on a piece starts editing it with the helper's field look; Esc cancels", () => {
     const shell = FakeShell.withDocument(doorDoc());
     shell.click({ x: 6, y: 0.3 });
-    const box = chainBoxes(shell.state, shell.doc(), right(shell.doc()))[1];
+    const box = chainBoxes(shell.state, shell.doc(), east(shell.doc()))[1];
     if (!box) throw new Error("no width piece");
     shell.click(box.at);
     const t = shell.state.tool;
-    expect(t.name === "select" ? t.state : null).toEqual({ kind: "editingHelper", wallId: right(shell.doc()), piece: 1, value: "" });
+    expect(t.name === "select" ? t.state : null).toEqual({ kind: "editingHelper", wallId: east(shell.doc()), piece: 1, value: "" });
     expect(shell.view().commandBar).toEqual({ prompt: "Opening width", value: "", unit: "m", chips: [] });
     const outline = () =>
       (shell.scene().layers.find((l) => l.name === "annotations")?.primitives ?? []).filter((p) => p.kind === "segment" && p.color === COLORS.wallSelected);
@@ -51,7 +51,7 @@ describe("editing a chain piece (ux-polish item 4)", () => {
     typeInto(shell, 0, "1.50");
     expect(opening(shell, "x/d0")).toMatchObject({ offset: 1.6, width: 0.8 });
     expect(chainTexts(shell)).toEqual(["1.50", "0.80", "1.50"]);
-    expect(shell.state.selection).toEqual([{ table: "walls", id: right(shell.doc()) }]);
+    expect(shell.state.selection).toEqual([{ table: "walls", id: east(shell.doc()) }]);
     shell.ui({ type: "undo" });
     expect(opening(shell, "x/d0")?.offset).toBe(1.1);
   });
@@ -102,7 +102,7 @@ describe("editing a chain piece (ux-polish item 4)", () => {
   it("typing 4.30 into the total makes the clear length 4.30 with joint a fixed, one undo step (AC-19, tidy.45)", () => {
     const shell = FakeShell.withDocument(doorDoc());
     shell.click({ x: 6, y: 0.3 });
-    const at = helperLabelAt(shell.doc(), right(shell.doc()), shell.state.camera);
+    const at = helperLabelAt(shell.doc(), east(shell.doc()), shell.state.camera);
     if (!at) throw new Error("no total");
     shell.click(at);
     expect(shell.view().commandBar.prompt).toBe("Wall length");
@@ -120,7 +120,7 @@ describe("editing a chain piece (ux-polish item 4)", () => {
   it("a refused total toasts in plain words and nothing changes (AC-19)", () => {
     const shell = FakeShell.withDocument(doorDoc());
     shell.click({ x: 6, y: 0.3 });
-    const at = helperLabelAt(shell.doc(), right(shell.doc()), shell.state.camera);
+    const at = helperLabelAt(shell.doc(), east(shell.doc()), shell.state.camera);
     if (!at) throw new Error("no total");
     shell.click(at);
     shell.type("1.50"); // centre 1.70: the door (1.10–1.90) no longer fits
@@ -150,7 +150,7 @@ describe("a second click on the chain piece being edited (tidy C10b, AC-13)", ()
   it("keeps the typed value, so Enter applies it", () => {
     const shell = FakeShell.withDocument(doorDoc());
     shell.click({ x: 6, y: 0.3 });
-    const box = () => chainBoxes(shell.state, shell.doc(), right(shell.doc()))[0];
+    const box = () => chainBoxes(shell.state, shell.doc(), east(shell.doc()))[0];
     const first = box();
     if (!first) throw new Error("no first piece");
     shell.click(first.at);
@@ -159,7 +159,7 @@ describe("a second click on the chain piece being edited (tidy C10b, AC-13)", ()
     if (!again) throw new Error("no first piece");
     shell.click(again.at);
     const t = shell.state.tool;
-    expect(t.name === "select" ? t.state : null).toEqual({ kind: "editingHelper", wallId: right(shell.doc()), piece: 0, value: "1.5" });
+    expect(t.name === "select" ? t.state : null).toEqual({ kind: "editingHelper", wallId: east(shell.doc()), piece: 0, value: "1.5" });
     shell.key("Enter");
     expect(opening(shell, "x/d0")?.offset).toBeCloseTo(1.6, 9);
   });
@@ -167,14 +167,14 @@ describe("a second click on the chain piece being edited (tidy C10b, AC-13)", ()
   it("a click on another plate starts a new, empty value", () => {
     const shell = FakeShell.withDocument(doorDoc());
     shell.click({ x: 6, y: 0.3 });
-    const total = helperLabelAt(shell.doc(), right(shell.doc()), shell.state.camera);
+    const total = helperLabelAt(shell.doc(), east(shell.doc()), shell.state.camera);
     if (!total) throw new Error("no helper");
     shell.click(total);
     shell.type("3.3");
-    const piece = chainBoxes(shell.state, shell.doc(), right(shell.doc()))[0];
+    const piece = chainBoxes(shell.state, shell.doc(), east(shell.doc()))[0];
     if (!piece) throw new Error("no first piece");
     shell.click(piece.at);
     const t = shell.state.tool;
-    expect(t.name === "select" ? t.state : null).toEqual({ kind: "editingHelper", wallId: right(shell.doc()), piece: 0, value: "" });
+    expect(t.name === "select" ? t.state : null).toEqual({ kind: "editingHelper", wallId: east(shell.doc()), piece: 0, value: "" });
   });
 });

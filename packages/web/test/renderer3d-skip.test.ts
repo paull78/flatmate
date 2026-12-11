@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { colorChannels, sceneFaces, STYLE_3D, type Face3d, type View3dFrame } from "@fm/editor";
 
-// The WebGL 3D renderer skips a frame it has drawn (graphics step 04, AC-05). The editor keeps a frame's identity while
-// nothing it shows changes (step 03), so a pan, a hover or a drag's moves hand the renderer the same object.
+// The WebGL 3D renderer skips a frame it has drawn (AC-05). The editor keeps a frame's identity while
+// nothing it shows changes, so a pan, a hover or a drag's moves hand the renderer the same object.
 
 const built = vi.hoisted(() => ({ calls: 0, faces: 0 }));
 vi.mock("@fm/editor", async (importOriginal) => {
@@ -15,7 +15,7 @@ vi.mock("@fm/editor", async (importOriginal) => {
     },
   };
 });
-// Every face triangulated, counted: the ground's once, not once per scene (surroundings step 04).
+// Every face triangulated, counted: the ground's once, not once per scene.
 vi.mock("@fm/render", async (importOriginal) => {
   const real = await importOriginal<typeof import("@fm/render")>();
   return {
@@ -57,7 +57,7 @@ function fakeGl(calls: Map<string, number>, args = new Map<string, unknown[]>(),
   }) as WebGL2RenderingContext;
 }
 
-describe("WebGL 3D skips a same frame (graphics step 04)", () => {
+describe("WebGL 3D skips a same frame", () => {
   let calls: Map<string, number>;
   let args: Map<string, unknown[]>;
   let drawn: unknown[];

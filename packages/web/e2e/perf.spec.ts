@@ -3,8 +3,8 @@ import { canvasOf } from "./support/app-driver";
 import { toScreen } from "./support/canvas";
 import { SERVER } from "./support/server";
 
-// The G1 measurement (graphics step 02, graphics.08): seven gestures on the 50 × 50 seed grid, each run three times from a
-// fresh page, printed as one table of medians; and the parts measurement (parts step 10, parts.06): the Day/Night flip
+// The G1 measurement (graphics.08): seven gestures on the 50 × 50 seed grid, each run three times from a
+// fresh page, printed as one table of medians; and the parts measurement (parts.06): the Day/Night flip
 // in the furnished studio with the 3D panel open. Runs only with FM_PERF=1, which also makes playwright.config.ts seed the
 // grid; numbers are recorded, never asserted (timing under load is noise, graphics.03).
 

@@ -158,7 +158,7 @@ describe("wall tool (spec: wall-editing)", () => {
   });
 });
 
-describe("wall tool: routing carried over from wave 6 (spec: tools)", () => {
+describe("wall tool: routing (spec: tools)", () => {
   it("ignores a right-button press", () => {
     const shell = FakeShell.local();
     shell.key("w");
@@ -263,7 +263,7 @@ describe("wall tool: further spec: wall-editing rules", () => {
     expect(shell.state.snap).toBeNull();
   });
 
-  // Wave 7 code review: each test below is red on the reviewed code or kills a named mutant.
+  // Each test below is red on the reviewed code or kills a named mutant.
   it("refuses a typed length while the cursor rests on the origin", () => {
     const shell = drawing(); // the cursor is still on the origin
     shell.type("5");

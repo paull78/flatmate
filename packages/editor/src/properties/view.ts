@@ -1,4 +1,5 @@
 import { areaFields } from "./area";
+import { dormerFields } from "./dormer";
 import { assertNever } from "@fm/protocol";
 import { visibleDoc } from "../document/open-document";
 import { activeStateId, type EditorState } from "../state";
@@ -53,6 +54,8 @@ export function properties(state: EditorState): Properties {
     case "ceilings":
     case "sheets":
       return { kind: "none" };
+    case "dormers":
+      return dormerFields(doc, ref.id);
     case "roofWindows":
       return roofWindowFields(doc, ref.id);
     default:

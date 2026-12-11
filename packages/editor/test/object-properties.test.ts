@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { OBJECT_KINDS, canSwitchKind, deserialize, kindOf, placementRange, serialize, unwrap, type Document } from "@fm/domain";
 import { objectFields } from "../src/properties/object";
 import { PALETTE_KINDS } from "../src/view/palette";
-import { steppedValue, type ViewModel } from "../src/view/view-model";
+import { steppedValue } from "../src/view/view-model";
 import { bed160x200, nightBedDoc, roomDoc, studioDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { fields } from "./scene-readers";
 
-const fields = (vm: ViewModel) => ("fields" in vm.properties ? vm.properties.fields : []);
 /** A bed in Layout (bed/p0, x 2.2–3.8, y 1.9–3.9) and its copy in Night (n/p0). */
 const bedTwo = () => withCommands(
   roomDoc(),
@@ -23,6 +23,9 @@ describe("object properties (spec: layouts)", () => {
     expect(fields(shell.view()).map((f) => [f.id, f.value, f.readOnly])).toEqual([
       ["kind", "bed", false],
       ["name", "Bed", false],
+      ["row:colour", "Default", true], // a bed's frame takes a colour (colours.06), its fields under the row
+      ["colour", "default", false],
+      ["colourHex", "#d6b88f", false], // Default shows the wood slot's own colour
       ["preset", "custom", false], // 1.60 × 2.00 is no preset
       ["width", "1.60", false],
       ["depth", "2.00", false],
@@ -59,6 +62,9 @@ describe("object properties (spec: layouts)", () => {
       ["Object", "kind"],
       ["Object", "opensInto"],
       ["Object", "name"],
+      ["Object", "row:colour"],
+      ["Object", "colour"],
+      ["Object", "colourHex"],
       ["Size", "preset"],
       ["Size", "width"],
       ["Size", "depth"],
@@ -428,7 +434,7 @@ describe("object presets (AC-08)", () => {
       sinkUnit: "80", counter: "60", dishwasher: "60", roundTable: "90", tvUnit: "120", washingMachine: "Washer",
       coffeeTable: "100 × 50", hobUnit: "4 burners", fridge: "Tall", shelf: "Standard", toilet: "Wall-hung",
       liftBed: "King", loftBed: "Single", wallCabinet: "60", seatedDining: "4 seats", seatedRound: "4 seats", deskSet: "120",
-      cornerDesk: "160 × 120", cornerWardrobe: "150 × 100", cornerCounter: "240 × 180", cornerSofa: "260 × 200", plant: "40", palm: "90", fern: "60", rosette: "40", radiator: "80", rug: "200", roundRug: "160", range: "60", cookerHood: "Chimney", tallPantry: "80", stool: "Bar", barTable: "120", bench: "Storage bench", storageChest: "80", electricFireplace: "100", wallUnit: "Mini-split head", woodStove: "Small", wheelWell: "Tandem", beam: "Beam",
+      cornerDesk: "160 × 120", cornerWardrobe: "150 × 100", cornerCounter: "240 × 180", cornerSofa: "260 × 200", plant: "40", palm: "90", fern: "60", rosette: "40", radiator: "80", rug: "200", roundRug: "160", range: "60", cookerHood: "Chimney", tallPantry: "80", stool: "Bar", barTable: "120", bench: "Storage bench", storageChest: "80", electricFireplace: "100", wallUnit: "Mini-split head", woodStove: "Small", wheelWell: "Tandem", beam: "Beam", stairFromBelow: "Standard",
       towelRail: "Medium", picture: "Poster", mirror: "Bathroom", clock: "30", wallTv: '55"', pegboard: "90", coatHooks: "90", coatStand: "45", glassCabinet: "80", halfGlassCabinet: "80", ceilingLight: "Flush", globePendant: "Globe", domePendant: "Dome", linearPendant: "120", trackLight: "120", ceilingFan: "Standard", wallLight: "Wall light", candleSconce: "Single", floorLamp: "Standard", tripodLamp: "Tripod", fireplace: "Fireplace",
     };
     const kinds = PALETTE_KINDS.flatMap((g) => g.cards).filter((k) => (kindOf(k.kind)?.presets.length ?? 0) > 0);

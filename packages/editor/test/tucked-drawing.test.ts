@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitShapes, footprints, inConvex, type Command, type Document } from "@fm/domain";
+import { fitShapes, footprints, inConvex, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { clipOutside } from "../src/view/clip";
 import { COLORS } from "../src/view/colors";
@@ -9,17 +9,16 @@ import { CANVAS_STYLE, PRESENTATION_STYLE } from "../src/view/plan-style";
 import { floorView } from "../src/view/plan-view";
 import type { Primitive } from "../src/view/scene-types";
 import { roomDoc, withCommands } from "./builders";
+import { placeXY } from "./kit";
 
 // A tucked chair draws under its table (seating.10, AC-07): its lines clipped to outside the table's shape, its fill
 // before the table's. roomDoc's inner faces: x 0.1–5.9, y 0.1–3.9. A desk (1.20 × 0.60) against the top wall, x 1.4–2.6,
 // y 3.3–3.9; a chair (0.45 × 0.45) turned 180° faces it, x 1.775–2.225, its back on y = 2.85 + t when tucked t under.
 
-const place = (opId: string, kind: string, x: number, y: number, rotation = 0): Command => ({ type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at: { x, y }, rotation });
-
 /** The desk and a chair tucked `t` under it; `chairFirst` gives the chair the lower ID, so ID order alone can't decide. */
 function tucked(t: number, chairFirst: boolean): { doc: Document; desk: string; chair: string } {
   const [c, d] = chairFirst ? ["a", "z"] : ["z", "a"];
-  const doc = withCommands(roomDoc(), place(d, "desk", 2, 3.9), place(c, "chair", 2, 2.85 + t, 180));
+  const doc = withCommands(roomDoc(), placeXY(d, "desk", 2, 3.9), placeXY(c, "chair", 2, 2.85 + t, 180));
   return { doc, desk: `${d}/p0`, chair: `${c}/p0` };
 }
 
@@ -96,7 +95,7 @@ describe("tucked chairs drawn under the table (seating.10, AC-07)", () => {
   });
 
   it("a stool wholly under a bar table draws its outline dashed over the table, not hidden (pieces.14, AC-09)", () => {
-    const doc = withCommands(roomDoc(), place("t", "barTable", 2, 3.9), place("s", "stool", 2, 3.4, 180)); // the stool y 3.4–3.8, x 1.8–2.2
+    const doc = withCommands(roomDoc(), placeXY("t", "barTable", 2, 3.9), placeXY("s", "stool", 2, 3.4, 180)); // the stool y 3.4–3.8, x 1.8–2.2
     const ps = objectsLayer(doc, floorView(doc, "s0"), CANVAS_STYLE, "", 80);
     const inStool = (p: Primitive) => p.kind === "segment" && [p.a, p.b].every((q) => q.x >= 1.8 - 1e-6 && q.x <= 2.2 + 1e-6 && q.y >= 3.4 - 1e-6 && q.y <= 3.8 + 1e-6);
     const table = ps.findIndex((p) => p.kind === "polygon" && p.points.some((q) => Math.abs(q.y - 3.3) < 1e-6));

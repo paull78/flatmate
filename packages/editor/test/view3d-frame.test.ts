@@ -7,8 +7,8 @@ import { motifDefaults, type Command } from "@fm/domain";
 import { labelledDoc, studioDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
 
-// The 3D frame keeps its identity while nothing it shows changes (graphics step 03, AC-04): the renderers skip a frame
-// they have drawn (step 04), so a new object must mean a new picture and an unchanged picture the same object.
+// The 3D frame keeps its identity while nothing it shows changes (AC-04): the renderers skip a frame
+// they have drawn, so a new object must mean a new picture and an unchanged picture the same object.
 
 /** The studio (a bed centred at (1.5, 2) by Day, its back edge at y = 3), the 3D view open, the pointer over the floor. */
 function open3d(): FakeShell {
@@ -24,7 +24,7 @@ function frameOf(s: FakeShell) {
   return f;
 }
 
-describe("the 3D frame keeps its identity (graphics step 03, AC-04)", () => {
+describe("the 3D frame keeps its identity (AC-04)", () => {
   it("is the same object across a pan and a zoom", () => {
     const s = open3d();
     const before = frameOf(s);
@@ -117,7 +117,7 @@ describe("the 3D frame keeps its identity (graphics step 03, AC-04)", () => {
 });
 
 describe("the scene keeps its identity while only the camera turns (real3d.11)", () => {
-  /** The view's yaw set directly, as the orbit will (step 08). */
+  /** The view's yaw set directly, as the orbit will. */
   const atYaw = (s: FakeShell, yaw: number): void => {
     s.state = { ...s.state, view3d: { ...s.state.view3d, yaw } };
   };
@@ -163,7 +163,7 @@ describe("a full orbit builds a scene only per hide crossing (real3d.11, AC-11)"
   });
 });
 
-describe("the surroundings reach the panel's scene, never a card's (surroundings step 04, AC-02, AC-07)", () => {
+describe("the surroundings reach the panel's scene, never a card's (AC-02, AC-07)", () => {
   const surroundings = (value: string): Command => ({ type: "setProjectField", key: "surroundings", value });
   const outside = surroundings("outside");
 

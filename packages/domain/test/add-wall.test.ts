@@ -7,7 +7,7 @@ import { applyPatch, invertPatch } from "../src/patch";
 import { onFloor } from "../src/queries/floor";
 import { faceAt, zoneOfLabel, zones } from "../src/queries/zones";
 import { validateDocument } from "../src/validate";
-import { docOf, rectDoc, withOpening } from "./helpers";
+import { docOf, rectDoc, withOpening, wallRow } from "./helpers";
 
 const at = (x: number, y: number): JointRef => ({ at: { x, y } });
 function add(doc: Document, opId: string, from: JointRef, to: JointRef) {
@@ -41,7 +41,7 @@ describe("addWall", () => {
   it("creates a free wall with IDs op/j0, op/j1, op/w0", () => {
     const { doc, patch } = ok(emptyDocument(), "op1", at(0, 0), at(6, 0));
     expect(doc.joints).toEqual({ "op1/j0": { id: "op1/j0", x: 0, y: 0 }, "op1/j1": { id: "op1/j1", x: 6, y: 0 } });
-    expect(doc.walls).toEqual({ "op1/w0": { id: "op1/w0", a: "op1/j0", b: "op1/j1", thickness: 0.2, top: "ceiling", base: "floor", column: false } });
+    expect(doc.walls).toEqual({ "op1/w0": wallRow("op1/w0", "op1/j0", "op1/j1") });
     expect(patch.deletes).toEqual([]);
     expect(patch.dependencies).toEqual([]);
   });
@@ -49,7 +49,7 @@ describe("addWall", () => {
   it("reuses a joint within EPS and records it as a dependency", () => {
     const first = ok(emptyDocument(), "op1", at(0, 0), at(6, 0));
     const { doc, patch } = ok(first.doc, "op2", at(6.0004, 0), at(6, 4));
-    expect(doc.walls["op2/w0"]).toEqual({ id: "op2/w0", a: "op1/j1", b: "op2/j0", thickness: 0.2, top: "ceiling", base: "floor", column: false });
+    expect(doc.walls["op2/w0"]).toEqual(wallRow("op2/w0", "op1/j1", "op2/j0"));
     expect(patch.dependencies).toEqual([{ table: "joints", id: "op1/j1" }]);
   });
 
@@ -71,9 +71,9 @@ describe("addWall", () => {
     const room = rectDoc(0, 0, 6, 4); // W1: J1(0,0) → J2(6,0)
     const { doc, patch } = ok(room, "d", at(3, 0), at(3, 2));
     expect(doc.joints["d/j0"]).toEqual({ id: "d/j0", x: 3, y: 0 });
-    expect(doc.walls.W1).toEqual({ id: "W1", a: "J1", b: "d/j0", thickness: 0.2, top: "ceiling", base: "floor", column: false });
-    expect(doc.walls["d/w1"]).toEqual({ id: "d/w1", a: "d/j0", b: "J2", thickness: 0.2, top: "ceiling", base: "floor", column: false });
-    expect(doc.walls["d/w0"]).toEqual({ id: "d/w0", a: "d/j0", b: "d/j1", thickness: 0.2, top: "ceiling", base: "floor", column: false });
+    expect(doc.walls.W1).toEqual(wallRow("W1", "J1", "d/j0"));
+    expect(doc.walls["d/w1"]).toEqual(wallRow("d/w1", "d/j0", "J2"));
+    expect(doc.walls["d/w0"]).toEqual(wallRow("d/w0", "d/j0", "d/j1"));
     expect(patch.dependencies).toEqual([
       { table: "joints", id: "J1" }, { table: "joints", id: "J2" }, { table: "walls", id: "W1" },
     ]);
@@ -82,10 +82,10 @@ describe("addWall", () => {
 
   it("splits both walls for the sample divider (3,0) → (3,4)", () => {
     const { doc, patch } = ok(rectDoc(0, 0, 6, 4), "d", at(3, 0), at(3, 4));
-    expect(doc.walls["d/w0"]).toEqual({ id: "d/w0", a: "d/j0", b: "d/j1", thickness: 0.2, top: "ceiling", base: "floor", column: false });
-    expect(doc.walls["d/w1"]).toEqual({ id: "d/w1", a: "d/j0", b: "J2", thickness: 0.2, top: "ceiling", base: "floor", column: false });   // from-side fragment of W1
-    expect(doc.walls.W3).toEqual({ id: "W3", a: "J3", b: "d/j1", thickness: 0.2, top: "ceiling", base: "floor", column: false });          // W3: J3(6,4) → J4(0,4)
-    expect(doc.walls["d/w2"]).toEqual({ id: "d/w2", a: "d/j1", b: "J4", thickness: 0.2, top: "ceiling", base: "floor", column: false });
+    expect(doc.walls["d/w0"]).toEqual(wallRow("d/w0", "d/j0", "d/j1"));
+    expect(doc.walls["d/w1"]).toEqual(wallRow("d/w1", "d/j0", "J2"));   // from-side fragment of W1
+    expect(doc.walls.W3).toEqual(wallRow("W3", "J3", "d/j1"));          // W3: J3(6,4) → J4(0,4)
+    expect(doc.walls["d/w2"]).toEqual(wallRow("d/w2", "d/j1", "J4"));
     // spec: collaboration: split walls and their endpoints.
     expect(patch.dependencies).toEqual([
       { table: "joints", id: "J1" }, { table: "joints", id: "J2" }, { table: "joints", id: "J3" }, { table: "joints", id: "J4" },
@@ -94,8 +94,8 @@ describe("addWall", () => {
     expect(patch.before).toEqual([
       { table: "joints", id: "d/j0", value: null },
       { table: "joints", id: "d/j1", value: null },
-      { table: "walls", id: "W1", value: { id: "W1", a: "J1", b: "J2", thickness: 0.2, top: "ceiling", base: "floor", column: false } },
-      { table: "walls", id: "W3", value: { id: "W3", a: "J3", b: "J4", thickness: 0.2, top: "ceiling", base: "floor", column: false } },
+      { table: "walls", id: "W1", value: wallRow("W1", "J1", "J2") },
+      { table: "walls", id: "W3", value: wallRow("W3", "J3", "J4") },
       { table: "walls", id: "d/w0", value: null },
       { table: "walls", id: "d/w1", value: null },
       { table: "walls", id: "d/w2", value: null },
@@ -151,7 +151,7 @@ describe("addWall", () => {
     // Splitting WB instead would make the new wall cross WA.
     const { doc: next } = ok(doc, "x", at(1, 0), at(5, 0));
     expect(next.joints["x/j0"]).toEqual({ id: "x/j0", x: 1 + off, y: 0 });
-    expect(next.walls.WA).toEqual({ id: "WA", a: "A1", b: "x/j0", thickness: 0.2, top: "ceiling", base: "floor", column: false });
+    expect(next.walls.WA).toEqual(wallRow("WA", "A1", "x/j0"));
     expect(next.walls.WB).toEqual(doc.walls.WB);
   });
 
@@ -164,7 +164,7 @@ describe("addWall", () => {
     const far = 1 + off + 1e-12;
     const { doc: next } = ok(wallTieDoc(1e-12), "x", at(1, 0), at(5, 0));
     expect(next.joints["x/j0"]).toEqual({ id: "x/j0", x: far, y: 0 });
-    expect(next.walls.WA).toEqual({ id: "WA", a: "A1", b: "x/j0", thickness: 0.2, top: "ceiling", base: "floor", column: false });
+    expect(next.walls.WA).toEqual(wallRow("WA", "A1", "x/j0"));
   });
 
   it("refuses an invalid operation ID and one longer than 120 characters", () => {

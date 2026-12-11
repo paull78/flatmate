@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { COLORS } from "@fm/editor";
 import { clickAt, drawRoomWithDivider } from "./support/canvas";
-import { canvasOf, drawSampleApartment, openProject } from "./support/app-driver";
+import { canvasOf, drawSampleApartment, openProject, frames } from "./support/app-driver";
 import { expectPixel } from "./support/pixels";
 import { SERVER } from "./support/server";
 
@@ -166,7 +166,7 @@ test("the 3D WGSL draws: depths in WebGPU's range, the nearer face, edges in the
     uniform.set([1, 0, 0, 0], at("row0"));
     uniform.set([0, 1, 0, 0], at("row1"));
     uniform.set([0, 0, 1, 0], at("row2"));
-    uniform.set([0, 0, 0, 1], at("row3")); // w = 1, as orthographic (camera3d step 02)
+    uniform.set([0, 0, 0, 1], at("row3")); // w = 1, as orthographic
     uniform.set([0, 1], at("depth"));
     const ubo = device.createBuffer({ size: uniform.byteLength, usage: 0x40 | 0x8 });
     device.queue.writeBuffer(ubo, 0, uniform);
@@ -234,7 +234,7 @@ test("the WebGPU plan matches WebGL's on the sample apartment (AC-02)", async ({
     await page.getByRole("button", { name: project, exact: true }).click({ timeout: 30_000 });
     await page.getByPlaceholder("Project name").waitFor({ state: "hidden" });
     await expect(page.locator('[data-action="renderer"]')).toHaveText(renderer === "webgpu" ? "WebGPU" : "WebGL");
-    await page.waitForTimeout(500);
+    await frames(page);
     shots.push(await page.getByTestId("canvas").screenshot());
     compare = page;
   }
@@ -264,7 +264,7 @@ test("a lost device falls back to WebGL2 on a fresh canvas, and stays there (AC-
   await expect(toggle).toHaveText("WebGL");
 });
 
-for (const renderer of ["webgpu", "webgl"] as const) test(`${renderer} redraws through resizes, height only and both (gate M2: the MSAA target follows the canvas)`, async ({ page }) => {
+for (const renderer of ["webgpu", "webgl"] as const) test(`${renderer} redraws through resizes, height only and both (the MSAA target follows the canvas)`, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`/?name=Alice&server=off&renderer=${renderer}`);
   await expect(page.locator('[data-action="renderer"]')).toHaveText(renderer === "webgpu" ? "WebGPU" : "WebGL"); // mounted: the kit and the font are in
@@ -276,7 +276,7 @@ for (const renderer of ["webgpu", "webgl"] as const) test(`${renderer} redraws t
   await expectPixel(page, canvasOf(page), WALL, COLORS.wall);
 });
 
-test("text draws on the overlay above the WebGPU canvas (gate M2)", async ({ page }) => {
+test("text draws on the overlay above the WebGPU canvas", async ({ page }) => {
   await page.goto("/?name=Alice&server=off&renderer=webgpu");
   await expect(page.locator('[data-action="renderer"]')).toHaveText("WebGPU");
   await drawRoomWithDivider(page, canvasOf(page));
@@ -284,7 +284,7 @@ test("text draws on the overlay above the WebGPU canvas (gate M2)", async ({ pag
   await clickAt(page, canvasOf(page), { x: 1.5, y: 2 }); // labels the left room: its tag is overlay text
   await page.keyboard.press("v");
   await page.mouse.move(5, 5);
-  await page.waitForTimeout(300);
+  await frames(page);
   const host = page.locator(".canvas-host");
   const withText = await host.screenshot();
   await page.addStyleTag({ content: '[data-testid="canvas"] { visibility: hidden !important; }' });
@@ -294,7 +294,7 @@ test("text draws on the overlay above the WebGPU canvas (gate M2)", async ({ pag
   expect(await differing(page, withText, withoutOverlay, 16)).toBeGreaterThan(0);
 });
 
-test("toggling keeps one WebGPU canvas, and ?perf names WebGPU's draw (gate M2)", async ({ page }) => {
+test("toggling keeps one WebGPU canvas, and ?perf names WebGPU's draw", async ({ page }) => {
   await page.goto("/?name=Alice&server=off&renderer=webgpu&perf");
   const toggle = page.locator('[data-action="renderer"]');
   for (let i = 0; i < 3; i++) {
@@ -309,7 +309,7 @@ test("toggling keeps one WebGPU canvas, and ?perf names WebGPU's draw (gate M2)"
   await expect(page.getByTestId("perf")).toContainText(/draw \(WebGPU, waits for the GPU\) \d/);
 });
 
-test("the device-loss hook exists only under ?perf (gate M2)", async ({ page }) => {
+test("the device-loss hook exists only under ?perf", async ({ page }) => {
   await page.goto("/?name=Alice&server=off&renderer=webgpu");
   await expect(page.locator('[data-action="renderer"]')).toHaveText("WebGPU");
   expect(await page.evaluate(() => Reflect.has(window, "__fmGpu"))).toBe(false);

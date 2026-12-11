@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 
-// Named areas in Claude's tools (areas step 04, AC-11): add_area and set_area run the domain's commands, delete takes an
+// Named areas in Claude's tools (AC-11): add_area and set_area run the domain's commands, delete takes an
 // area's id, get_drawing lists each area under its room with its m², refusals are the domain's words.
 
 const sessions: EditorSession[] = [];
@@ -13,10 +13,7 @@ afterEach(() => {
 });
 
 type Edited = DrawingSummary & { result: { area?: string } };
-function summary(r: Reply): Edited {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Edited => replyJson(r);
 
 /** Claude on a 6 × 4 open room labelled Great room (clear floor 0.1–5.9 × 0.1–3.9). */
 async function greatRoom(): Promise<DrawingTools> {

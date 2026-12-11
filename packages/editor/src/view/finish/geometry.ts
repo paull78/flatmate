@@ -1,7 +1,6 @@
-import { isMotifId, type Finish } from "@fm/domain";
+import { clipFloor, clipSegment, isMotifId, type Finish } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { colorChannels } from "../colors";
-import { clipFloor, clipSegment } from "./clip";
 import { clipShape } from "./clip-shape";
 import { MOTIF_DRAWINGS } from "./motifs";
 import { tilePattern } from "./tiling";

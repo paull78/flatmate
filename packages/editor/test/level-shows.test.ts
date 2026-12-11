@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, levelOf, rectangleRoom, type Command, type Document, type EntityRef } from "@fm/domain";
+import { emptyDocument, levelOf, rectangleRoom, type Command, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { guideBoxes } from "../src/snapping/guides";
 import { tagAt, tagLayout } from "../src/view/tags";
 import { flipObjectsLayer, warningsLayer } from "../src/view/objects-layer";
 import { floorView } from "../src/view/plan-view";
 import { planView } from "../src/levels";
-import type { LayerName, Primitive, Scene } from "../src/view/scene-types";
+import type { Primitive } from "../src/view/scene-types";
 import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { layer } from "./scene-readers";
+import { piece } from "./kit";
 
 // What the floor level shows and lets you select (spec "What a level shows and what you can click", shown.01, .02;
 // AC-01 to AC-03, AC-05, AC-06). A piece standing on a loft belongs to the loft: the floor doesn't draw it, hit it,
@@ -39,7 +41,6 @@ function studio(): Document {
 
 const TAG: Point = { x: 0.8, y: 2 };
 const LIFT_AT: Point = { x: 4, y: 3.6 };
-const piece = (id: string): EntityRef => ({ table: "placements", id });
 const atLoft = (shell: FakeShell): FakeShell => {
   shell.ui({ type: "setViewedLevel", deck: LOFT });
   return shell;
@@ -48,7 +49,6 @@ const atFloor = (shell: FakeShell): FakeShell => {
   shell.ui({ type: "setViewedLevel", deck: null });
   return shell;
 };
-const layer = (scene: Scene, name: LayerName): readonly Primitive[] => scene.layers.find((l) => l.name === name)?.primitives ?? [];
 const pointsOf = (p: Primitive): readonly Point[] =>
   p.kind === "polygon" ? p.points : p.kind === "segment" ? [p.a, p.b] : p.kind === "text" ? [p.at] : [p.center];
 /** The primitives wholly inside the box. */

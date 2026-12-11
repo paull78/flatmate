@@ -1,13 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Command } from "@fm/domain";
-import { Net, sharedRoom, type Client } from "./net";
+import { Net, sharedRoom, type Client, run, firstState } from "./net";
 
 // An `L` piece's arms with two editors and the real server (catalog.18, AC-02): one client changes the arms, in
 // Properties or with its sizes in one size command, and the other client's document has them. The shared room is
 // 6 × 4 m, inner faces at y 0.1 / 3.9; the corner desk stands against the top wall, x 2.2–3.8, y 2.7–3.9.
-
-const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
-const firstState = (c: Client): string => Object.values(c.shell.doc().states)[0]?.id ?? "";
 
 async function withDesk(net: Net): Promise<{ alice: Client; bob: Client; desk: string }> {
   const { alice, bob } = await sharedRoom(net);

@@ -1,10 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { clickAt, drawRectRoom } from "./support/canvas";
+import { canvasOf } from "./support/app-driver";
 
 // The colour picker (picker): a finish's Custom row is the browser's colour picker as a swatch beside the typed hex. A
 // pick commits once, when the picker closes: one edit, one undo step; typing a hex still works.
-
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 
 test("a floor's colour picked in the picker sets the finish once; one undo returns it; a typed hex still sets it", async ({ page }) => {
   await page.goto("/?name=Alice&server=off");

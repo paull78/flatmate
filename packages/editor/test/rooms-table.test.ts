@@ -15,6 +15,12 @@ function twoRooms(): Document {
   );
 }
 
+/** AC-05's 8 × 6 m box (inner 0.20–7.80, 0.20–5.80: 42.56 m²), "Attic" (L1), under the ceiling given (the default flat 2.50 without). */
+const attic = (...ceiling: Command[]): Document =>
+  withCommands(emptyDocument(), ...rectangleRoom({ x: 0.1, y: 0.1 }, 7.8, 5.8, "a"), ...ceiling, { type: "labelZone", id: "L1", at: { x: 4, y: 3 }, name: "Attic", finish: null });
+/** A gable at eave 0 and 45°, ridge 3.00 along x: the floor between y 1.50 and 4.50 is under at least 1.50 m. */
+const GABLE_0: Command = { type: "setCeiling", shape: "gable", falls: "-y", height: 0, pitch: 45 };
+
 describe("roomsTable", () => {
   it("rows are labelled rooms in name order, with size, clear area and no free floor where unfurnished", () => {
     const t = roomsTable(twoRooms(), "s0");
@@ -103,6 +109,20 @@ describe("roomsTable", () => {
       { type: "labelZone", id: "L2", at: { x: 5, y: 4 }, name: "Stairs", finish: null },
     );
     expect(roomsTable(doc, "s0").rows.map((r) => r.detail)).toEqual(["Planks", "2.80 × 2.80 m"]);
+  });
+
+  it("an attic room's detail line ends with its area above 1.50 m (AC-06)", () => {
+    const doc = attic(GABLE_0);
+    const t = roomsTable(doc, "s0");
+    expect(t.rows).toEqual([{ labelId: "L1", name: "Attic", detail: "7.60 × 5.60 m · 22.80 m² above 1.50 m", area: "42.56 m²", free: null }]);
+    expect(t.total).toBe("42.56 m²"); // the clear area only
+    const tiled = withCommands(doc, { type: "setFinish", id: "L1", finish: motifDefaults("mosaic") });
+    expect(roomsTable(tiled, "s0").rows[0]?.detail).toBe("7.60 × 5.60 m · Mosaic · 22.80 m² above 1.50 m");
+  });
+
+  it("a room with the ceiling at least 1.50 m everywhere keeps its detail (AC-06)", () => {
+    expect(roomsTable(attic(), "s0").rows[0]?.detail).toBe("7.60 × 5.60 m");
+    expect(roomsTable(twoRooms(), "s0").rows.map((r) => r.detail)).toEqual(["2.80 × 3.80 m", "2.80 × 3.80 m"]);
   });
 
   it("no labelled rooms: no rows and no total", () => {

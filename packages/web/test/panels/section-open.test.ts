@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rememberSection, sectionOpen, type SectionStore } from "../../src/panels/section-open";
 
-// Remembered sections (inherit step 06, AC-08): Shortcuts, Underlay, Trailer and Project start closed, the rest open; a
+// Remembered sections (AC-08): Shortcuts, Underlay, Trailer and Project start closed, the rest open; a
 // toggle is remembered; a blocked or broken storage falls back to the defaults.
 
 function memory(): SectionStore & { data: Map<string, string> } {
@@ -9,7 +9,7 @@ function memory(): SectionStore & { data: Map<string, string> } {
   return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
 }
 
-describe("remembered Properties sections (step 06)", () => {
+describe("remembered Properties sections", () => {
   it("start with the minor sections closed and the rest open", () => {
     const store = memory();
     for (const t of ["Shortcuts", "Underlay", "Trailer", "Project"]) expect(sectionOpen(t, store), t).toBe(false);

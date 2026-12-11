@@ -10,7 +10,7 @@ import { A, C, K, docOf, loops, withOpening } from "./helpers";
 /** The wall's chain at the floor level: these tests have no loft. */
 const floorChain = (doc: Document, wallId: string, moving?: Opening) => wallChain(doc, wallId, levelOf(doc, null), moving);
 
-// Characterization of the sites that read a wall's frame (tidy step 11, AC-15): their outputs on slanted walls, mixed
+// Characterization of the sites that read a wall's frame (AC-15): their outputs on slanted walls, mixed
 // thicknesses, a T divider, holes and a clockwise room, captured before the sites switched to `wallFrame` and
 // `faceExtent` and compared exactly (deep equality, −0 included), so a change in the arithmetic shows.
 
@@ -85,7 +85,7 @@ describe("faceExtent", () => {
   });
 });
 
-// Captured from the code before tidy step 11.
+// Captured before the sites switched to `wallFrame`.
 const GOLDEN = {
   bodies: {
     fix: {

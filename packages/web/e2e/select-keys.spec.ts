@@ -1,12 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { clickAt, drawRectRoom } from "./support/canvas";
 import { pickCard } from "./support/palette";
+import { canvasOf } from "./support/app-driver";
 
 // Every native dropdown gives stray keys back to the plan (snags.06, AC-01). The surroundings menu's own tests are in
 // surroundings.spec.ts; these are the size picker and Properties' dropdowns, which share its guard. A focused, closed
 // list is reached with focus(), as headless Chromium's popup ignores a pressed Escape (surroundings.29).
 
-const canvasOf = (page: Page): Locator => page.getByTestId("canvas");
 const focused = (el: Locator): Promise<boolean> => el.evaluate((node) => node === document.activeElement);
 
 /** A local 6 × 4 room with the Object tool armed on the bed, whose presets include Single and Super king. */

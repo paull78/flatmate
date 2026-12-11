@@ -2,28 +2,15 @@ import { describe, expect, it } from "vitest";
 import { columnOf } from "../src/column-checks";
 import { execute } from "../src/commands/execute";
 import type { Command, JointRef } from "../src/commands/types";
-import type { Document } from "../src/model";
 import { validateDocument } from "../src/validate";
-import { docOf, rectDoc } from "./helpers";
+import { docOf, rectDoc, refusal, run, placeColumn, wallRow } from "./helpers";
 
 // placeColumn and setColumn for a free column, and the lock on wall commands (pillars.18, .22, .30; AC-04, AC-19).
-
-const run = (doc: Document, cmd: Command): Document => {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-};
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
-type Place = Extract<Command, { type: "placeColumn" }>;
-const place = (opId: string, x: number, y: number, extra: Partial<Place> = {}): Place => ({ type: "placeColumn", opId, at: { x, y }, width: 0.3, depth: 0.3, ...extra });
 
 /** A 6 × 4 m room of 0.20 walls W1..W4 (W1 along y = 0). */
 const ROOM = rectDoc(0, 0, 6, 4);
 /** ROOM with a free 0.30 × 0.30 column c/w0 at (2, 1), joints c/j0 (1.85, 1) and c/j1 (2.15, 1). */
-const WITH_COLUMN = run(ROOM, place("c", 2, 1));
+const WITH_COLUMN = run(ROOM, placeColumn("c", 2, 1));
 const LOCKED = "Column c/w0 can't be edited as a wall; edit its position, width and depth";
 
 /** ROOM with W1 split around an in-line 0.30 × 0.30 column K (Ka at x 2.85, Kb at x 3.15) between W1a and W1b. */
@@ -37,7 +24,7 @@ describe("placeColumn, free", () => {
   it("at (2, 1) 0.30 × 0.30 adds one column row and two joints; columnOf reads back centre and size", () => {
     expect(Object.keys(WITH_COLUMN.walls).filter((id) => !(id in ROOM.walls))).toEqual(["c/w0"]);
     expect(Object.keys(WITH_COLUMN.joints).filter((id) => !(id in ROOM.joints)).sort()).toEqual(["c/j0", "c/j1"]);
-    expect(WITH_COLUMN.walls["c/w0"]).toEqual({ id: "c/w0", a: "c/j0", b: "c/j1", thickness: 0.3, top: "ceiling", base: "floor", column: true });
+    expect(WITH_COLUMN.walls["c/w0"]).toEqual(wallRow("c/w0", "c/j0", "c/j1", 0.3, true));
     expect(WITH_COLUMN.joints["c/j0"]).toEqual({ id: "c/j0", x: 1.85, y: 1 });
     expect(WITH_COLUMN.joints["c/j1"]).toEqual({ id: "c/j1", x: 2.15, y: 1 });
     expect(columnOf(WITH_COLUMN, "c/w0")).toMatchObject({ centre: { x: 2, y: 1 }, depth: 0.3, rotation: 0, line: null });
@@ -46,7 +33,7 @@ describe("placeColumn, free", () => {
   });
 
   it("a turned, off-grid column reads back its centre, width and rotation within 1e-9 (joints not rounded, pillars.30)", () => {
-    const doc = run(ROOM, place("t", 2.345, 1.234, { width: 0.5, depth: 0.25, rotation: 30 }));
+    const doc = run(ROOM, placeColumn("t", 2.345, 1.234, { width: 0.5, depth: 0.25, rotation: 30 }));
     const c = columnOf(doc, "t/w0");
     if (!c) throw new Error("no column");
     expect(Math.abs(c.width - 0.5)).toBeLessThan(1e-9);
@@ -60,29 +47,29 @@ describe("placeColumn, free", () => {
   });
 
   it("width 2.01 or depth 0.09 is refused naming the range (AC-04)", () => {
-    expect(refusal(ROOM, place("w", 3, 2, { width: 2.01 }))).toContain("0.10–2.00");
-    expect(refusal(ROOM, place("w", 3, 2, { depth: 0.09 }))).toContain("0.10–2.00");
-    expect(refusal(ROOM, place("w", 3, 2, { width: 2, depth: 0.1 }))).toBe("accepted");
+    expect(refusal(ROOM, placeColumn("w", 3, 2, { width: 2.01 }))).toContain("0.10–2.00");
+    expect(refusal(ROOM, placeColumn("w", 3, 2, { depth: 0.09 }))).toContain("0.10–2.00");
+    expect(refusal(ROOM, placeColumn("w", 3, 2, { width: 2, depth: 0.1 }))).toBe("accepted");
   });
 
   it("outside every room is refused", () => {
-    expect(refusal(ROOM, place("o", 8, 2))).toBe("A column stands inside a room");
-    expect(refusal(docOf({}), place("o", 0, 0))).toBe("A column stands inside a room");
+    expect(refusal(ROOM, placeColumn("o", 8, 2))).toBe("A column stands inside a room");
+    expect(refusal(docOf({}), placeColumn("o", 0, 0))).toBe("A column stands inside a room");
   });
 
   it("a body touching a wall's body is refused naming the wall", () => {
-    const message = refusal(ROOM, place("b", 3, 0.2));
+    const message = refusal(ROOM, placeColumn("b", 3, 0.2));
     expect(message).toContain("Column b/w0");
     expect(message).toContain("W1");
   });
 
   it("refuses a bad, long or used operation ID and a non-finite size or position", () => {
-    expect(refusal(ROOM, place("bad id", 2, 1))).toBe("Invalid operation ID");
-    expect(refusal(ROOM, place("a".repeat(121), 2, 1))).toBe("Invalid operation ID");
-    expect(refusal(WITH_COLUMN, place("c", 4, 2))).toBe("Operation ID already used");
-    expect(refusal(ROOM, place("n", Number.NaN, 1))).toBe("Invalid position");
-    expect(refusal(ROOM, place("n", 2, 1, { width: Number.POSITIVE_INFINITY }))).toBe("Invalid size");
-    expect(refusal(ROOM, place("n", 2, 1, { rotation: Number.NaN }))).toBe("Invalid rotation");
+    expect(refusal(ROOM, placeColumn("bad id", 2, 1))).toBe("Invalid operation ID");
+    expect(refusal(ROOM, placeColumn("a".repeat(121), 2, 1))).toBe("Invalid operation ID");
+    expect(refusal(WITH_COLUMN, placeColumn("c", 4, 2))).toBe("Operation ID already used");
+    expect(refusal(ROOM, placeColumn("n", Number.NaN, 1))).toBe("Invalid position");
+    expect(refusal(ROOM, placeColumn("n", 2, 1, { width: Number.POSITIVE_INFINITY }))).toBe("Invalid size");
+    expect(refusal(ROOM, placeColumn("n", 2, 1, { rotation: Number.NaN }))).toBe("Invalid rotation");
   });
 });
 
@@ -180,7 +167,7 @@ describe("execute: IDs in the column commands", () => {
     for (const wallId of ["constructor", "__proto__", "has space"]) {
       expect(execute(WITH_COLUMN, { type: "setColumn", wallId, depth: 0.3 })).toMatchObject({ ok: false, error: { kind: "invalidInput", message: "Invalid ID" } });
     }
-    expect(execute(ROOM, place("__proto__ x", 2, 1))).toMatchObject({ ok: false, error: { kind: "invalidInput", message: "Invalid operation ID" } });
+    expect(execute(ROOM, placeColumn("__proto__ x", 2, 1))).toMatchObject({ ok: false, error: { kind: "invalidInput", message: "Invalid operation ID" } });
   });
 });
 

@@ -7,7 +7,8 @@ import type { UnderlayImport } from "../src/ports/events";
 import { UNDERLAY_REFUSALS } from "../src/underlay";
 import { clearRoomDoc, roomDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
-import { FakeHost, FakeShell } from "./fake-shell";
+import { FakeShell } from "./fake-shell";
+import { datedHost } from "./kit";
 
 // The studio's logo on paper (sheetset.18, .21; AC-13): in the column's top box and on the cover, as a page image, the
 // same bytes on every page of the file. A wide and a tall picture, so a swapped width and height shows.
@@ -19,12 +20,7 @@ const coverSheet: Command = { type: "addSheet", opId: "c", after: null, kind: "c
 const reportSheet: Command = { type: "addSheet", opId: "r", after: null, kind: "report", title: "Report", drawings: [], text: "Words ".repeat(3000) };
 const compareSheet: Command[] = [{ type: "addState", opId: "n", name: "Night" }, { type: "addSheet", opId: "co", after: null, kind: "compare", title: "Compare", drawings: [{ layout: "s0", deck: null }, { layout: "n/s0", deck: null }] }];
 
-function host(): FakeHost {
-  const h = new FakeHost();
-  h.today = () => "2026-10-13";
-  return h;
-}
-const pages = (doc: Document, paper: PaperName = "A4"): SheetPage[] => sheetPages(doc, { projectName: "Flat", paper, scale: 50, host: host(), finishes: true }).pages;
+const pages = (doc: Document, paper: PaperName = "A4"): SheetPage[] => sheetPages(doc, { projectName: "Flat", paper, scale: 50, host: datedHost(), finishes: true }).pages;
 const first = (doc: Document, paper: PaperName = "A4"): SheetPage => {
   const [page] = pages(doc, paper);
   if (!page) throw new Error("no page");
@@ -100,7 +96,7 @@ describe("it sits in the column's top box, and the column's stacks make room", (
 
   it("a logo can tip a full column into dropping its rooms table, and the status says so", () => {
     const wide = withCommands(clearRoomDoc(12, 4, "wide"), { type: "labelZone", id: "L", at: { x: 1, y: 1 }, name: "Room", finish: null }); // landscape, so the column is its shortest
-    const opts = { projectName: "A project name long enough to wrap ".repeat(3), paper: "A4" as const, scale: 50, host: host(), finishes: true };
+    const opts = { projectName: "A project name long enough to wrap ".repeat(3), paper: "A4" as const, scale: 50, host: datedHost(), finishes: true };
     const filled = (count: number): Document => withCommands(wide, ...[...PROJECT_FIELDS, ...STUDIO_FIELDS].slice(0, count).map((f): Command => ({ type: "setProjectField", key: f.key, value: "Field value long enough to wrap ".repeat(20).slice(0, f.maxLength) })));
     const counts = Array.from({ length: PROJECT_FIELDS.length + STUDIO_FIELDS.length + 1 }, (_, i) => i);
     const tipped = counts.find((n) => !sheetSet(filled(n), opts).columnFull && sheetSet(withCommands(filled(n), set(300, 300)), opts).columnFull);
@@ -169,7 +165,7 @@ describe("on the cover too", () => {
 describe("kept pages and what doesn't read it", () => {
   it("a document's pages stay one object, and a new logo draws new ones", () => {
     const doc = withCommands(roomDoc(), set());
-    const opts = { projectName: "Flat", paper: "A4" as const, scale: 50, host: host(), finishes: true };
+    const opts = { projectName: "Flat", paper: "A4" as const, scale: 50, host: datedHost(), finishes: true };
     const [sheet] = sheetsOf(doc);
     if (!sheet) throw new Error("no sheet");
     const kept = pagesOf(doc, sheet, sheetSet(doc, opts));

@@ -52,3 +52,29 @@ export function keptSpan(axes: WallAxes, o: Opening3d): { lo: number; hi: number
   const [s0, s1] = [axes.sOf(o.start), axes.sOf(o.end)];
   return { lo: Math.max(axes.c0, Math.min(s0, s1)), hi: Math.min(axes.c1, Math.max(s0, s1)) };
 }
+
+/** A point of a To ceiling window's top line: `s` along the wall, `z` absolute. */
+export type HeadPoint = { s: number; z: number };
+
+/**
+ * A To ceiling window's top (gablewin.15) as (s, z) along the wall, sorted by s and kept to `lo`–`hi`, its ends found on
+ * the line where the kept span cuts it; null for a level top. The wall's faces and the frame read the same line.
+ */
+export function keptHead(axes: WallAxes, o: Opening3d, lo: number, hi: number): HeadPoint[] | null {
+  if (!o.head || o.head.length < 2) return null;
+  const line = o.head.map((p) => ({ s: axes.sOf(p), z: p.z })).sort((a, b) => a.s - b.s);
+  const inside = line.filter((p) => p.s > lo + EPS && p.s < hi - EPS);
+  return [{ s: lo, z: headAt(line, lo) }, ...inside, { s: hi, z: headAt(line, hi) }];
+}
+
+/** The top line's height at `s`, by linear interpolation, held level past its ends. */
+export function headAt(line: readonly HeadPoint[], s: number): number {
+  const first = line[0];
+  const last = line[line.length - 1];
+  if (!first || !last) return 0;
+  if (s <= first.s) return first.z;
+  if (s >= last.s) return last.z;
+  const i = line.findIndex((p) => p.s >= s);
+  const [a, b] = [line[i - 1] ?? first, line[i] ?? last];
+  return b.s - a.s < EPS ? b.z : a.z + ((b.z - a.z) * (s - a.s)) / (b.s - a.s);
+}

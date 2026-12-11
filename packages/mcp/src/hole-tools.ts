@@ -1,6 +1,6 @@
 import { holeView, type Command } from "@fm/domain";
 import { NO_DRAWING } from "./session";
-import { allCreatedIn, fail, type ToolKit } from "./tool-kit";
+import { allCreatedIn, fail, missingId, type ToolKit } from "./tool-kit";
 import { guardPatch } from "./shell-tools";
 import type { DrawingTools } from "./tool-types";
 
@@ -13,6 +13,10 @@ type HoleTools = Pick<DrawingTools, "addHole" | "setHole">;
 export function holeTools({ session, edit }: ToolKit): HoleTools {
   return {
     async addHole({ deck, centre, width, depth, guard }) {
+      const doc = session.drawing();
+      if (doc === null) return fail(NO_DRAWING);
+      const missing = missingId(doc, { decks: [deck] });
+      if (missing) return fail(missing);
       const command: Command = { type: "addDeckHole", opId: session.newId(), deck, at: centre, w: width, d: depth, ...(guard === undefined ? {} : { guard: guardPatch(guard) }) };
       return edit(command, () => centre, (patch) => {
         const [hole] = allCreatedIn(patch, "deckHoles");

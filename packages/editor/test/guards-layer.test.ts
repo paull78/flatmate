@@ -21,7 +21,7 @@ const platform: Command = { type: "addDeck", opId: "p", preset: "platform", at: 
 describe("a Railing on the plan", () => {
   it("is a thin line along its run, with post marks at its ends and about every metre", () => {
     const doc = cabinDoc();
-    const ps = guardPrimitives(doc, atLoft(doc), CANVAS_STYLE);
+    const ps = guardPrimitives(doc, atLoft(doc), CANVAS_STYLE, null);
     const [line] = segments(ps);
     expect(segments(ps)).toHaveLength(1);
     expect([line?.a.x, line?.a.y, line?.b.y]).toEqual([expect.closeTo(2.1, 6), expect.closeTo(0.1, 6), expect.closeTo(2.9, 6)]);
@@ -35,10 +35,10 @@ describe("a Railing on the plan", () => {
 describe("a Glass guard on the plan", () => {
   it("is a thin line with no posts, blue on the canvas and ink on paper", () => {
     const doc = withCommands(cabinDoc(), glass);
-    const canvas = guardPrimitives(doc, atLoft(doc), CANVAS_STYLE);
+    const canvas = guardPrimitives(doc, atLoft(doc), CANVAS_STYLE, null);
     expect(discs(canvas)).toEqual([]);
     expect(segments(canvas)[0]?.color).toBe(CANVAS_STYLE.openingGlass);
-    const paper = guardPrimitives(doc, atLoft(doc), PRESENTATION_STYLE);
+    const paper = guardPrimitives(doc, atLoft(doc), PRESENTATION_STYLE, null);
     expect(segments(paper)[0]?.color).toBe(PRESENTATION_STYLE.openingGlass);
     expect(PRESENTATION_STYLE.openingGlass).toBe(PRESENTATION_STYLE.openingLine);
   });
@@ -47,14 +47,14 @@ describe("a Glass guard on the plan", () => {
 describe("which level draws it", () => {
   it("a loft's rail doesn't draw at the floor, and does at the loft", () => {
     const doc = cabinDoc();
-    expect(guardPrimitives(doc, atFloor(doc), CANVAS_STYLE)).toEqual([]);
-    expect(guardPrimitives(doc, atLoft(doc), CANVAS_STYLE).length).toBeGreaterThan(0);
+    expect(guardPrimitives(doc, atFloor(doc), CANVAS_STYLE, null)).toEqual([]);
+    expect(guardPrimitives(doc, atLoft(doc), CANVAS_STYLE, null).length).toBeGreaterThan(0);
   });
 
   it("a railed platform's draws at the floor, and not at the loft", () => {
     const doc = withCommands(cabinDoc(), { type: "setDeck", deckId: LOFT, guard: "none" }, platform);
-    expect(guardPrimitives(doc, atFloor(doc), CANVAS_STYLE).length).toBeGreaterThan(0);
-    expect(guardPrimitives(doc, atLoft(doc), CANVAS_STYLE)).toEqual([]);
+    expect(guardPrimitives(doc, atFloor(doc), CANVAS_STYLE, null).length).toBeGreaterThan(0);
+    expect(guardPrimitives(doc, atLoft(doc), CANVAS_STYLE, null)).toEqual([]);
   });
 
   it("the scene's and the picture's layers carry it, at the level in view", () => {
@@ -69,13 +69,13 @@ describe("which level draws it", () => {
 describe("None and the styles", () => {
   it("None draws nothing", () => {
     const doc = withCommands(cabinDoc(), { type: "setDeck", deckId: LOFT, guard: "none" });
-    expect(guardPrimitives(doc, atLoft(doc), CANVAS_STYLE)).toEqual([]);
+    expect(guardPrimitives(doc, atLoft(doc), CANVAS_STYLE, null)).toEqual([]);
   });
 
   it("paper and look use their own widths and inks", () => {
     const doc = cabinDoc();
-    expect(segments(guardPrimitives(doc, atLoft(doc), PRESENTATION_STYLE))[0]?.width).toEqual({ px: PRESENTATION_STYLE.guard.line });
-    expect(segments(guardPrimitives(doc, atLoft(doc), LOOK_STYLE))[0]?.color).toBe(LOOK_STYLE.guard.ink);
+    expect(segments(guardPrimitives(doc, atLoft(doc), PRESENTATION_STYLE, null))[0]?.width).toEqual({ px: PRESENTATION_STYLE.guard.line });
+    expect(segments(guardPrimitives(doc, atLoft(doc), LOOK_STYLE, null))[0]?.color).toBe(LOOK_STYLE.guard.ink);
   });
 });
 

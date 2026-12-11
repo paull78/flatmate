@@ -21,7 +21,7 @@ function shell(): FakeShell {
 
 describe("unchanged layers keep their array (spec: editor, P3)", () => {
   it("draws zone tags in their own layer, just before annotations", () => {
-    expect([...LAYER_ORDER]).toEqual(["grid", "ghosts", "finishes", "zoneFills", "deckFloors", "decks", "objects", "overheads", "warnings", "walls", "openings", "deckLabels", "tags", "dimensions", "marks", "annotations", "overlays", "presence"]);
+    expect([...LAYER_ORDER]).toEqual(["grid", "ghosts", "finishes", "zoneFills", "deckFloors", "decks", "objects", "overheads", "warnings", "walls", "openings", "headroom", "deckLabels", "tags", "dimensions", "marks", "annotations", "overlays", "presence"]);
     const scene = shell().scene();
     expect(texts(scene, "tags")).toEqual(["Room 1", "2.80 × 3.80 m", "10.64 m²", "Room 2", "2.80 × 3.80 m", "10.64 m²"]);
     expect(texts(scene, "annotations")).toEqual([]);

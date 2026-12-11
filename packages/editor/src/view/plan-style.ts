@@ -50,6 +50,9 @@ export type PlanStyle = {
   // `aboveDash` and the decks', and the size of the pitch's text and of "Ridge"; a roof window's inner line, the frame's
   // inner edge, thinner than its dashed outline (roofwin.13).
   roof: { ink: Color; line: number; dash: Dash; textSize: number; paneLine: number };
+  // The 1.50 and 2.00 m headroom lines under a sloped roof (attic.10, .11), at every level: their ink, width and the size
+  // of their "1.50" and "2.00", and a dash for each height, apart from each other and from every other dash.
+  headroom: { ink: Color; line: number; textSize: number; dash: { 1.5: Dash; 2: Dash } };
   // A deck's guards (spec "Guards"): a Railing's ink, the line's width, and its posts' radius.
   guard: { ink: Color; line: number; post: number };
   // At an upper level (levels.04): a wall or deck whose top is at or below the level, an unfilled hairline outline.
@@ -102,6 +105,7 @@ export const CANVAS_STYLE: PlanStyle = {
   projectionWidth: 1.25,
   guard: { ink: COLORS.ink, line: 1.25, post: 2 },
   roof: { ink: COLORS.deckEdge, line: 1, dash: [16, 4], textSize: 11, paneLine: 0.6 },
+  headroom: { ink: COLORS.deckEdge, line: 1, textSize: 11, dash: { 1.5: [2, 3], 2: [4, 4] } },
   deck: { tint: COLORS.deck, line: { color: COLORS.deckEdge, width: 1 }, cutLine: 2, dash: [6, 4], label: { size: TAG_SIZE, color: COLORS.textMuted } },
   ghost: { line: COLORS.belowLevel, width: 1 },
   mark: { ink: COLORS.sectionMark, selected: COLORS.wallSelected, line: 1, dash: [10, 4], end: 14, thick: 3, stem: 14, stemWidth: 1.25, head: 8, headHalf: 4.5, textSize: 14, textGap: 10 },
@@ -146,6 +150,7 @@ export const PRESENTATION_STYLE: PlanStyle = {
   projectionWidth: 0.25,
   guard: { ink: INK, line: 0.25, post: 0.4 },
   roof: { ink: INK, line: 0.18, dash: [3.2, 0.8], textSize: 2.2, paneLine: 0.1 },
+  headroom: { ink: INK, line: 0.18, textSize: 2.2, dash: { 1.5: [0.4, 0.6], 2: [0.8, 0.8] } },
   deck: { tint: "#efe9df", line: { color: INK, width: 0.18 }, cutLine: 0.35, dash: [1.2, 0.8], label: { size: 2.5, color: ACCENT } },
   ghost: { line: "#bdbdbd", width: 0.13 },
   mark: { ink: ACCENT, selected: ACCENT, line: 0.18, dash: [3, 1], end: 3.5, thick: 0.5, stem: 3, stemWidth: 0.25, head: 1.8, headHalf: 1, textSize: 3.5, textGap: 3 },
@@ -209,6 +214,7 @@ export const LOOK_STYLE: PlanStyle = {
   projectionWidth: 1.5,
   guard: { ink: LOOK_INK, line: 1.5, post: 2.5 },
   roof: { ink: LOOK_INK, line: 1.5, dash: [16, 4], textSize: LOOK_TEXT, paneLine: 0.9 },
+  headroom: { ink: LOOK_INK, line: 1.5, textSize: LOOK_TEXT, dash: { 1.5: [2, 3], 2: [4, 4] } },
   // A faint ink fill, so the underlay still shows through a deck.
   deck: { tint: `${LOOK_INK}1a`, line: { color: LOOK_INK, width: 1.5 }, cutLine: 2.5, dash: [6, 4], label: { size: LOOK_TEXT, color: LOOK_INK } },
   ghost: { line: `${LOOK_INK}55`, width: 1 }, // unused: look draws the floor level only (levels.17)

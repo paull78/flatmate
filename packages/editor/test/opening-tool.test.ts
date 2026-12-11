@@ -1,32 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, rectangleRoom, type Document } from "@fm/domain";
+import { emptyDocument, rectangleRoom } from "@fm/domain";
 import { COLORS } from "../src/view/colors";
-import type { LayerName, Primitive } from "../src/view/scene-types";
 import { openingReason } from "../src/tools/opening-tool";
 import { roomDoc, wallBetween, wallDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { shellLayer } from "./scene-readers";
+import { south } from "./kit";
 
 // roomDoc's bottom wall runs from (0, 0) to (6, 0): its left side is the room (y > 0).
-const bottom = (doc: Document): string => wallBetween(doc, { x: 0, y: 0 }, { x: 6, y: 0 });
 const openings = (shell: FakeShell) => Object.values(shell.doc().openings);
-const layer = (shell: FakeShell, name: LayerName): readonly Primitive[] => shell.scene().layers.find((l) => l.name === name)?.primitives ?? [];
 
 describe("the Opening tool (spec: openings)", () => {
   it("D then a click on a wall adds a 0.80 swing door centred at the click, opening to the pointer's side; the tool stays armed with the same kind (AC-17)", () => {
     const shell = FakeShell.withDocument(roomDoc());
-    const areasBefore = layer(shell, "tags").flatMap((p) => (p.kind === "text" ? [p.text] : []));
+    const areasBefore = shellLayer(shell, "tags").flatMap((p) => (p.kind === "text" ? [p.text] : []));
     shell.key("d");
     expect(shell.view().activeTool).toBe("opening");
     expect(shell.view().openingKind).toBe("swing");
     shell.click({ x: 3, y: 0.05 });
     expect(openings(shell)).toEqual([
-      expect.objectContaining({ wall: bottom(shell.doc()), kind: "swing", offset: 2.6, width: 0.8, side: "left", hinge: "a", glazed: false }),
+      expect.objectContaining({ wall: south(shell.doc()), kind: "swing", offset: 2.6, width: 0.8, side: "left", hinge: "a", glazed: false }),
     ]);
     expect(shell.view().activeTool).toBe("opening");
     expect(shell.view().openingKind).toBe("swing");
     shell.click({ x: 1, y: -0.05 }); // the outside of the same wall: opens outwards
     expect(openings(shell).map((o) => [o.offset, o.side])).toEqual(expect.arrayContaining([[0.6, "right"]]));
-    expect(layer(shell, "tags").flatMap((p) => (p.kind === "text" ? [p.text] : []))).toEqual(areasBefore); // rooms and areas unchanged
+    expect(shellLayer(shell, "tags").flatMap((p) => (p.kind === "text" ? [p.text] : []))).toEqual(areasBefore); // rooms and areas unchanged
     shell.key("Escape");
     expect(shell.view().activeTool).toBe("select");
   });
@@ -38,11 +37,11 @@ describe("the Opening tool (spec: openings)", () => {
     expect(shell.view().openingKind).toBe("window");
     shell.click({ x: 3, y: 0.05 });
     expect(openings(shell)).toEqual([expect.objectContaining({ kind: "window", offset: 2.5, width: 1 })]);
-    expect(layer(shell, "warnings")).toEqual([]);
+    expect(shellLayer(shell, "warnings")).toEqual([]);
   });
 
   it("a click on a wall span already holding a door toasts the I12 refusal", () => {
-    const doc = withCommands(roomDoc(), { type: "addOpening", opId: "d", wall: bottom(roomDoc()), kind: "swing", offset: 2.6 });
+    const doc = withCommands(roomDoc(), { type: "addOpening", opId: "d", wall: south(roomDoc()), kind: "swing", offset: 2.6 });
     const shell = FakeShell.withDocument(doc);
     shell.key("d");
     shell.click({ x: 3.2, y: 0.05 });
@@ -51,20 +50,20 @@ describe("the Opening tool (spec: openings)", () => {
   });
 
   it("hovering a wall previews the opening at the pointer's projection; red where it would not fit", () => {
-    const doc = withCommands(roomDoc(), { type: "addOpening", opId: "d", wall: bottom(roomDoc()), kind: "swing", offset: 2.6 });
+    const doc = withCommands(roomDoc(), { type: "addOpening", opId: "d", wall: south(roomDoc()), kind: "swing", offset: 2.6 });
     const shell = FakeShell.withDocument(doc);
     shell.key("d");
     shell.moveTo({ x: 1, y: 0.05 });
     const t = shell.state.tool;
     expect(t.name === "opening" ? t.state.preview : null).toMatchObject({ ok: true, opening: { offset: 0.6, side: "left" } });
-    expect(layer(shell, "overlays").length).toBeGreaterThan(0);
+    expect(shellLayer(shell, "overlays").length).toBeGreaterThan(0);
     shell.moveTo({ x: 3.2, y: 0.05 });
     const u = shell.state.tool;
     expect(u.name === "opening" ? u.state.preview?.ok : null).toBe(false);
     shell.moveTo({ x: 3, y: 2 }); // off every wall
     const v = shell.state.tool;
     expect(v.name === "opening" ? v.state.preview : undefined).toBeNull();
-    expect(layer(shell, "overlays")).toEqual([]);
+    expect(shellLayer(shell, "overlays")).toEqual([]);
   });
 
   it("hovering with a window at 2.00 and the door preview at 0.60 draws 0.50, 0.80, 0.60, 1.00, 0.90 and no total (AC-18)", () => {
@@ -75,7 +74,7 @@ describe("the Opening tool (spec: openings)", () => {
     shell.moveTo({ x: 5.95, y: 1 }); // the 0.80 door centred at 1.00 starts at 0.60
     const t = shell.state.tool;
     expect(t.name === "opening" ? t.state.preview : null).toMatchObject({ ok: true, opening: { wall: right, offset: 0.6 } });
-    const texts = () => layer(shell, "annotations").flatMap((p) => (p.kind === "text" && p.color === COLORS.helper ? [p.text] : []));
+    const texts = () => shellLayer(shell, "annotations").flatMap((p) => (p.kind === "text" && p.color === COLORS.helper ? [p.text] : []));
     expect(texts()).toEqual(["0.50", "0.80", "0.60", "1.00", "0.90"]);
     shell.moveTo({ x: 5.95, y: 2.2 }); // over the window: red, and the chain stays
     const u = shell.state.tool;
@@ -93,7 +92,7 @@ describe("the Opening tool (spec: openings)", () => {
     shell.moveTo({ x: 5.95, y: 3 }); // the 0.80 door centred 1.00 from a starts at 0.60
     const t = shell.state.tool;
     expect(t.name === "opening" ? t.state.preview : null).toMatchObject({ ok: true, opening: { wall: right, offset: 0.6 } });
-    const texts = layer(shell, "annotations").flatMap((p) => (p.kind === "text" && p.color === COLORS.helper ? [p] : []));
+    const texts = shellLayer(shell, "annotations").flatMap((p) => (p.kind === "text" && p.color === COLORS.helper ? [p] : []));
     expect(texts.map((p) => p.text)).toEqual(["0.50", "0.80", "0.60", "1.00", "0.90"]);
     for (const p of texts) expect(p.at.x).toBeCloseTo(6 - 0.1 - 18 / 80, 9);
   });
@@ -102,11 +101,11 @@ describe("the Opening tool (spec: openings)", () => {
     const shell = FakeShell.withDocument(roomDoc());
     shell.key("d");
     shell.moveTo({ x: 1, y: 0.05 });
-    expect(layer(shell, "overlays").length).toBeGreaterThan(0);
+    expect(shellLayer(shell, "overlays").length).toBeGreaterThan(0);
     shell.send({ type: "pointerLeave" });
     const t = shell.state.tool;
     expect(t.name === "opening" ? t.state.preview : undefined).toBeNull();
-    expect(layer(shell, "overlays")).toEqual([]);
+    expect(shellLayer(shell, "overlays")).toEqual([]);
     expect(shell.state.pointer).toBeNull();
   });
 });

@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { PLAIN_WHITE, execute, motifDefaults, motifsFor, sidesOf, unwrap, wallSideRooms, type Command, type Document } from "@fm/domain";
+import { PLAIN_WHITE, execute, motifDefaults, motifsFor, sidesOf, wallSideRooms, type Command, type Document } from "@fm/domain";
 import { wallFieldCommand, wallFields } from "../../src/properties/wall";
 import { refusalText } from "../../src/toast-text";
 import type { Field } from "../../src/view/view-model-types";
-import { LOFT_WALL, labelledDoc, loftWallDoc } from "../builders";
+import { LOFT_WALL, labelledDoc, loftWallDoc, withCommands } from "../builders";
 import { FakeShell } from "../fake-shell";
+import { navy } from "../kit";
 
-// A wall's sides in Properties (surfaces step 04, inherit step 05, AC-04, AC-05): one section per side, named by what it
+// A wall's sides in Properties (AC-04, AC-05): one section per side, named by what it
 // faces. An inherited side shows what it shows, where from, and Customize; a custom side shows Custom with Reset, and
 // its Finish and Lower rows, which edit that side only.
 
-const ok = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const wallSides = (doc: Document, wall: string) => { const w = doc.walls[wall]; return w ? sidesOf(w) : undefined; };
 const fieldsOf = (doc: Document, wall: string): Field[] => {
   const p = wallFields(doc, wall);
@@ -28,12 +28,11 @@ function wallAt(doc: Document, p: { x: number; y: number }, q: { x: number; y: n
 }
 
 // labelledDoc: a 6 × 4 room divided at x = 3 into "Room 1" (left, L1) and "Room 2" (right, L2).
-const named = (): Document => ok(labelledDoc(), { type: "renameZone", id: "L1", name: "Bath" }, { type: "renameZone", id: "L2", name: "Hall" });
+const named = (): Document => withCommands(labelledDoc(), { type: "renameZone", id: "L1", name: "Bath" }, { type: "renameZone", id: "L2", name: "Hall" });
 const sage = { ...motifDefaults("plain"), colour: "#a8b59a" };
-const navy = { ...motifDefaults("plain"), colour: "#2f3e57" };
 const subway = motifDefaults("subwayTiles");
 
-describe("a wall's sides in Properties (surfaces step 04)", () => {
+describe("a wall's sides in Properties", () => {
   it("a shell wall of the Bath reads Bath side and Outside, left side first", () => {
     const doc = named();
     const west = wallAt(doc, { x: 0, y: 0 }, { x: 0, y: 4 });
@@ -50,17 +49,17 @@ describe("a wall's sides in Properties (surfaces step 04)", () => {
   });
 
   it("a free wall standing in a room reads Left side and Right side (inherit.05)", () => {
-    const doc = ok(named(), { type: "addWall", opId: "free", from: { at: { x: 4, y: 1.5 } }, to: { at: { x: 5, y: 1.5 } } });
+    const doc = withCommands(named(), { type: "addWall", opId: "free", from: { at: { x: 4, y: 1.5 } }, to: { at: { x: 5, y: 1.5 } } });
     expect(sections(doc, wallAt(doc, { x: 4, y: 1.5 }, { x: 5, y: 1.5 }))).toEqual(["Left side", "Right side"]);
   });
 
   it("an unlabelled room's side is Room side", () => {
-    const doc = ok(named(), { type: "deleteEntities", ids: [{ table: "zoneLabels", id: "L1" }] });
+    const doc = withCommands(named(), { type: "deleteEntities", ids: [{ table: "zoneLabels", id: "L1" }] });
     expect([...sections(doc, wallAt(doc, { x: 3, y: 0 }, { x: 3, y: 4 }))].sort()).toEqual(["Hall side", "Room side"]);
   });
 });
 
-describe("an inherited side (inherit step 05, AC-05)", () => {
+describe("an inherited side (AC-05)", () => {
   const partition = (doc: Document) => wallAt(doc, { x: 3, y: 0 }, { x: 3, y: 4 });
   /** The partition's side facing the Bath (L1, x < 3). */
   const bathSide = (doc: Document): "left" | "right" => {
@@ -69,7 +68,7 @@ describe("an inherited side (inherit step 05, AC-05)", () => {
   };
 
   it("shows its room's walls default and band, read-only, where they come from, and Customize", () => {
-    const doc = ok(named(),
+    const doc = withCommands(named(),
       { type: "setRoomWallFinishes", labelId: "L1", part: "finish", finish: sage },
       { type: "setRoomWallFinishes", labelId: "L1", part: "lower", finish: subway, height: 1.2 });
     const wall = partition(doc), side = bathSide(doc);
@@ -91,18 +90,18 @@ describe("an inherited side (inherit step 05, AC-05)", () => {
   });
 
   it("Customize sends setWallSide with what the side shows; Plain White when it shows nothing (inherit.02, .04)", () => {
-    const doc = ok(named(), { type: "setRoomWallFinishes", labelId: "L1", part: "lower", finish: subway, height: 1.2 });
+    const doc = withCommands(named(), { type: "setRoomWallFinishes", labelId: "L1", part: "lower", finish: subway, height: 1.2 });
     const wall = partition(doc), side = bathSide(doc);
     expect(wallFieldCommand(doc, wall, `${side}.customize`, "")).toEqual({ type: "setWallSide", wallId: wall, side, finish: PLAIN_WHITE, lower: subway, height: 1.2 });
-    const painted = ok(named(), { type: "setRoomWallFinishes", labelId: "L1", part: "finish", finish: sage });
+    const painted = withCommands(named(), { type: "setRoomWallFinishes", labelId: "L1", part: "finish", finish: sage });
     expect(wallFieldCommand(painted, wall, `${side}.customize`, "")).toEqual({ type: "setWallSide", wallId: wall, side, finish: sage, lower: null });
   });
 });
 
-describe("a custom side (inherit step 05, AC-04)", () => {
+describe("a custom side (AC-04)", () => {
   const doc0 = named();
   const wall = wallAt(doc0, { x: 0, y: 0 }, { x: 0, y: 4 });
-  const custom = ok(doc0, { type: "setWallSide", wallId: wall, side: "left", finish: navy, lower: null });
+  const custom = withCommands(doc0, { type: "setWallSide", wallId: wall, side: "left", finish: navy, lower: null });
 
   it("shows Custom with Reset, then its Finish and Lower rows; its Finish offers no None", () => {
     const reset = byId(custom, wall, "left.reset");
@@ -122,14 +121,14 @@ describe("a custom side (inherit step 05, AC-04)", () => {
   });
 
   it("a band's Height edits and refusals come from the domain, naming the range", () => {
-    const doc = ok(custom, { type: "setWallFinish", wallId: wall, side: "left", part: "lower", finish: subway, height: 1.2 });
+    const doc = withCommands(custom, { type: "setWallFinish", wallId: wall, side: "left", part: "lower", finish: subway, height: 1.2 });
     expect(byId(doc, wall, "left.lower.height")?.value).toBe("1.20");
     expect(wallFieldCommand(doc, wall, "left.lower.height", "0.9")).toEqual({ type: "setWallFinish", wallId: wall, side: "left", part: "lower", finish: subway, height: 0.9 });
     expect(wallFieldCommand(doc, wall, "left.lower.height", "abc")).toBe("notANumber");
     const cmd = wallFieldCommand(doc, wall, "left.lower.height", "3.5");
     const r = execute(doc, cmd as Command);
     expect(r.ok ? "accepted" : refusalText(r.error, doc, cmd as Command)).toBe("Height must be 0.10–3.00");
-    const cleared = ok(doc, wallFieldCommand(doc, wall, "left.lower.motif", "none") as Command);
+    const cleared = withCommands(doc, wallFieldCommand(doc, wall, "left.lower.motif", "none") as Command);
     expect(wallSides(cleared, wall)?.left).toEqual({ finish: navy, lower: null });
   });
 
@@ -160,7 +159,7 @@ describe("a wall's colours (surfaces M2 hands-on)", () => {
   it("offer paints first, then the floor's swatches", () => {
     const doc0 = named();
     const wall = wallAt(doc0, { x: 0, y: 0 }, { x: 0, y: 4 });
-    const doc = ok(doc0, { type: "setWallSide", wallId: wall, side: "left", finish: motifDefaults("plain"), lower: null });
+    const doc = withCommands(doc0, { type: "setWallSide", wallId: wall, side: "left", finish: motifDefaults("plain"), lower: null });
     const labels = byId(doc, wall, "left.colour")?.options?.map((o) => o.label) ?? [];
     expect(labels.slice(0, 6)).toEqual(["White", "Off-white", "Charcoal", "Navy", "Barn red", "Forest"]);
     expect(labels).toContain("Oak");
@@ -178,7 +177,7 @@ describe("a wall on a loft in Properties (cycle home, AC-01, AC-13)", () => {
   });
 
   it("a custom side shows its own finish; the other stays None", () => {
-    const doc = ok(loftWallDoc(), { type: "setWallSide", wallId: LOFT_WALL, side: "left", finish: navy, lower: null });
+    const doc = withCommands(loftWallDoc(), { type: "setWallSide", wallId: LOFT_WALL, side: "left", finish: navy, lower: null });
     expect(byId(doc, LOFT_WALL, "left.shows")).toBeUndefined();
     expect(byId(doc, LOFT_WALL, "right.shows")?.value).toBe("None");
   });

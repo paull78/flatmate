@@ -5,6 +5,7 @@ import { zones } from "../src/queries/zones";
 import { validateDocument } from "../src/validate";
 import { emptyDocument, type Document } from "../src/model";
 import { PERF } from "./perf-switch";
+import { wallRow } from "./helpers";
 
 // Timings print only with `--reporter=verbose` or `--silent=false`.
 // Domain tests compile without DOM or Node types; Node provides these two globals at run time.
@@ -18,8 +19,8 @@ function grid(n: number): Document {
   for (let x = 0; x <= n; x++) for (let y = 0; y <= n; y++) doc.joints[j(x, y)] = { id: j(x, y), x, y };
   for (let x = 0; x <= n; x++) {
     for (let y = 0; y <= n; y++) {
-      if (x < n) doc.walls[`h${x}_${y}`] = { id: `h${x}_${y}`, a: j(x, y), b: j(x + 1, y), thickness: 0.2, top: "ceiling", base: "floor", column: false };
-      if (y < n) doc.walls[`v${x}_${y}`] = { id: `v${x}_${y}`, a: j(x, y), b: j(x, y + 1), thickness: 0.2, top: "ceiling", base: "floor", column: false };
+      if (x < n) doc.walls[`h${x}_${y}`] = wallRow(`h${x}_${y}`, j(x, y), j(x + 1, y));
+      if (y < n) doc.walls[`v${x}_${y}`] = wallRow(`v${x}_${y}`, j(x, y), j(x, y + 1));
     }
   }
   return doc;

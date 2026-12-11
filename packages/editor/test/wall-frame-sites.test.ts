@@ -8,7 +8,7 @@ import { nearWalls } from "../src/snapping/near-walls";
 import { helperLabelAt } from "../src/view/helper";
 import { ON_FLOOR } from "./builders";
 
-// Characterization of the editor sites that read a wall's frame (tidy step 11, AC-15): the Dimension tool's face
+// Characterization of the editor sites that read a wall's frame (AC-15): the Dimension tool's face
 // segments, nearWalls, the corner snap and the helper's placement on slanted walls, mixed thicknesses, a T divider,
 // holes and a clockwise room, captured before the sites switched to `wallFrame` and `faceExtent` and compared exactly
 // (deep equality, −0 included), so a change in the arithmetic or in the order of the faces shows.
@@ -87,7 +87,7 @@ describe("wall frame sites (characterization, AC-15)", () => {
   });
 });
 
-// Captured from the code before tidy step 11.
+// Captured before the sites switched to `wallFrame`.
 const GOLDEN = {
   faces: {
     fix: [
@@ -183,7 +183,7 @@ const GOLDEN = {
       F: { x: 6.553520838474647, y: 0.8767067248369451 },
       W1a: { x: 1.025, y: 0.375 },
       W1b: { x: 2.9749999999999996, y: 0.375 },
-      W2: { x: 3.1384155273437497, y: 1.525 }, // re-captured at render step 08: the chain row's "00.00" plate is Inter-wide (30.93 px, was 33)
+      W2: { x: 3.1384155273437497, y: 1.525 }, // re-captured when the chain row's "00.00" plate became Inter-wide (30.93 px, was 33)
       W3a: { x: 2.9749999999999996, y: 2.675 },
       W3b: { x: 1.025, y: 2.675 },
       W4: { x: 0.325, y: 1.525 },

@@ -1,23 +1,22 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { COLORS, STYLE_3D, type Point3 } from "@fm/editor";
 import { clickAt, drawRectRoom, type WorldPoint } from "./support/canvas";
-import { openProject } from "./support/app-driver";
+import { openProject, canvasOf } from "./support/app-driver";
 import { distance, expectPixel, screenPixel } from "./support/pixels";
-import { meanY3d, panelPixels, screen3d } from "./support/probe3d";
+import { meanY3d, panelPixels, screen3d, panel, ROOM } from "./support/probe3d";
 import { deleteProjects } from "./support/stored";
 import { SERVER } from "./support/server";
 import { expectNoToast } from "./support/toasts";
 import { pickCard } from "./support/palette";
 import { pickOpeningKind } from "./support/opening-kind";
 
+const FLIP_MS = 500; // editor/src/flip-clock.ts: a layout flip's length
+
 // The heights cycle's 3D view (heights.18, .19, .29, .34, AC-12–AC-15, AC-17 without the Claude beat), on WebGL2, the
 // only 3D renderer since real3d.10: tests probe the panel's pixels placed through the editor's own camera, or find where
 // a colour sits (a bed's linen tops, parts.05: the lift bed is the only linen in these rooms).
 
 const LINEN = STYLE_3D.slots.linen.top;
-
-const canvasOf = (page: Page) => page.getByTestId("canvas");
-const panel = (page: Page) => page.getByTestId("view3d-panel");
 
 let projects: string[] = [];
 let contexts: BrowserContext[] = [];
@@ -49,7 +48,6 @@ async function linenY(page: Page): Promise<number> {
 }
 
 // drawRectRoom's 6 × 4 m room: walls 0.20 m thick on the clicked lines, the default 2.50 m ceiling.
-const ROOM = { min: { x: -0.1, y: -0.1 }, max: { x: 6.1, y: 4.1 }, top: 2.5 };
 
 /** The composited colour at the 3D panel's pixel where world point `p` lands, at the angles the panel shows. */
 async function probe3d(page: Page, p: Point3): Promise<number[]> {
@@ -118,9 +116,9 @@ test("flipping Day to Night moves the lift bed down over the flip, the plan with
   await page.keyboard.press("3");
   const night = await linenY(page);
   await page.locator('[data-testid="state-pill"] button[data-state-id]').first().click(); // back to the first layout: the flip
-  await page.waitForTimeout(150); // the flip lasts 500 ms; one screenshot, read once, lands inside it
+  await page.waitForTimeout(FLIP_MS * 0.3); // one screenshot, read once, lands inside the flip
   const mid = (await meanY3d(page, LINEN)) ?? 0;
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(FLIP_MS + 200); // past the flip
   const day = await linenY(page);
   expect(day).toBeLessThan(night - 10); // up is up the screen
   expect(mid).toBeLessThan(night - 1);

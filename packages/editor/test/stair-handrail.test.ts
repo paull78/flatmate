@@ -2,25 +2,26 @@ import { describe, expect, it } from "vitest";
 import { emptyDocument, levels, rectangleRoom, type Command, type Document, type Level, type Section } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { objectsLayer } from "../src/view/objects-layer";
-import { CANVAS_STYLE, PRESENTATION_STYLE, type PlanStyle } from "../src/view/plan-style";
-import { floorView, viewAt } from "../src/view/plan-view";
+import { CANVAS_STYLE, PRESENTATION_STYLE } from "../src/view/plan-style";
+import { viewAt } from "../src/view/plan-view";
 import type { Primitive } from "../src/view/scene-types";
 import type { Field } from "../src/view/view-model-types";
 import { faces3d } from "../src/view3d/faces";
-import { view3dItems } from "../src/view3d/items";
 import { sectionPicture } from "../src/view3d/section-picture";
 import { stairFaces } from "../src/view3d/stair-faces";
 import { STYLE_3D } from "../src/view3d/style";
 import type { Face3d, PieceItem } from "../src/view3d/types";
 import { withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { atFloor } from "./kit";
+import { pieceItems, pieceItem } from "./view3d/kit";
+import { LOFT, place } from "./handrail-kit";
 
 // A stair's Handrail setting (AC-13, guards.28): Railing or Glass in its Properties, one setStair, one undo; Glass draws its
 // rail line in the guards' glass ink on the plan, and in 3D an opaque pane under the rail with no posts. The 8 × 6 room's
 // loft is at x 0.1–2.1, y 1.5–4.5, top 2.15; a stair's back on its edge at (2.1, 3) runs +x to its foot at x 5.088, y
 // 2.55–3.45: 12 risers of 0.179, 11 goings of 0.2716, its rails 0.02 in from its sides.
 
-const LOFT = "l/k0";
 const STAIR = "ps/s0/o0";
 const RISER = 2.15 / 12;
 const RUN = 2.988;
@@ -33,7 +34,6 @@ const room = (...more: Command[]): Document => withCommands(
   ...more,
 );
 const glassLoft: Command = { type: "setDeck", deckId: LOFT, guard: "glass" };
-const place = (kind = "stair", shape: "straight" | "l-right" = "straight"): Command => ({ type: "placeStair", opId: "ps", state: "s0", kind, surface: null, deck: LOFT, at: { x: 2.1, y: 3 }, shape });
 
 describe("Handrail in a stair's Properties", () => {
   const opened = (doc: Document, placement = "ps/s0/p0"): FakeShell => {
@@ -105,7 +105,7 @@ describe("a side set to None (edges AC-08)", () => {
   });
 
   it("has no 3D faces on that side", () => {
-    const ys = (doc: Document): number[] => railFaces(pieceOf(doc)).flatMap((f) => f.points.map((q) => q.y));
+    const ys = (doc: Document): number[] => railFaces(pieceItem(doc)).flatMap((f) => f.points.map((q) => q.y));
     expect(ys(room(place(), noneRight)).every((y) => y < 3)).toBe(true);
     expect(ys(room(place())).some((y) => y > 3)).toBe(true);
   });
@@ -113,7 +113,6 @@ describe("a side set to None (edges AC-08)", () => {
 
 type Segment = Extract<Primitive, { kind: "segment" }>;
 type Arc = Extract<Primitive, { kind: "arc" }>;
-const atFloor = (doc: Document, style: PlanStyle = CANVAS_STYLE, selected = "") => objectsLayer(doc, floorView(doc, "s0"), style, selected, 80);
 /** The lines along the run at world y `y`. */
 const linesAt = (ps: readonly Primitive[], y: number): Segment[] =>
   ps.filter((p): p is Segment => p.kind === "segment" && Math.abs(p.a.y - y) < 1e-6 && Math.abs(p.b.y - y) < 1e-6);
@@ -159,12 +158,6 @@ describe("a Glass stair on the plan", () => {
   });
 });
 
-const pieces = (doc: Document): PieceItem[] => view3dItems(doc, "s0", null, new Set(), false).filter((i): i is PieceItem => i.item === "piece");
-const pieceOf = (doc: Document): PieceItem => {
-  const [item] = pieces(doc);
-  if (!item) throw new Error("no piece");
-  return item;
-};
 /** The faces a piece's rails add, at the end of its list. */
 const railFaces = (item: PieceItem): Face3d[] => {
   const bare = { ...item };
@@ -180,7 +173,7 @@ const up = (p: { x: number }): number => FOOT - p.x;
 
 describe("a Glass flight in 3D", () => {
   it("has a pane on each open side from the pitch line to under the rail, following its bend", () => {
-    const panes = railFaces(pieceOf(room(glassLoft, place()))).filter(isGlass);
+    const panes = railFaces(pieceItem(room(glassLoft, place()))).filter(isGlass);
     expect(panes.length).toBeGreaterThan(0);
     const points = panes.flatMap((f) => f.points);
     for (const y of [LEFT, RIGHT]) expect(points.some((p) => Math.abs(p.y - y) < 0.01)).toBe(true);
@@ -196,26 +189,26 @@ describe("a Glass flight in 3D", () => {
   });
 
   it("has no posts: its rail is all that isn't glass", () => {
-    const others = railFaces(pieceOf(room(glassLoft, place()))).filter((f) => !isGlass(f));
+    const others = railFaces(pieceItem(room(glassLoft, place()))).filter((f) => !isGlass(f));
     expect(others.length).toBeGreaterThan(0);
     for (const p of others.flatMap((f) => f.points)) expect(p.z).toBeGreaterThanOrEqual(pitch(up(p)) + RAIL_UNDER - 1e-6);
   });
 
   it("the 3D view draws its panes in the style's glass", () => {
-    const item = pieceOf(room(glassLoft, place()));
+    const item = pieceItem(room(glassLoft, place()));
     expect(faces3d(item).some(isGlass)).toBe(true);
     const tinted = { ...STYLE_3D, glass: "#123456" };
     expect(faces3d(item, tinted).some((f) => f.color === "#123456")).toBe(true);
   });
 
   it("a Railing has no pane, and its posts", () => {
-    const faces = railFaces(pieceOf(room(place())));
+    const faces = railFaces(pieceItem(room(place())));
     expect(faces.some(isGlass)).toBe(false);
     expect(Math.min(...faces.flatMap((f) => f.points.map((p) => p.z)))).toBeCloseTo(RISER, 6);
   });
 
   it("each flight of an L has its panes", () => {
-    const flights = pieces(room(glassLoft, place("stair", "l-right")));
+    const flights = pieceItems(room(glassLoft, place("stair", "l-right")));
     expect(flights).toHaveLength(2);
     for (const f of flights) expect(railFaces(f).some(isGlass)).toBe(true);
   });
@@ -248,7 +241,7 @@ describe("a Glass spiral in 3D", () => {
   };
 
   it("its balustrade has panes from the treads' line to under its rail, and no posts", () => {
-    const faces = railFaces(pieceOf(spiralRoom(true))).filter((f) => f.points.every((p) => onCircle(p) && !onLanding(p)));
+    const faces = railFaces(pieceItem(spiralRoom(true))).filter((f) => f.points.every((p) => onCircle(p) && !onLanding(p)));
     const panes = faces.filter(isGlass);
     expect(panes.length).toBeGreaterThan(0);
     const points = panes.flatMap((f) => f.points);
@@ -261,7 +254,7 @@ describe("a Glass spiral in 3D", () => {
   });
 
   it("its landing rail is a pane under a rail, as a deck's Glass is", () => {
-    const faces = railFaces(pieceOf(spiralRoom(true))).filter((f) => f.points.every((p) => onLanding(p) && p.z >= 2.15 - 1e-6));
+    const faces = railFaces(pieceItem(spiralRoom(true))).filter((f) => f.points.every((p) => onLanding(p) && p.z >= 2.15 - 1e-6));
     const panes = faces.filter(isGlass);
     expect(panes.length).toBeGreaterThan(0);
     expect(Math.min(...panes.flatMap((f) => f.points.map((p) => p.z)))).toBeCloseTo(2.15, 6);
@@ -270,6 +263,6 @@ describe("a Glass spiral in 3D", () => {
   });
 
   it("a Railing spiral has no pane", () => {
-    expect(railFaces(pieceOf(spiralRoom(false))).some(isGlass)).toBe(false);
+    expect(railFaces(pieceItem(spiralRoom(false))).some(isGlass)).toBe(false);
   });
 });

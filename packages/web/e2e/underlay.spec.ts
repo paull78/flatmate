@@ -3,7 +3,7 @@ import { openSection } from "./support/sections";
 import { COLORS } from "@fm/editor";
 import { MAX_UNDERLAY_DATA_CHARS, UNDERLAY_LONG_SIDE } from "@fm/protocol";
 import { dragFromTo, toScreen, ZOOM, type WorldPoint } from "./support/canvas";
-import { openProject, waitSaved } from "./support/app-driver";
+import { openProject, waitSaved, canvasOf } from "./support/app-driver";
 import { distance, expectPixel, pixelAt } from "./support/pixels";
 import { deleteProjects, storedDocument, storedUnderlay, type StoredUnderlay } from "./support/stored";
 import {
@@ -31,7 +31,6 @@ const [TL, TR, BL, BR] = QUADRANTS;
 const MPP = 0.01; // the provisional scale a new picture lands at
 const BACKGROUND = COLORS.background;
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 const section = (page: Page) => page.getByTestId("underlay-section");
 const button = (page: Page, name: string) => section(page).getByRole("button", { name, exact: true });
 
@@ -170,7 +169,7 @@ async function dropAndScale(page: Page, project: string): Promise<Scaled> {
 test("Choose picture… places A top-left at the view, unscaled, and a second browser sees it; fade and show/hide are the viewer's own and Undo leaves them alone (AC-01, AC-05)", async ({ browser }) => {
   const project = newProject();
   const alice = await openAs(browser, "Alice", project);
-  await openSection(section(alice)); // closed until opened (inherit step 06)
+  await openSection(section(alice)); // closed until opened
   await expect(button(alice, "Scale")).toBeDisabled();
   await expect(button(alice, "Remove")).toBeDisabled();
 

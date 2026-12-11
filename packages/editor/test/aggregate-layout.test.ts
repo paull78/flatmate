@@ -1,18 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { SEATED_REACH, CHAIR_SIZE, SEAT_BACK, convexIntersection, convexOverlap, footprintQuad, inConvex, kindOf, outlineOf, roundSetDiameter, shapeRing, signedArea } from "@fm/domain";
 import type { Point } from "@fm/protocol";
-import { aggregateLayout, type AggregateLayout } from "../src/view/aggregate";
+import { aggregateLayout } from "../src/view/aggregate";
+import { layoutOf } from "./kit";
 
 // The aggregates' chair poses (seating.15, AC-04): one owner, in footprint space (x ±w/2, y −d…0), read by the plan
 // symbol and the 3D parts. A pose is a loose chair's placement relative to the set's: its back edge's middle and turn.
 
 const SETS = ["seatedDining", "seatedRound", "deskSet"];
-
-function layoutOf(kind: string, w: number, d: number): AggregateLayout {
-  const layout = aggregateLayout(kind, w, d);
-  if (!layout) throw new Error(`${kind} is not an aggregate`);
-  return layout;
-}
 
 const chairRing = (c: { at: Point; rotation: number }): Point[] => footprintQuad(c.at, CHAIR_SIZE.w, CHAIR_SIZE.d, c.rotation);
 /** The chair's backrest strip: its back SEAT_BACK, the part that stays solid against a table (seating.14). */

@@ -1,11 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { clickAt, dragFromTo, drawRectRoom } from "./support/canvas";
 import { pickCard } from "./support/palette";
+import { canvasOf } from "./support/app-driver";
 
 // Direct manipulation in the browser (spec: tools). Object Properties has no position field, so a move is checked by
 // clicking a piece's old and new centres and reading whether the Kind field shows up.
-
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 
 /** A 5 × 4 room with corners (0,0) and (5,4): inner faces at x 0.1/4.9 and y 0.1/3.9. */
 async function drawStudio(page: Page): Promise<void> {

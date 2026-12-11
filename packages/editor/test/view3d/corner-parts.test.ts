@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { Arms } from "@fm/domain";
 import { appearanceOf } from "../../src/view3d/parts";
 import type { Box3, Part } from "../../src/view3d/parts/types";
+import { near } from "../numbers";
 
 // The corner wardrobe and counter in 3D (catalog.14, AC-08): boxes per arm, never in the empty quarter (the every-L
 // checks are in ell-parts.test.ts). The wardrobe: a plinth, a carcass and door fronts on both inner faces; the counter:
 // a plinth, a carcass and a worktop per arm, the worktop's top at the piece's height. Local frame: y from the front
 // (−d/2) to the back (d/2), the back arm [d/2 − t1, d/2], the left arm [−w/2, −w/2 + t2] below it.
 
-const near = (u: number, v: number) => Math.abs(u - v) < 1e-9;
 const boxes = (parts: readonly Part[]): Box3[] =>
   parts.map((p) => {
     if (p.shape !== "box") throw new Error("the corner kinds draw boxes only");

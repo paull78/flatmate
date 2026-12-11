@@ -183,6 +183,12 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  /* At most two lines, an ellipsis ending a long preset detail; the row's title holds it whole (sweep AC-07). */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 
 .quick-add-label b {

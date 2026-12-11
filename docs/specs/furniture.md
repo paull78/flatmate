@@ -1,6 +1,6 @@
 # Furniture
 
-The pieces a layout holds: the kinds table, sizes, presets and configurations, how a piece is placed and sized, the shape each kind draws and fits by, rugs, pieces hung on a wall, use zones, built-in units, object options and the palette. Chairs at tables, tucks, Break apart and sets are in [seating.md](seating.md); layouts, placements across layouts and exceptions in [layouts.md](layouts.md); stairs in [stairs.md](stairs.md); the collision rule in height and the landing rule in [heights-decks.md](heights-decks.md); the 3D parts of pieces in [view3d.md](view3d.md).
+The pieces a layout holds: the kinds table, sizes, presets and configurations, how a piece is placed and sized, the shape each kind draws and fits by, rugs, pieces hung on a wall and the palette. Use zones, built-in units, object options and colours are in [furniture-use.md](furniture-use.md). Chairs at tables, tucks, Break apart and sets are in [seating.md](seating.md); layouts, placements across layouts and exceptions in [layouts.md](layouts.md); stairs in [stairs.md](stairs.md); the collision rule in height and the landing rule in [heights-decks.md](heights-decks.md); the 3D parts of pieces in [view3d.md](view3d.md).
 
 ## The kinds table
 
@@ -18,7 +18,7 @@ The groups are editor data, `GROUPS` in `packages/editor/src/view/palette.ts`. A
 | Storage | 12 | wardrobes, shelves, cabinets, TV units, pegboard, coat hooks and stand |
 | Sets | | several pieces placed together: [seating.md](seating.md) |
 | Basic | 27 | custom boxes, plants, heaters, wall unit, wheel well, beam, rugs, picture, mirror, clock, the lights ([lights.md](lights.md)) |
-| Stairs | 9 | [stairs.md](stairs.md) |
+| Stairs | 10 | [stairs.md](stairs.md) |
 
 The columns of a row (`ObjectKind`):
 
@@ -32,6 +32,7 @@ The columns of a row (`ObjectKind`):
 | `sitAt`, `seat`, `seatsUnder`, `aggregate` | the seating columns: [seating.md](seating.md) |
 | `family`, `opensInto` | a built-in unit's family and its name in Opens into |
 | `options` | the object options the kind takes |
+| `material` | the main material a colour paints, `"fabric"`, `"wood"`, `"painted"` or `"metal"`, or null: the kind takes no colour (Colours) |
 | `light` | a light's family, `"ceiling"`, `"fan"`, `"wall"` or `"floor"`, or null: [lights.md](lights.md) |
 | `rug`, `front`, `flue`, `well`, `beam`, `stair`, `retired`, `semanticClass` | flags and derived data, described on the type |
 
@@ -71,7 +72,7 @@ The Object tool (`packages/editor/src/tools/object-tool.ts`) is armed by a palet
 
 A corner kind (outline `quarter`, `corner` or `ell`) left touching two faces at a right angle takes the turn that puts its back-left corner on the room's corner, if it fits (`cornerTurn` in `snapping/corner.ts`). A seat takes the tuck snap first ([seating.md](seating.md)). A beam never turns: a long side slides flush to a wall face or to a hollow deck's edge from under it. After contact, on each axis no wall holds, the ghost aligns to the layout's other pieces ([tools.md](tools.md)). Ctrl keeps the start angle with no snap and no guide. A dragged piece and a duplicate's ghost take the same call.
 
-**Fit.** A piece lies inside one room, off every wall body, and overlaps no other piece of its layout in plan and height together; its top stays under the ceiling. Fit reads the kind's shape, not its rectangle. Two exceptions need only their centre in a room: a wheel well may run under walls and a beam meets no wall. A wheel well stands on the floor only ([surroundings.md](surroundings.md)). The rule in height, decks and the surface a piece lands on are in [heights-decks.md](heights-decks.md); the refusal's words in [warnings.md](warnings.md). `placementFit` gives the first rule broken: `wall`, `deck`, `object`, `ceiling`, `room`, a deck reason, or `floorOnly` for a wheel well on a deck.
+**Fit.** A piece lies inside one room, off every wall body, and overlaps no other piece of its layout in plan and height together; its top stays under the ceiling. Fit reads the kind's shape, not its rectangle. Two exceptions need only their centre in a room: a wheel well may run under walls and a beam meets no wall. A wheel well stands on the floor only ([surroundings.md](surroundings.md)). The rule in height, decks and the surface a piece lands on are in [heights-decks.md](heights-decks.md); the refusal's words in [warnings.md](warnings.md). `placementFit` gives the first rule broken: `wall`, `deck`, `object`, `ceiling`, `headroom` for a fan ([lights.md](lights.md)), `belowFloor` for a piece on the floor hung below it ([heights-decks.md](heights-decks.md)), `room`, a deck reason, or `floorOnly` for a wheel well on a deck.
 
 **A piece lowered to fit.** A new piece, by a click, a drawn footprint or quick add, takes the lower of its height and the room over it (`lowerGhost` in `tools/lowered-ghost.ts`).
 
@@ -82,11 +83,21 @@ A corner kind (outline `quarter`, `corner` or `ell`) left touching two faces at 
 - The height is an ordinary value afterwards. Dragging, nudging, typing or duplicating an existing piece never lowers it: a height is shared by every layout.
 - The elevation stays. Claude's `place_object` never lowers by itself: its `height` is refused on a kind that can't be lowered ([mcp.md](mcp.md)).
 
+**A hung piece that fits lower.** When the piece is still red at its lowest height, a piece of such a kind hung above its surface (an elevation over 0) keeps its full height and drops instead (`hungLower` in `tools/lowered-ghost.ts`, `droppedElevation` in `packages/domain/src/queries/dropped.ts`).
+
+- At the place the first search landed: its anchor, angle and surface stand.
+- The elevation is the room over it less its height, to the millimetre down, taken if it is 0 or more, under the default, and the piece then fits (`placementFit`). Else the ghost stays red, as today.
+- The room ends at the roof's members too, when the structure is shown ([roof-structure.md](roof-structure.md)): at the lowest underside of a member whose strip (its top edge widened by half its width) overlaps the footprint, the underside its depth under its top (`membersOver` in `queries/members-over.ts`). On the Tree house loft a wall light over the bed's head drops to 1.353, under the end rafter, not to the slope's 1.53.
+- The ghost shows its range, and the note at the pointer reads "Elevation 1.53 m · default 1.70 · under the ceiling" (the deck's name, or "a rafter", "a purlin", "the ridge beam", "a hip rafter" when a member limits it), as a lowered height's does; it isn't red, so a rest raises no refusal.
+- The click sends the elevation in `placeObject`'s size (`z`, a kind that may be lowered only: "This kind can't be placed at another elevation"). It is an ordinary value afterwards: Properties' Elevation edits it, and dragging, nudging or duplicating never drops it.
+- Claude's `place_object`, with no `height` given, drops a hung piece where its default doesn't fit, and its result's `elevation` gives the one taken ([mcp.md](mcp.md)). It never shortens one, so where the Object tool would make a piece shorter (a wall light under a ceiling about 1.87 to 1.92 over its surface), Claude's is dropped instead.
+- Only the drop sees the members: fit doesn't, so a piece placed at its default, moved, shortened or given an elevation in Properties may still reach into one (the roadmap's "Pieces fitted against the roof's members").
+
 ## Sizing while placing
 
 **The armed size** (`packages/editor/src/tools/armed-size.ts`). The session keeps one entry per kind: the picked preset's label and a typed width, first-configuration depth and height over it. The size list, the fields, the ghost, the click and the plates read it there and nowhere else. A preset pick replaces a typed size. A typed size equal to a preset's whole size to the shown centimetre becomes that preset; else the list reads "Custom". Without a pick, the armed preset is the one matching the kind's default size. The entry is never stored.
 
-**The hint line** shows a Size list for a kind with presets, then Width and Depth fields, and a Height field only for a kind that may be lowered. A stair kind and an armed set get no fields. A value that doesn't read or lies outside the size bounds stays in its field marked invalid, with no toast, and the ghost keeps the last good size. The fields hold only what the person set: they never follow the ghost. No elevation can be typed.
+**The hint line** shows a Size list for a kind with presets, then Width and Depth fields, and a Height field only for a kind that may be lowered. A stair kind and an armed set get no fields. A value that doesn't read or lies outside the size bounds stays in its field marked invalid, with no toast, and the ghost keeps the last good size. The fields hold only what the person set: they never follow the ghost. No elevation can be typed: a hung piece drops to fit by itself (above).
 
 **A typed height** is the height lowering starts from, and may itself go below the 3/4 share. A typed size travels in `placeObject`'s `size`, as a drawn one does, with the armed preset's id beside it.
 
@@ -161,41 +172,6 @@ One predicate, `isRug(kind)`, reads the `rug` column (rug, round rug; 0.01 m thi
 
 A hung piece is an ordinary piece with a thin footprint and an elevation: picture, mirror, clock, wall TV, pegboard, coat hooks, radiator, towel rail, electric fireplace, wall unit, wall cabinet, and the presets hung at an elevation. Nothing ties it to a wall: the contact snap turns its back to the face it touches, and it moves and fits like any piece. The smallest width or depth, 0.02 m, lets a frame be as thin as it is. A hung piece whose bottom is 1.20 m or more over its surface owns no use zone that warns and blocks no zone of a piece on that surface. A thin piece against a wall stays clickable ([tools.md](tools.md)). A cooker hood, a beam, a lift bed's Up configuration and the ceiling lights default to `"ceiling"`. Lights and fans are in [lights.md](lights.md).
 
-## Use zones
-
-A use zone is the free floor a piece needs on one side. It warns and never refuses ([warnings.md](warnings.md)).
-
-**Data.** A configuration's `zone` is the depth, or null for none (a closed built-in unit, a folded table, a lift bed up); a depth of 0 or less reads as none. A placement stores, per layout, `sides` (four flags, copied from the kind by `defaultSides`) and `zones`: twelve flat keys, `frontDepth`, `frontStart`, `frontEnd` and the same for back, left and right (`packages/domain/src/use-zone.ts`). A side's three keys are all null, meaning the kind's default, or all numbers: a depth and two insets from the side's corners, front and back from the left corner, left and right from the back corner.
-
-**Reading.** `zoneExtent(doc, placement, side)` is the one rule: null when the side is off or the configuration has no zone; else the stored entry, else the configuration's depth with the kind's `zoneDefaults`. Defaults run the whole side, except: a bed's left and right start 0.45 m from the head, a desk's front is 0.70 m long and centred, and an open Murphy bed's front is inset 0.10 m at each end (`MURPHY_MATTRESS_INSET`). Insets that leave less than 0.10 m of the side (`MIN_ZONE_SIZE`) shrink in proportion when read (`clampInsets`); the stored numbers stay.
-
-**Commands.** `setZoneSides` sets one placement's four flags. `setZoneExtent` sets one side's depth and insets, or null for the default. It refuses a depth under 0.10 m or over 10 m, a negative inset, and insets leaving less than 0.10 m of the side in the current configuration. Both act on one layout and are allowed in any configuration.
-
-**The front zone of an `ell` piece** is one zone of two strips at one depth, one in front of each inner edge, meeting at the inner corner (`packages/domain/src/ell-zone.ts`). `frontStart` trims the left strip from the left arm's front end and `frontEnd` the back strip from the back arm's right end. It draws as one outline. A piece in either strip blocks it once. An `ell` piece blocks other zones by its arms, so its empty quarter stays free.
-
-**What blocks a zone** (`clearanceWarnings` in `packages/domain/src/queries/clearance.ts`): another piece of the layout or a wall body that overlaps it on the plan and reaches into its height band. A blocking piece counts by its rectangle, an `ell` piece by its arms: a round table's empty corner still blocks. A seat never blocks a zone of a piece you sit at, a rug blocks none, and a zone never warns against its own piece. The band and the cut at a deck's edge are in [levels.md](levels.md).
-
-**Editing on the canvas.** A selected piece shows its zones as faint dashed outlines. Each active zone has a "×" chip and each inactive side a "+" chip, where the current configuration has a zone (`view/zone-chips.ts`); a click toggles the side. A zone at least 32 px deep and long on screen (`ZONE_HANDLES_MIN_PX`) shows a depth handle and two end handles. A drag moves that edge flush to a wall face or another piece's face within the tolerance, else by whole snap steps, with Ctrl to the centimetre (`zoneDragExtent` in `snapping/zone-drag.ts`), and commits one `setZoneExtent`. Properties shows a switch per side where the configuration has a zone, Claude uses `set_zones`, and exports draw no zones.
-
-## Built-in units
-
-Three kinds share `family: "builtIn"` and the configurations `folded` (Closed) and `down` (Open): `builtInTable`, `builtInDesk` and `murphyBed`. Closed is the cabinet against the wall, with no zone; open is the cabinet plus what comes out, with a front zone. The Built-in unit card places a built-in table.
-
-- Properties shows Kind as "Built-in unit", read-only, and **Opens into**: Table, Desk or Bed (each kind's `opensInto`). It sends `setObjectKind`, in every layout. Width, depths and configurations stay, and so do each placement's sides and stored zones; heights become the new kind's.
-- The stored height is the cabinet's (1.60, 1.40 and 2.24 m). The open table and desk are sat at, and a seat tucks under the open configuration only.
-- A piece that opens can't be lowered and gets no Height field while placing.
-- Claude: `set_opens_into` and `set_configuration`.
-
-## Object options
-
-A kind's `options` column lists the per-object switches it takes (`packages/domain/src/options.ts`). An object stores the ones that are on as a flat record of `true` keys, `options`, absent when none is on. One command, `setOption { objectId, option, on }`, refuses an option the kind doesn't list. Any kind switch drops them all; a duplicate copies them. Properties shows a field per listed option under Name.
-
-| Option | Kinds | Effect |
-|---|---|---|
-| `computer` ("With computer") | desk, desk with chair | a monitor, keyboard and mouse on the top, on the plan and in 3D (`computerGear` in `view/computer.ts`); drawn only, never fitted |
-| `roundChairs` ("Round chairs") | chair, desk with chair, the two tables with chairs | round chairs: [seating.md](seating.md) |
-| `leftEntry`, `hooks` | winder stair, rung ladder | [stairs.md](stairs.md) |
-
 ## The palette
 
 The palette column is 312 px wide: a 64 px rail and two columns of cards (`packages/web/src/panels/Palette.tsx`, `palette-model.ts`).
@@ -218,7 +194,7 @@ Quick add, with one row per kind and other names for each, is in [tools.md](tool
 - **Placing.** A new piece lands by the landing rule at the viewed level ([heights-decks.md](heights-decks.md), [levels.md](levels.md)). At a loft's level, where no deck of the level is under the ghost, it is red and a release sends nothing. Contact and drawn corners read only the walls the viewed level sees.
 - **On a platform.** The piece's elevation is measured from the platform's top. It lies inside the deck or overhangs it as [heights-decks.md](heights-decks.md) says, and counts in its room.
 - **On a loft.** The piece lies inside the loft's deck in place of one room, shows at the loft's level only, takes no free floor and doesn't furnish the room under it.
-- **Lowering** measures the room from the top of the surface the piece lands on.
-- **Use zones** start at their piece's surface and stop at the edge of its deck ([levels.md](levels.md)).
+- **Lowering** measures the room from the top of the surface the piece lands on, and so does a hung piece's drop: on a loft its elevation is above the loft's top.
 - **Wheel wells** are floor only: refused on a platform and on a loft ([surroundings.md](surroundings.md)).
+- **Use zones and colours:** [furniture-use.md](furniture-use.md#at-levels).
 - **Hung pieces** set to `"ceiling"` hang from what is over them: a loft's underside where one is overhead, else the ceiling.

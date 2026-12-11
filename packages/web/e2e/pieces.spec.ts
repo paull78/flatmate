@@ -2,12 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { clickAt, drawRectRoom } from "./support/canvas";
 import { pickCard } from "./support/palette";
 import { expectNoToast } from "./support/toasts";
+import { canvasOf } from "./support/app-driver";
 
 // The pieces for small homes in the browser (spec pieces, AC-01, AC-09): a range from the Kitchen group placed against
 // a wall, and a stool tucked wholly under a bar table, accepted with no warning; a second click in the overlap selects
 // the stool (seating.28). drawRectRoom's 6 × 4 m room: inner faces x 0.1–5.9, y 0.1–3.9.
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 const name = (page: Page) => page.locator('[data-field-id="name"]');
 
 async function room(page: Page): Promise<void> {

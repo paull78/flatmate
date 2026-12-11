@@ -2,18 +2,15 @@ import { describe, expect, it } from "vitest";
 import { footprintQuad } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { worldToScreen } from "../src/camera";
-import type { ObjectGhost } from "../src/tools/types";
 import { COLORS } from "../src/view/colors";
-import type { Primitive } from "../src/view/scene-types";
 import { nichesDoc, roomDoc } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { ghost, overlays } from "./scene-readers";
 
-// While a footprint is drawn (sizing step 09; spec "While a footprint is drawn", sizing.07, .12, .16, .21, .31): one
+// While a footprint is drawn (spec "While a footprint is drawn", sizing.07, .12, .16, .21, .31): one
 // size label at the pointer, a thick front bar, and the hint "Release to place · R to turn". roomDoc is 6 × 4 (inner
 // faces x 0.1–5.9, y 0.1–3.9); zoom 80.
 
-const ghost = (shell: FakeShell): ObjectGhost | null => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
-const overlays = (shell: FakeShell): readonly Primitive[] => shell.scene().layers.find((l) => l.name === "overlays")?.primitives ?? [];
 const labels = (shell: FakeShell) => overlays(shell).flatMap((p) => (p.kind === "text" && p.text.startsWith("W ") ? [p] : []));
 
 /** Arms `kind` and drags from `a` towards `b`, holding the button at `b`. */
@@ -30,7 +27,7 @@ function drawing(kind: string, a: Point, b: Point, doc = roomDoc()): FakeShell {
 /** The segments at least `px` wide on screen in the overlays. */
 const thick = (shell: FakeShell, px: number) => overlays(shell).filter((p) => p.kind === "segment" && "px" in p.width && p.width.px >= px);
 
-describe("drawing a footprint shows its size and its front (sizing step 09)", () => {
+describe("drawing a footprint shows its size and its front", () => {
   it("a wardrobe drawn 1.20 × 0.60 shows one label `W 1.20 × D 0.60 m`, above and right of the pointer", () => {
     const shell = drawing("wardrobe", { x: 2, y: 2 }, { x: 3.2, y: 1.4 });
     expect(ghost(shell)).toMatchObject({ w: 1.2, d: 0.6, fits: true, drawn: true });

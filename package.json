@@ -8,7 +8,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "pnpm -r --if-present --no-bail test",
+    "test": "FM_PERF=0 vitest run && pnpm test:perf",
+    "test:perf": "[ \"$FM_PERF\" = 1 ] || exit 0; vitest run --no-file-parallelism -t 'with FM_PERF=1' $(grep -rl --include='*.test.ts' --exclude-dir=node_modules 'skipIf(!PERF)' packages scripts)",
     "typecheck": "pnpm -r --parallel --if-present typecheck",
     "lint": "eslint .",
     "depcruise": "depcruise packages scripts --config .dependency-cruiser.cjs --ignore-known",

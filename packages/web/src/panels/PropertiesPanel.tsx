@@ -72,8 +72,9 @@ function SplitButton({ disabled, send }: { disabled: boolean; send: PanelProps["
 function Control({ field, disabled, onSet, send }: { field: Field; disabled: boolean; onSet(value: string): void; send: PanelProps["send"] }) {
   if (field.link !== undefined) return <HoleLink field={field} hole={field.link} send={send} />;
   if (field.action) return <ActionButton field={field} disabled={disabled} onSet={onSet} />;
+  // A read-only switch is a disabled one (attic.05), as a read-only action is a disabled button.
+  if (field.toggle) return <Switch field={field} disabled={disabled || field.readOnly} onSet={onSet} />;
   if (field.readOnly) return <ReadOnlyField field={field} />;
-  if (field.toggle) return <Switch field={field} disabled={disabled} onSet={onSet} />;
   if (field.kindPicker) return <KindField field={field} disabled={disabled} onSet={onSet} />;
   if (field.select) return <Select field={field} disabled={disabled} onSet={onSet} />;
   if (field.options) return <Segmented field={field} disabled={disabled} onSet={onSet} />;

@@ -7,7 +7,7 @@ import { sectionPicture } from "../../src/view3d/section-picture";
 import { mixColour } from "../../src/view/finish/geometry";
 import { roomDoc, wallBetween, withCommands } from "../builders";
 
-// Finishes on a section's walls beyond (surfaces step 13, AC-07): the side facing the viewer in its bands' colours, the
+// Finishes on a section's walls beyond (AC-07): the side facing the viewer in its bands' colours, the
 // pattern where it isn't too fine at the drawing's scale, a line at the band's top; cut walls as before.
 
 type Polygon = Extract<Primitive, { kind: "polygon" }>;
@@ -33,7 +33,7 @@ const looking: Section = { id: "A", a: { x: -1, y: 1 }, b: { x: 7, y: 1 }, side:
 const polygons = (ps: readonly Primitive[]) => ps.flatMap((p): Polygon[] => (p.kind === "polygon" ? [p] : []));
 const zsOf = (p: Polygon): number[] => p.points.map((q: Point) => q.y);
 
-describe("finishes in sections (step 13, AC-07)", () => {
+describe("finishes in sections (AC-07)", () => {
   it("the wall beyond shows its tiles below 1.20, a line at 1.20 and its paint above", () => {
     const { doc } = banded();
     const pic = sectionPicture(doc, looking, "s0", CANVAS_STYLE, 70).primitives;
@@ -54,7 +54,7 @@ describe("finishes in sections (step 13, AC-07)", () => {
     expect(polygons(pic).some((p) => p.color === tiles.colour)).toBe(true);
   });
 
-  it("a room's walls default paints the wall beyond with no wall edited (inherit step 02)", () => {
+  it("a room's walls default paints the wall beyond with no wall edited", () => {
     const doc = withCommands(roomDoc(),
       { type: "labelZone", id: "R", at: { x: 3, y: 2 }, name: "Room", finish: null },
       { type: "setRoomWallFinishes", labelId: "R", part: "finish", finish: { ...motifDefaults("plain"), colour: SAGE } });

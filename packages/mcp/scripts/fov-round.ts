@@ -35,7 +35,7 @@ if (!bounds) throw new Error("no walls");
 const state = Object.values(doc.states).sort((a, b) => a.order - b.order)[0]?.id ?? "";
 const room = Object.values(doc.zoneLabels).find((z) => z.name === ROOM);
 if (!room) throw new Error(`no "${ROOM}" in ${SAMPLE}`);
-const items = view3dItems(doc, state, null, new Set(), true);
+const items = view3dItems(doc, state, { finishes: true });
 const rows: string[] = [];
 for (const fov of FOVS) {
   const cells: string[] = [];

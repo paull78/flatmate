@@ -10,14 +10,17 @@ import { describe, expect, it } from "vitest";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const THIS = fileURLToPath(import.meta.url);
 
-function testFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    if (name === "node_modules") return [];
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return testFiles(path);
-    return /\.test\.tsx?$/.test(name) && path !== THIS ? [path] : [];
+/** Every file under dir whose name matches, this file and node_modules left out. */
+function sources(dir: string, name: RegExp): string[] {
+  return readdirSync(dir).flatMap((entry) => {
+    if (entry === "node_modules" || entry === "test-results") return [];
+    const path = join(dir, entry);
+    if (statSync(path).isDirectory()) return sources(path, name);
+    return name.test(entry) && path !== THIS ? [path] : [];
   });
 }
+
+const testFiles = (dir: string): string[] => sources(dir, /\.test\.tsx?$/);
 
 const testDirs = [...readdirSync(join(ROOT, "packages")).map((p) => join(ROOT, "packages", p, "test")), join(ROOT, "scripts", "test")].filter((d) => {
   try {
@@ -44,7 +47,7 @@ function perfBlocks(src: string): [number, number][] {
   return out;
 }
 
-describe("the unit tests' own rules (snags)", () => {
+describe("the tests' own rules (snags, consolidate)", () => {
   it("no unit test reads the wall clock outside a describe.skipIf(!PERF) block", () => {
     const outside: string[] = [];
     for (const file of testDirs.flatMap(testFiles)) {
@@ -99,11 +102,38 @@ describe("the unit tests' own rules (snags)", () => {
     expect(missing.map((d) => relative(ROOT, d))).toEqual([]);
   });
 
-  // One failing package used to stop the run, hiding every later package's results (test-hardening.06).
-  it("pnpm test runs every package even after one fails", () => {
+  // A test cites what a reader can still open: a memory ID, an AC or a Try it step, never a plan's step, phase, task,
+  // wave or gate, which are gone once the cycle is archived (ghost.10, consolidate.22).
+  it("no test, test helper or e2e spec cites a plan step, phase, task, wave or gate", () => {
+    const plan = /\b(?:(?<!Try it |try-it\.md )[Ss]tep \d{2}\b|[Pp]hase \d|[Tt]ask \d+\.\d|[Ww]ave \d|S\d\.\d\b|[Gg]ate M\d)/;
+    const cited: string[] = [];
+    for (const file of [...testDirs, join(ROOT, "packages", "web", "e2e")].flatMap((d) => sources(d, /\.tsx?$/))) {
+      readFileSync(file, "utf8").split("\n").forEach((line, i) => {
+        if (plan.test(line)) cited.push(`${relative(ROOT, file)}:${i + 1}`);
+      });
+    }
+    expect(cited).toEqual([]);
+  });
+
+  // An e2e wait is on the thing (frames, toHaveCSS, waitSaved, expect.poll) or, where time is the behaviour, on a named
+  // constant citing the app's value (consolidate.22).
+  it("no e2e spec waits a fixed number of milliseconds", () => {
+    const fixed: string[] = [];
+    for (const file of sources(join(ROOT, "packages", "web", "e2e"), /\.ts$/)) {
+      readFileSync(file, "utf8").split("\n").forEach((line, i) => {
+        if (/waitForTimeout\(\s*\d/.test(line)) fixed.push(`${relative(ROOT, file)}:${i + 1}`);
+      });
+    }
+    expect(fixed).toEqual([]);
+  });
+
+  // One failing package used to stop the run, hiding every later package's results (test-hardening.06). Now one Vitest
+  // run takes every package as a project, so a failure anywhere stops nothing; it must not bail, and must miss no package.
+  it("pnpm test is one run over every package, without bailing", () => {
     const pkg: unknown = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
     const scripts = typeof pkg === "object" && pkg !== null && "scripts" in pkg ? pkg.scripts : null;
     const test = typeof scripts === "object" && scripts !== null && "test" in scripts ? String(scripts.test) : "";
-    expect(test).toMatch(/^pnpm -r .*--no-bail.* test$/);
+    expect(test).toMatch(/^FM_PERF=0 vitest run && pnpm test:perf$/);
+    expect(readFileSync(join(ROOT, "vitest.config.ts"), "utf8")).toContain('projects: ["packages/*", "scripts"]');
   });
 });

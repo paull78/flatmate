@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { deckRing, validateDocument, type Command, type Document, type Placement } from "@fm/domain";
+import { deckRing, type Command, type Document, type Placement } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import type { ObjectGhost } from "../../src/tools/types";
 import type { Primitive, Scene } from "../../src/view/scene-types";
 import { roomDoc, withCommands } from "../builders";
 import { FakeShell } from "../fake-shell";
 import { COLORS } from "../../src/view/colors";
+import { ghost, texts } from "../scene-readers";
+import { checked, stairShell } from "../kit";
 
 // The stair gesture, straight (stairdraw.06, .07, .10, .11, .18; spec "The gesture", "Catching an edge"): with a stair
 // kind armed, the deck edge under the cursor's band catches the ghost; click 1 fixes the top on the edge, click 2 (or
@@ -21,23 +23,11 @@ const loftRoom = (): Document => checked(withCommands(roomDoc(), ...base, { type
 const offGrid = (): Document =>
   checked(withCommands(roomDoc(), ...base, { type: "addDeck", opId: "loft", preset: "loft", at: { x: 1.019, y: 2 }, w: 1.838, d: 3.8, top: 2.237, name: "Loft" }));
 
-function checked(doc: Document): Document {
-  expect(validateDocument(doc)).toEqual({ ok: true, value: undefined });
-  return doc;
-}
-function shellOf(doc: Document, kind = "stair"): FakeShell {
-  const shell = FakeShell.withDocument(doc);
-  shell.ui({ type: "setSnapStep", step: 0.1 });
-  shell.ui({ type: "pickKind", kind });
-  return shell;
-}
-const ghost = (shell: FakeShell): ObjectGhost | null => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
 const phase = (shell: FakeShell): string | null => (shell.state.tool.name === "object" ? (shell.state.tool.state.stair?.phase ?? null) : null);
 /** Every placement of `kind`, by layout. */
 const placed = (shell: FakeShell, kind: string): Placement[] =>
   Object.values(shell.doc().placements).filter((p) => shell.doc().objects[p.object]?.kind === kind).sort((a, b) => a.state.localeCompare(b.state));
 const layer = (scene: Scene, name: string): readonly Primitive[] => scene.layers.find((l) => l.name === name)?.primitives ?? [];
-const texts = (ps: readonly Primitive[]): string[] => ps.flatMap((p) => (p.kind === "text" ? [p.text] : []));
 const segmentOn = (ps: readonly Primitive[], a: Point, b: Point): boolean =>
   ps.some((p) => p.kind === "segment" && Math.hypot(p.a.x - a.x, p.a.y - a.y) < 1e-9 && Math.hypot(p.b.x - b.x, p.b.y - b.y) < 1e-9);
 /** What a stair placement was placed as: its pose, its size, its rise and what it reaches. */
@@ -50,7 +40,7 @@ const asGhost = (g: ObjectGhost | null) => g && { at: g.at, rotation: g.rotation
 
 describe("hovering a deck's edge (AC-01)", () => {
   it("hovering the loft's band shows a ghost with 12 risers, back on the edge, labelled UP · 12 R, the edge tag Loft edge · 2.15", () => {
-    const shell = shellOf(loftRoom());
+    const shell = stairShell(loftRoom());
     shell.moveTo({ x: 2.6, y: 2.03 });
     expect(phase(shell)).toBe("hover");
     expect(ghost(shell)).toMatchObject({ at: { x: 1.9, y: 2 }, rotation: 90, w: 0.9, d: 2.988, h: 2.15, reaches: LOFT, fits: true, surface: null });
@@ -70,7 +60,7 @@ describe("hovering a deck's edge (AC-01)", () => {
   });
 
   it("at the off-grid loft the ghost is sized for its rise: 12 risers on a 2.829 run, at 2.237", () => {
-    const shell = shellOf(offGrid());
+    const shell = stairShell(offGrid());
     shell.moveTo({ x: 2.6, y: 2.03 });
     expect(ghost(shell)).toMatchObject({ at: { x: 1.938, y: 2 }, rotation: 90, d: 2.829, h: 2.237, reaches: LOFT, fits: true });
     expect(texts(layer(shell.scene(), "overlays"))).toContain("UP · 12 R");
@@ -80,7 +70,7 @@ describe("hovering a deck's edge (AC-01)", () => {
 
 describe("placing it (AC-04, AC-06, AC-07)", () => {
   it("click, click places a stair equal to the ghost: pose, size, h, reaches; in every layout; one undo removes it", () => {
-    const shell = shellOf(offGrid());
+    const shell = stairShell(offGrid());
     shell.moveTo({ x: 2.6, y: 2.03 });
     const shown = asGhost(ghost(shell));
     shell.click({ x: 2.6, y: 2.03 });
@@ -99,10 +89,10 @@ describe("placing it (AC-04, AC-06, AC-07)", () => {
   });
 
   it("press, drag, release equals the two clicks", () => {
-    const clicks = shellOf(offGrid());
+    const clicks = stairShell(offGrid());
     clicks.click({ x: 2.6, y: 1.24 });
     clicks.click({ x: 3.9, y: 1.4 });
-    const dragged = shellOf(offGrid());
+    const dragged = stairShell(offGrid());
     dragged.drag({ x: 2.6, y: 1.24 }, { x: 3.9, y: 1.4 });
     const one = placed(clicks, "stair").map((p) => asPlaced(clicks, p));
     expect(one).toHaveLength(2);
@@ -111,7 +101,7 @@ describe("placing it (AC-04, AC-06, AC-07)", () => {
   });
 
   it("Esc after click 1 goes back to hover and places nothing", () => {
-    const shell = shellOf(loftRoom());
+    const shell = stairShell(loftRoom());
     shell.click({ x: 2.6, y: 2.03 });
     expect(phase(shell)).toBe("fixed");
     shell.key("Escape");
@@ -126,7 +116,7 @@ describe("placing it (AC-04, AC-06, AC-07)", () => {
   });
 
   it("R while caught does nothing", () => {
-    const shell = shellOf(loftRoom());
+    const shell = stairShell(loftRoom());
     shell.moveTo({ x: 2.6, y: 2.03 });
     const before = ghost(shell);
     shell.key("r");
@@ -146,7 +136,7 @@ describe("with no edge caught (AC-10, stairdraw.07)", () => {
     // Today's: the same gestures in the room with no deck at all give the same stair, reaching nothing at its 2.15.
     const plain = (): Document => checked(withCommands(roomDoc(), ...base));
     const run = (doc: Document, gesture: (shell: FakeShell) => void) => {
-      const shell = shellOf(doc);
+      const shell = stairShell(doc);
       gesture(shell);
       return placed(shell, "stair").map((p) => asPlaced(shell, p));
     };
@@ -176,7 +166,7 @@ describe("the ghost at the rise (AC-13, stairs.33)", () => {
         { type: "setObjectSize", objectId: "sh/o0", w: 1, d: { standard: 0.6 }, h: { standard: 0.3 }, z: { standard: 1 } },
       ),
     );
-    const shell = shellOf(doc);
+    const shell = stairShell(doc);
     shell.moveTo({ x: 1.5, y: 2.93 });
     expect(ghost(shell)).toMatchObject({ at: { x: 1.3, y: 2.9 }, rotation: 90, d: 0.6, h: 0.45, reaches: "plat/k0", fits: true });
     shell.click({ x: 1.5, y: 2.93 }); // too low to turn: one click places it (stairdraw.58)
@@ -191,7 +181,7 @@ describe("sliding on a short edge (AC-02, stairdraw.59)", () => {
   const small = (): Document => checked(withCommands(roomDoc(), ...base, { type: "addDeck", opId: "plat", preset: "platform", at: { x: 0.7, y: 2 }, w: 1.2, d: 1.2, name: "Platform" }));
 
   it("a Stair can sit in the middle of a 1.20 edge, not only flush to an end", () => {
-    const shell = shellOf(small());
+    const shell = stairShell(small());
     shell.moveTo({ x: 1.6, y: 2.0 }); // its sides 0.15 from each end, past the 0.125 m
     expect(ghost(shell)).toMatchObject({ at: { x: 1.3, y: expect.closeTo(2, 9) }, reaches: "plat/k0" });
     shell.moveTo({ x: 1.6, y: 2.2 }); // within 10 px of the end: flush
@@ -199,7 +189,7 @@ describe("sliding on a short edge (AC-02, stairdraw.59)", () => {
   });
 
   it("with Ctrl it slides to the centimetre, with no end snap", () => {
-    const shell = shellOf(small());
+    const shell = stairShell(small());
     shell.moveTo({ x: 1.6, y: 2.03 }, { ctrl: true });
     expect(ghost(shell)?.at.y).toBeCloseTo(2.03, 9);
     shell.moveTo({ x: 1.6, y: 2.12 }, { ctrl: true });
@@ -215,7 +205,7 @@ describe("guides and the caught edge (stairdraw.02)", () => {
     const doc = checked(
       withCommands(loftRoom(), { type: "placeObject", opId: "b", state: "s0", object: { kind: "block", size: { w: 0.6, d: 0.6 } }, at: { x: 2.25, y: 3.9 }, rotation: 0, deck: null }),
     );
-    const shell = shellOf(doc);
+    const shell = stairShell(doc);
     shell.moveTo({ x: 5.3, y: 2 });
     shell.key("r");
     shell.moveTo({ x: 3.425, y: 1.53 });
@@ -256,7 +246,7 @@ describe("the swing and the L (AC-05, AC-06, AC-08)", () => {
   const ghostPose = (g: ObjectGhost | undefined) => g && { at: g.at, rotation: g.rotation, w: g.w, d: g.d, h: g.h };
 
   it("click, swing right, click places an L equal to its ghost: three parts, one undo removes all three, both flights in every layout", () => {
-    const shell = shellOf(loftRoom());
+    const shell = stairShell(loftRoom());
     shell.click(TOP);
     shell.moveTo(RIGHT);
     const g = ghost(shell);
@@ -279,10 +269,10 @@ describe("the swing and the L (AC-05, AC-06, AC-08)", () => {
   });
 
   it("› swinging left mirrors it", () => {
-    const right = shellOf(loftRoom());
+    const right = stairShell(loftRoom());
     right.click(TOP);
     right.click(RIGHT);
-    const left = shellOf(loftRoom());
+    const left = stairShell(loftRoom());
     left.click(TOP);
     left.moveTo(LEFT);
     expect(ghost(left)?.shape).toBe("l-left");
@@ -297,16 +287,16 @@ describe("the swing and the L (AC-05, AC-06, AC-08)", () => {
   });
 
   it("› press, swing, release gives the same L", () => {
-    const clicks = shellOf(loftRoom());
+    const clicks = stairShell(loftRoom());
     clicks.click(TOP);
     clicks.click(RIGHT);
-    const dragged = shellOf(loftRoom());
+    const dragged = stairShell(loftRoom());
     dragged.drag(TOP, RIGHT);
     expect(placedL(dragged)).toEqual(placedL(clicks));
   });
 
   it("› the L ghost draws both flights, 6 risers each, and the landing as a deck ghost, red where the L doesn't fit", () => {
-    const shell = shellOf(loftRoom());
+    const shell = stairShell(loftRoom());
     shell.click(TOP);
     shell.moveTo(RIGHT);
     const landing = lOf(ghost(shell))?.landing;
@@ -333,7 +323,7 @@ describe("the swing and the L (AC-05, AC-06, AC-08)", () => {
   });
 
   it("› with a ship's ladder, one click places the straight flight (AC-08, stairdraw.56)", () => {
-    const shell = shellOf(loftRoom(), "shipsLadder");
+    const shell = stairShell(loftRoom(), "shipsLadder");
     shell.moveTo({ x: 2.3, y: 2.03 });
     const straight = asGhost(ghost(shell));
     shell.click({ x: 2.3, y: 2.03 });
@@ -344,7 +334,7 @@ describe("the swing and the L (AC-05, AC-06, AC-08)", () => {
   });
 
   it("› a ship's ladder pressed and dragged sideways keeps the straight ghost; the release places it (AC-08)", () => {
-    const shell = shellOf(loftRoom(), "shipsLadder");
+    const shell = stairShell(loftRoom(), "shipsLadder");
     shell.moveTo({ x: 2.3, y: 2.03 });
     const straight = asGhost(ghost(shell));
     shell.down({ x: 2.3, y: 2.03 });
@@ -357,7 +347,7 @@ describe("the swing and the L (AC-05, AC-06, AC-08)", () => {
   });
 
   it("› a spiral places on one click, its entry-side zone in both layouts (AC-08, AC-14)", () => {
-    const shell = shellOf(loftRoom(), "spiralStair");
+    const shell = stairShell(loftRoom(), "spiralStair");
     shell.moveTo({ x: 2.6, y: 2.03 });
     const round = asGhost(ghost(shell));
     shell.click({ x: 2.6, y: 2.03 });
@@ -370,7 +360,7 @@ describe("the swing and the L (AC-05, AC-06, AC-08)", () => {
   it("› a red ship's ladder places nothing on click 1 and pins its chips (stairdraw.48, .56)", () => {
     // A box at x 2.7–3.3 across the ladder's 1.10 run from x 1.9; a rung ladder's 0.58 still fits.
     const doc = checked(withCommands(loftRoom(), { type: "placeObject", opId: "b", state: "s0", object: { kind: "block", size: { w: 0.6, d: 0.6 } }, at: { x: 3.0, y: 2 }, rotation: 0, deck: null }));
-    const shell = shellOf(doc, "shipsLadder");
+    const shell = stairShell(doc, "shipsLadder");
     shell.moveTo({ x: 2.3, y: 2.03 });
     expect(ghost(shell)?.fits).toBe(false);
     shell.click({ x: 2.3, y: 2.03 });
@@ -384,7 +374,7 @@ describe("the swing and the L (AC-05, AC-06, AC-08)", () => {
 
   it("› to a 0.45 platform an L is too low to turn: one click places the straight flight (stairdraw.58)", () => {
     const doc = checked(withCommands(roomDoc(), ...base, { type: "addDeck", opId: "plat", preset: "platform", at: { x: 0.7, y: 2 }, w: 1.2, d: 3.8, name: "Platform" }));
-    const shell = shellOf(doc);
+    const shell = stairShell(doc);
     shell.moveTo({ x: 1.5, y: 2.03 });
     const straight = asGhost(ghost(shell));
     expect(straight).toMatchObject({ at: { x: 1.3, y: 2 }, h: 0.45, reaches: "plat/k0" });
@@ -395,7 +385,7 @@ describe("the swing and the L (AC-05, AC-06, AC-08)", () => {
 
   it("› to a 0.45 platform, pressed and dragged sideways, the ghost stays straight and the release places it", () => {
     const doc = checked(withCommands(roomDoc(), ...base, { type: "addDeck", opId: "plat", preset: "platform", at: { x: 0.7, y: 2 }, w: 1.2, d: 3.8, name: "Platform" }));
-    const shell = shellOf(doc);
+    const shell = stairShell(doc);
     shell.moveTo({ x: 1.5, y: 2.03 });
     const straight = asGhost(ghost(shell));
     shell.down({ x: 1.5, y: 2.03 });
@@ -424,7 +414,7 @@ describe("the fix chips (AC-12)", () => {
   const flightPose = (g: ObjectGhost | undefined | null) => g && { at: g.at, rotation: g.rotation, w: g.w, d: g.d, h: g.h };
 
   it("hovering a chip previews its stair; clicking places it in one edit; the armed kind stays Stair", () => {
-    const shell = shellOf(short());
+    const shell = stairShell(short());
     shell.click(TOP);
     shell.moveTo({ x: 3.4, y: 2.03 }); // straight out, the cursor a little to the right (+y)
     shell.send({ type: "pointerLeave" }); // on the way to the hint line
@@ -474,7 +464,7 @@ describe("the fix chips (AC-12)", () => {
   });
 
   it("› chips before click 1 place at the hovered point", () => {
-    const shell = shellOf(short());
+    const shell = stairShell(short());
     shell.moveTo(TOP);
     expect(phase(shell)).toBe("hover");
     shell.send({ type: "pointerLeave" });
@@ -490,7 +480,7 @@ describe("the fix chips (AC-12)", () => {
   });
 
   it("› the pointer leaving keeps a caught gesture and its ghost frozen; with no edge caught the ghost goes, as today", () => {
-    const shell = shellOf(loftRoom());
+    const shell = stairShell(loftRoom());
     shell.moveTo(TOP);
     const hovered = ghost(shell);
     shell.send({ type: "pointerLeave" });
@@ -518,7 +508,7 @@ describe("the fix chips (AC-12)", () => {
 
   it("› off the canvas, an L asked of a rise too low to turn keeps its prompt (the cursor is the gesture's, not the pointer's)", () => {
     const doc = checked(withCommands(roomDoc(), ...base, { type: "addDeck", opId: "plat", preset: "platform", at: { x: 0.7, y: 2 }, w: 1.2, d: 3.8, name: "Platform" }));
-    const shell = shellOf(doc);
+    const shell = stairShell(doc);
     shell.down({ x: 1.5, y: 2.03 }); // held: one click would place it (stairdraw.58)
     shell.moveTo({ x: 1.5, y: 3.0 });
     const asked = shell.view().commandBar.prompt;

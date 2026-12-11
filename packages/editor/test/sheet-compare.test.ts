@@ -6,7 +6,9 @@ import { pagesOf, sheetSet, type SheetPage } from "../src/export/sheet";
 import { PRESENTATION_STYLE } from "../src/view/plan-style";
 import type { Primitive } from "../src/view/scene-types";
 import { LOFT_ROOM_LOFT, clearRoomDoc, loftRoomDoc, roomDoc, wallBetween, withCommands } from "./builders";
-import { FakeHost, FakeShell } from "./fake-shell";
+import { FakeShell } from "./fake-shell";
+import { pageTexts, exportOpened } from "./scene-readers";
+import { datedHost } from "./kit";
 
 // A compare sheet (sheetset.11, .12; AC-07): 2 to 4 panes at one scale and framing, named at the top, sharing edges.
 //
@@ -34,12 +36,7 @@ const addCompare = (drawings: readonly SheetDrawing[], fields: Fields = {}): Com
 /** A room with Day and Night, or Guests too, and a compare sheet of those. */
 const compared = (doc: Document, drawings: readonly SheetDrawing[] = DAY_NIGHT, fields: Fields = {}): Document => withCommands(doc, rename, addNight, addGuests, addCompare(drawings, fields));
 
-function host(): FakeHost {
-  const h = new FakeHost();
-  h.today = () => "2026-10-13";
-  return h;
-}
-const options = (paper: PaperName, scale: number | "fit") => ({ projectName: "Flat", paper, scale, host: host(), finishes: true });
+const options = (paper: PaperName, scale: number | "fit") => ({ projectName: "Flat", paper, scale, host: datedHost(), finishes: true });
 
 function comparePage(doc: Document, paper: PaperName = "A3", scale: number | "fit" = 50): { page: SheetPage; area: Rect } {
   const set = sheetSet(doc, options(paper, scale));
@@ -61,8 +58,7 @@ const isSideBySide = (page: SheetPage): boolean => {
 };
 
 type Text = Extract<Primitive, { kind: "text" }>;
-const texts = (page: SheetPage): Text[] => page.primitives.flatMap((p) => (p.kind === "text" ? [p] : []));
-const named = (page: SheetPage, text: string): Text | undefined => texts(page).find((t) => t.text === text);
+const named = (page: SheetPage, text: string): Text | undefined => pageTexts(page).find((t) => t.text === text);
 /** The walls' fills in a pane, the plan's only near-black polygons. */
 function wallPoints(page: SheetPage, pane: number) {
   const clip = clipsOf(page)[pane];
@@ -71,11 +67,6 @@ function wallPoints(page: SheetPage, pane: number) {
 }
 const span = (values: readonly number[]): number => Math.max(...values) - Math.min(...values);
 
-function opened(doc: Document): FakeShell {
-  const shell = FakeShell.withDocument(doc);
-  shell.ui({ type: "openExport" });
-  return shell;
-}
 function rowOf(shell: FakeShell, id = COMPARE) {
   const row = shell.view().sheetsView?.sheets.find((s) => s.id === id);
   if (!row) throw new Error(`no row ${id}`);
@@ -180,7 +171,7 @@ describe("what a pane holds (AC-07)", () => {
   it("a long name cuts inside its pane", () => {
     const doc = withCommands(roomDoc(), { type: "renameState", stateId: "s0", name: "A rather long name for a layout" }, addNight, addCompare(DAY_NIGHT, { split: "sideBySide" }));
     const page = comparePage(withCommands(doc, addGuests, { type: "setSheet", sheetId: COMPARE, drawings: [...DAY_NIGHT, at(GUESTS), at("s0", null)] })).page;
-    expect(texts(page).some((t) => t.text.startsWith("A RATHER") && t.text.endsWith("…"))).toBe(true);
+    expect(pageTexts(page).some((t) => t.text.startsWith("A RATHER") && t.text.endsWith("…"))).toBe(true);
   });
 
   it("one scale and framing for all: the same offset in every pane, each true to scale", () => {
@@ -207,7 +198,7 @@ describe("what a pane holds (AC-07)", () => {
 
   it("the title and scale still print at the bottom left, once", () => {
     const stacked = comparePage(compared(roomDoc(), DAY_NIGHT, { title: "Layout options", split: "stacked" }));
-    const tags = texts(stacked.page).filter((t) => t.text.includes("scale 1:"));
+    const tags = pageTexts(stacked.page).filter((t) => t.text.includes("scale 1:"));
     expect(tags.map((t) => t.text)).toEqual(["LAYOUT OPTIONS  ·  scale 1:50"]);
     expect(tags[0]?.at.x).toBeLessThan(stacked.area.x + 5);
     expect(tags[0]?.at.y).toBeLessThan(stacked.area.y + 6);
@@ -217,7 +208,7 @@ describe("what a pane holds (AC-07)", () => {
     const labelled = withCommands(roomDoc(), { type: "labelZone", id: "L1", at: { x: 3, y: 2 }, name: "Living", finish: null });
     const set = comparePage(compared(labelled, DAY_NIGHT, { split: "stacked" }));
     const columnX = set.page.widthMm - MARGIN_MM - columnMm("A3");
-    const inColumn = texts(set.page).filter((t) => t.at.x >= columnX);
+    const inColumn = pageTexts(set.page).filter((t) => t.at.x >= columnX);
     expect(inColumn.map((t) => t.text)).not.toContain("Living");
     expect(inColumn.some((t) => t.text.includes("Sheet 03 / 03") || t.text === "Flat")).toBe(true);
     // The bar's unit, as on a plan sheet.
@@ -225,7 +216,7 @@ describe("what a pane holds (AC-07)", () => {
   });
 
   it("at most 4, at least 2: the panel refuses leaving one; the domain refuses 5", () => {
-    const shell = opened(withCommands(roomDoc(), rename, addNight, addGuests, addCompare(DAY_NIGHT), { type: "addState", opId: "h", name: "Hall" }, { type: "addState", opId: "k", name: "Kids" }));
+    const shell = exportOpened(withCommands(roomDoc(), rename, addNight, addGuests, addCompare(DAY_NIGHT), { type: "addState", opId: "h", name: "Hall" }, { type: "addState", opId: "k", name: "Kids" }));
     const lockedOf = () => rowOf(shell).panes.filter((p) => p.locked).map((p) => p.title);
     expect(rowOf(shell).panes.map((p) => [p.title, p.on])).toEqual([["Day", true], ["Night", true], ["Guests", false], ["Hall", false], ["Kids", false]]);
     expect(lockedOf()).toEqual(["Day", "Night"]);
@@ -249,7 +240,7 @@ describe("what a pane holds (AC-07)", () => {
   });
 
   it("a pane toggled is one undo step, in the choices' order", () => {
-    const shell = opened(compared(roomDoc(), [at("s0"), at(GUESTS)]));
+    const shell = exportOpened(compared(roomDoc(), [at("s0"), at(GUESTS)]));
     const before = shell.doc();
     toggle(shell, NIGHT);
     expect(panesOf(shell).map((d) => d.layout)).toEqual(["s0", NIGHT, GUESTS]);
@@ -261,7 +252,7 @@ describe("what a pane holds (AC-07)", () => {
     const labelled = withCommands(loftRoomDoc(), { type: "labelZone", id: "L1", at: { x: 4.8, y: 2 }, name: "Living", finish: null });
     const doc = withCommands(labelled, rename, addCompare([at("s0"), at("s0", LOFT_ROOM_LOFT)], { split: "stacked" }));
     const { page } = comparePage(doc);
-    const shell = opened(doc);
+    const shell = exportOpened(doc);
     const [floorName, loftName] = rowOf(shell).panes.filter((p) => p.on).map((p) => p.title);
     expect(floorName).toBe("Day");
     expect(loftName).toMatch(/^Day · /);
@@ -276,7 +267,7 @@ describe("what a pane holds (AC-07)", () => {
   });
 
   it("a project with one layout and a loft can add a compare: its floor and its loft", () => {
-    const shell = opened(withCommands(loftRoomDoc(), rename));
+    const shell = exportOpened(withCommands(loftRoomDoc(), rename));
     expect(shell.view().sheetsView?.canCompare).toBe(true);
     shell.ui({ type: "addSheet", kind: "compare" });
     const added = sheetsOf(shell.doc()).find((s) => s.kind === "compare");
@@ -285,7 +276,7 @@ describe("what a pane holds (AC-07)", () => {
   });
 
   it("with Day, Night and a loft, a new compare is still Day and Night", () => {
-    const shell = opened(withCommands(loftRoomDoc(), rename, addNight));
+    const shell = exportOpened(withCommands(loftRoomDoc(), rename, addNight));
     shell.ui({ type: "addSheet", kind: "compare" });
     const added = sheetsOf(shell.doc()).find((s) => s.kind === "compare");
     expect(added && sheetDrawings(added)).toEqual(DAY_NIGHT);
@@ -294,7 +285,7 @@ describe("what a pane holds (AC-07)", () => {
 });
 
 describe("a compare sheet's title follows its panes, as a plan's does", () => {
-  const titled = (title: string): FakeShell => opened(compared(roomDoc(), DAY_NIGHT, { title }));
+  const titled = (title: string): FakeShell => exportOpened(compared(roomDoc(), DAY_NIGHT, { title }));
   const stored = (shell: FakeShell): string | undefined => sheetsOf(shell.doc()).find((s) => s.id === COMPARE)?.title;
 
   it("one still naming its panes follows them", () => {
@@ -329,7 +320,7 @@ describe("what the note reads on a compare sheet (AC-06)", () => {
     // Framed up by 0.85 m at 1:50 in a stacked pane on A3, 2.99 m each way inside the inset: the walls stay in it, the floor's swing doesn't.
     const fields: Fields = { split: "stacked", scale: 50, cy: 0.85 };
     const part = (drawings: readonly SheetDrawing[]): boolean => {
-      const shell = opened(withCommands(base, addCompare(drawings, fields)));
+      const shell = exportOpened(withCommands(base, addCompare(drawings, fields)));
       setPaper(shell, "A3");
       return rowOf(shell).partOfPlan;
     };
@@ -341,7 +332,7 @@ describe("what the note reads on a compare sheet (AC-06)", () => {
   it("the frame is the pane under its name, not the page: the band counts", () => {
     // 8.2 × 6 m: landscape on A3, 120 mm tall at 1:50, in a stacked pane of 138.5 mm: 128.5 inside the inset, 119.5 under the 9 mm band.
     const doc = compared(clearRoomDoc(8, 5.8, "r"), DAY_NIGHT, { split: "stacked", scale: 50 });
-    const shell = opened(doc);
+    const shell = exportOpened(doc);
     setPaper(shell, "A3");
     expect(rowOf(shell).partOfPlan).toBe(true);
     expect(rowOf(shell, "auto/0").partOfPlan).toBe(false); // the same plan and page alone holds it
@@ -352,7 +343,7 @@ describe("what the note reads on a compare sheet (AC-06)", () => {
   });
 
   it("dragging past the pane shows the note, and Centre clears it", () => {
-    const shell = opened(compared(roomDoc(), DAY_NIGHT, { split: "stacked", scale: 100 }));
+    const shell = exportOpened(compared(roomDoc(), DAY_NIGHT, { split: "stacked", scale: 100 }));
     setPaper(shell, "A3");
     expect(rowOf(shell).partOfPlan).toBe(false);
     shell.ui({ type: "frameSheet", id: COMPARE, dxMm: 0, dyMm: 200 });
@@ -363,7 +354,7 @@ describe("what the note reads on a compare sheet (AC-06)", () => {
   });
 
   it("the chip counts a compare sheet, ticked", () => {
-    const shell = opened(compared(roomDoc(), DAY_NIGHT, { split: "stacked", scale: 20 }));
+    const shell = exportOpened(compared(roomDoc(), DAY_NIGHT, { split: "stacked", scale: 20 }));
     setGeneral(shell, "100");
     expect(shell.view().sheetsView?.status).toContain("1 shows part of the plan");
   });
@@ -380,7 +371,7 @@ describe("what the note reads on a compare sheet (AC-06)", () => {
   });
 
   it("a pane's name counts for the characters the PDF can't show", () => {
-    const shell = opened(withCommands(roomDoc(), { type: "renameState", stateId: "s0", name: "日本" }, addNight, addCompare(DAY_NIGHT, { title: "Plain" }), { type: "setSheet", sheetId: "auto/0", title: "Plain too" }));
+    const shell = exportOpened(withCommands(roomDoc(), { type: "renameState", stateId: "s0", name: "日本" }, addNight, addCompare(DAY_NIGHT, { title: "Plain" }), { type: "setSheet", sheetId: "auto/0", title: "Plain too" }));
     expect(shell.view().sheetsView?.warning).not.toBeNull();
   });
 });

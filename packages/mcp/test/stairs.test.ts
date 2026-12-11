@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Listing as DrawingSummary } from "./harness";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 import { emptyDocument, execute, heightsOf, rectangleRoom, STAIR_LANDING, stairEdges, stairOnEdge, unwrap, type Command, type Document } from "@fm/domain";
 import { stairLine } from "../src/stair-lines";
 
@@ -16,10 +16,7 @@ afterEach(() => {
 });
 
 type Edited = DrawingSummary & { result: { object?: string; objects?: string[]; deck?: string } };
-function summary(r: Reply): Edited {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Edited => replyJson(r);
 
 /**
  * A 7 × 2.5 room at (0, 0) under a 3.20 ceiling (inner faces x 0.1 to 6.9, y 0.1 to 2.4) with a loft over x 0.1 to 3.6
@@ -161,7 +158,7 @@ describe("add_stair (stairdraw.16, .20, AC-15)", () => {
     const { tools } = await studio();
     // A platform at +0.45 over x 5.0–6.6, y 1.5–2.4: its front edge at y 1.5 faces the room.
     const deck = summary(await tools.addDeck({ preset: "platform", centre: { x: 5.8, y: 1.95 }, width: 1.6, depth: 0.9 })).result.deck ?? "";
-    const placed = summary(await tools.addStair({ layout: "s0", kind: "storageSteps", deck, at: { x: 5.8, y: 1.5 } }));
+    const placed = summary(await tools.addStair({ layout: "s0", kind: "storageSteps", reaches: deck, at: { x: 5.8, y: 1.5 } }));
     const id = placed.result.objects?.[0] ?? placed.result.object ?? "";
     const object = placed.objects.find((o) => o.id === id);
     expect(object?.kind).toBe("storageSteps");
@@ -197,7 +194,7 @@ describe("add_stair (stairdraw.16, .20, AC-15)", () => {
       if (!parts.ok) throw new Error(parts.error);
       expect(parts.value.flights).toHaveLength(1);
       const [flight] = parts.value.flights;
-      const placed = summary(await tools.addStair({ layout: "s0", kind, deck, at }));
+      const placed = summary(await tools.addStair({ layout: "s0", kind, reaches: deck, at }));
       const id = placed.result.object ?? "";
       expect(id).toMatch(/\/s0\/o0$/); // the flight's id, read from the patch
       expect(flightIn(session.drawing(), id, "s0")).toEqual({ at: flight?.at, rotation: flight?.rotation, w: flight?.w, d: flight?.d, h: flight?.h, reaches: deck, on: null });
@@ -214,7 +211,7 @@ describe("add_stair (stairdraw.16, .20, AC-15)", () => {
       if (before === null) throw new Error("no drawing");
       const parts = stairOnEdge(before, { state: "s0", kind: "stair", deck: loft, at, shape, surface: null });
       if (!parts.ok) throw new Error(`${shape}: ${parts.error}`);
-      const placed = summary(await tools.addStair({ layout: "s0", kind: "stair", deck: loft, at, shape }));
+      const placed = summary(await tools.addStair({ layout: "s0", kind: "stair", reaches: loft, at, shape }));
       const ids = parts.value.landing === null ? [placed.result.object ?? ""] : (placed.result.objects ?? []);
       expect(ids).toHaveLength(parts.value.flights.length);
       expect(placed.result.object).toBe(ids[0]); // the flight on the edge
@@ -246,7 +243,7 @@ describe("add_stair (stairdraw.16, .20, AC-15)", () => {
     const at = { x: 3, y: 4.2 };
     const lowerX = async (shape: "l-left" | "l-right") => {
       const { tools, loft } = await squareRoom();
-      const placed = summary(await tools.addStair({ layout: "s0", kind: "stair", deck: loft, at, shape }));
+      const placed = summary(await tools.addStair({ layout: "s0", kind: "stair", reaches: loft, at, shape }));
       const [upper, lower] = placed.result.objects ?? [];
       const centre = (id: string | undefined) => placed.objects.find((o) => o.id === id)?.placements.s0?.centre;
       return { upper: centre(upper), lower: centre(lower) };
@@ -264,7 +261,7 @@ describe("add_stair (stairdraw.16, .20, AC-15)", () => {
 
   it("get_drawing after an L lists the landing deck and the upper flight starting at it", async () => {
     const { tools, loft } = await squareRoom();
-    const placed = summary(await tools.addStair({ layout: "s0", kind: "stair", deck: loft, at: { x: 3, y: 4.2 }, shape: "l-right" }));
+    const placed = summary(await tools.addStair({ layout: "s0", kind: "stair", reaches: loft, at: { x: 3, y: 4.2 }, shape: "l-right" }));
     const s = summary(await tools.getDrawing({}));
     const landing = s.decks.find((d) => d.id === placed.result.deck);
     expect(landing).toMatchObject({ name: "Landing", solid: true });
@@ -283,7 +280,7 @@ describe("add_stair (stairdraw.16, .20, AC-15)", () => {
       sessions.push(alice);
       const project = session.project();
       expect(project !== null && (await alice.openProject(project.id)).ok).toBe(true);
-      const placed = summary(await tools.addStair({ layout: "s0", kind: "stair", deck: loft, at: { x: 3, y: 4.2 }, shape }));
+      const placed = summary(await tools.addStair({ layout: "s0", kind: "stair", reaches: loft, at: { x: 3, y: 4.2 }, shape }));
       await server.settle();
       const landing = placed.result.deck === undefined ? undefined : session.drawing()?.decks[placed.result.deck];
       const [fx = NaN, fy = NaN] = placed.objects.find((o) => o.id === placed.result.object)?.placements.s0?.centre ?? [];
@@ -298,13 +295,13 @@ describe("add_stair (stairdraw.16, .20, AC-15)", () => {
   it("add_stair places the flight in every layout state, with shape straight by default or given", async () => {
     const { tools, loft, session } = await studio();
     const night = summary(await tools.addLayout({ name: "Night" })).layouts.find((st) => st.name === "Night")?.id ?? "";
-    const id = summary(await tools.addStair({ layout: "s0", kind: "storageStair", deck: loft, at: { x: 3.6, y: 1.3 }, shape: "straight" })).result.object ?? "";
+    const id = summary(await tools.addStair({ layout: "s0", kind: "storageStair", reaches: loft, at: { x: 3.6, y: 1.3 }, shape: "straight" })).result.object ?? "";
     expect(flightIn(session.drawing(), id, night)).toEqual(flightIn(session.drawing(), id, "s0"));
   });
 
   it("add_stair refuses a point off any edge that catches, a non-stair kind, and a stair that doesn't fit, each with the domain's reason", async () => {
     const { tools, loft, session } = await studio();
-    const ask = { layout: "s0", kind: "storageStair", deck: loft };
+    const ask = { layout: "s0", kind: "storageStair", reaches: loft };
     const objects = () => Object.keys(session.drawing()?.objects ?? {}).length;
     // 5 cm off the right edge; on the left edge, flush against the wall.
     expect(await tools.addStair({ ...ask, at: { x: 3.65, y: 1.3 } })).toEqual({ text: "Not on an edge a stair can go up to", isError: true });
@@ -323,13 +320,13 @@ describe("add_stair (stairdraw.16, .20, AC-15)", () => {
     expect(objects()).toBe(before);
     // A 0.45 platform takes 3 risers of a Stair: too few to split into two flights.
     const platform = summary(await tools.addDeck({ preset: "platform", centre: { x: 6.3, y: 1.25 }, width: 1, depth: 1 })).result.deck ?? "";
-    expect(await tools.addStair({ ...ask, kind: "stair", deck: platform, at: { x: 5.8, y: 1.25 }, shape: "l-left" })).toEqual({ text: "Too low for an L: each flight needs two risers", isError: true });
+    expect(await tools.addStair({ ...ask, kind: "stair", reaches: platform, at: { x: 5.8, y: 1.25 }, shape: "l-left" })).toEqual({ text: "Too low for an L: each flight needs two risers", isError: true });
   });
 
   it("add_stair refuses an unknown layout state or deck, naming the id", async () => {
     const { tools, loft } = await studio();
-    expect(await tools.addStair({ layout: "zz", kind: "storageStair", deck: loft, at: { x: 3.6, y: 1.3 } })).toEqual({ text: "No layout has the id zz", isError: true });
-    expect(await tools.addStair({ layout: "s0", kind: "storageStair", deck: "zz/k9", at: { x: 3.6, y: 1.3 } })).toEqual({ text: "No deck has the id zz/k9", isError: true });
+    expect(await tools.addStair({ layout: "zz", kind: "storageStair", reaches: loft, at: { x: 3.6, y: 1.3 } })).toEqual({ text: "No layout has the id zz", isError: true });
+    expect(await tools.addStair({ layout: "s0", kind: "storageStair", reaches: "zz/k9", at: { x: 3.6, y: 1.3 } })).toEqual({ text: "No deck has the id zz/k9", isError: true });
   });
 });
 
@@ -432,7 +429,7 @@ describe("set_stair (AC-07)", () => {
 describe("set_stair options (steps.07, AC-07, AC-11)", () => {
   it("set_stair hooks on a rung ladder is one edit; get_drawing lists it; on a stair it is refused with the reason", async () => {
     const { tools, loft } = await studio();
-    const placed = summary(await tools.addStair({ layout: "s0", kind: "rungLadder", deck: loft, at: { x: 3.6, y: 1.0 } }));
+    const placed = summary(await tools.addStair({ layout: "s0", kind: "rungLadder", reaches: loft, at: { x: 3.6, y: 1.0 } }));
     const ladder = placed.result.object ?? "";
     const set = summary(await tools.setStair({ object: ladder, hooks: true }));
     expect(set.objects.find((o) => o.id === ladder)?.options).toEqual(["hooks"]);
@@ -446,7 +443,7 @@ describe("set_stair options (steps.07, AC-07, AC-11)", () => {
     const { tools } = await squareRoom();
     const doc = await tools.getDrawing({});
     const loft = summary(doc).decks?.[0]?.id ?? "";
-    const placed = summary(await tools.addStair({ layout: "s0", kind: "winderStair", deck: loft, at: { x: 3, y: 4.2 } }));
+    const placed = summary(await tools.addStair({ layout: "s0", kind: "winderStair", reaches: loft, at: { x: 3, y: 4.2 } }));
     const winder = placed.result.object ?? "";
     expect(stairOf(placed, winder)?.line).toMatch(/12 risers of 0\.179, 3 winders, going 0\.272, run 3\.07/);
     const set = summary(await tools.setStair({ object: winder, riser: 0.18, leftEntry: true }));

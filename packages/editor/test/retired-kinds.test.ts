@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { deserialize, serialize, unwrap, type Document } from "@fm/domain";
 import type { Primitive } from "../src/view/scene-types";
-import type { ViewModel } from "../src/view/view-model";
 import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { fields } from "./scene-readers";
 
 // Retired kinds (furnish.19, AC-16): the Kitchen block and the Bathroom block have no tile and are offered nowhere,
 // but a stored drawing holding them still opens, draws them, moves them and deletes them.
@@ -15,7 +15,6 @@ const stored: Document = unwrap(deserialize(JSON.parse(JSON.stringify(serialize(
   { type: "placeObject", deck: null, opId: "b", state: "s0", object: { kind: "bathroomBlock" }, at: { x: 4.5, y: 3.9 } },
 ))))));
 
-const fields = (vm: ViewModel) => ("fields" in vm.properties ? vm.properties.fields : []);
 const kindField = (shell: FakeShell) => fields(shell.view()).find((f) => f.id === "kind");
 const objectKinds = (shell: FakeShell) => Object.values(shell.doc().objects).map((o) => o.kind);
 const count = (ps: readonly Primitive[], kind: Primitive["kind"]) => ps.filter((p) => p.kind === kind).length;

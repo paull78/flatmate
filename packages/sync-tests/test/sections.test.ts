@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Command } from "@fm/domain";
-import { Net, sharedRoom, type Client } from "./net";
+import { Net, sharedRoom, run } from "./net";
 
 // Sections through the real server (section.09; AC-02): the letter is the row's ID, so taking one is an ordinary edit of
 // one row, with no new rule.
 
-const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
 const add = (y: number): Command => ({ type: "addSection", a: { x: 1, y }, b: { x: 5, y }, side: 1 });
 
 describe("sections against the real server", () => {

@@ -66,7 +66,7 @@ const setParts = (kind: string): Appearance => (_config, w, d, h, options) => {
   const one = (options?.roundChairs === true ? roundChair : chair)(CHAIR_SIZE.w, CHAIR_SIZE.d, h);
   const chairs = l.chairs.flatMap((c) => {
     const centre = rotateAbout({ x: c.at.x, y: c.at.y - CHAIR_SIZE.d / 2 }, c.at, c.rotation);
-    return posed(one, { at: local(centre), rotation: c.rotation }, []);
+    return posed(one, { at: local(centre), rotation: c.rotation }, []).map((p): Part => ({ ...p, fixed: true })); // a colour is the table's (colours.08)
   });
   return [...posed(table, { at: local({ x: l.tableAt.x, y: l.tableAt.y - td / 2 }), rotation: 0 }, own), ...chairs];
 };

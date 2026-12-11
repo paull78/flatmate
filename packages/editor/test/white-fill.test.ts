@@ -5,9 +5,11 @@ import { PALETTE, tileLook } from "../src/view/palette";
 import { planPicture } from "../src/view/picture";
 import { PRESENTATION_STYLE } from "../src/view/plan-style";
 import { floorView } from "../src/view/plan-view";
-import type { LayerName, Primitive, Scene } from "../src/view/scene-types";
+import type { Primitive } from "../src/view/scene-types";
 import { labelledDoc, roomDoc, withCommands, withoutSheetFinishes } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { layer } from "./scene-readers";
+import { placeXY } from "./kit";
 
 // White over finishes, per picture (seating.02, AC-01): with the picture showing finishes and the document holding one,
 // every piece fills white with the mockup's thin grey outline; otherwise today's grey (smart.46).
@@ -20,13 +22,11 @@ const WHITE = "#ffffff";
 const WHITE_EDGE = "#5d6166";
 const PLANKS = motifDefaults("planks");
 
-const place = (opId: string, kind: string, x: number, y: number, rotation = 0): Command => ({ type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at: { x, y }, rotation });
-const PIECES: Command[] = [place("d", "desk", 1.5, 3.9), place("c", "chair", 4.5, 2.5), place("k", "wallCabinet", 4.5, 0.1, 180)];
+const PIECES: Command[] = [placeXY("d", "desk", 1.5, 3.9), placeXY("c", "chair", 4.5, 2.5), placeXY("k", "wallCabinet", 4.5, 0.1, 180)];
 
 const plain = (): Document => withCommands(labelledDoc(), ...PIECES);
 const finished = (): Document => withCommands(plain(), { type: "setFinish", id: "L1", finish: PLANKS });
 
-const layer = (scene: Scene, name: LayerName): readonly Primitive[] => scene.layers.find((l) => l.name === name)?.primitives ?? [];
 const fills = (ps: readonly Primitive[]): string[] => ps.flatMap((p) => (p.kind === "polygon" ? [p.color] : []));
 const objects = (shell: FakeShell): readonly Primitive[] => layer(shell.scene(), "objects");
 const placementOf = (doc: Document, object: string): string => {
@@ -114,7 +114,7 @@ describe("white over finishes, per picture (seating.02, AC-01)", () => {
 
   it("a deck's finish alone turns pieces white", () => {
     const deck = (...more: Command[]): Document =>
-      withCommands(roomDoc(), { type: "addDeck", opId: "p", preset: "platform", at: { x: 1.5, y: 1 }, w: 2, d: 1.4 }, place("c", "chair", 4.5, 2.5), ...more);
+      withCommands(roomDoc(), { type: "addDeck", opId: "p", preset: "platform", at: { x: 1.5, y: 1 }, w: 2, d: 1.4 }, placeXY("c", "chair", 4.5, 2.5), ...more);
     expect(fills(objects(FakeShell.withDocument(deck())))).toEqual([COLORS.object]);
     expect(fills(objects(FakeShell.withDocument(deck({ type: "setDeckFinish", deckId: "p/k0", finish: PLANKS }))))).toEqual([WHITE]);
   });

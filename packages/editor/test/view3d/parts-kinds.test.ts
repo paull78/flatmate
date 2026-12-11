@@ -250,7 +250,7 @@ describe("bathroom", () => {
   });
 });
 
-describe("the plan and the 3D view agree (gate M2 review)", () => {
+describe("the plan and the 3D view agree", () => {
   it("a loft bed draws as many pillows as its plan symbol, counted on its full width", () => {
     for (const w of [1.2, 1.3, 1.33, 1.6]) {
       const pillows = partsOf("loftBed", size("standard", w, 2.1, 0.35)).filter((p) => p.shape === "box" && p.slot === "linen" && depth(p.at) < 0.6);

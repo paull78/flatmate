@@ -1,16 +1,17 @@
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { COLORS } from "@fm/editor";
 import { clickAt, moveTo, toScreen, type WorldPoint } from "./support/canvas";
-import { waitSaved } from "./support/app-driver";
-import { placeIn } from "./support/mcp-listing";
+import { waitSaved, canvasOf } from "./support/app-driver";
+import { placeIn, list, jsonField } from "./support/mcp-listing";
 import { startMcp, type McpClient } from "./support/mcp-stdio";
 import { pieces } from "./support/pieces";
 import { distance, pixelAt } from "./support/pixels";
 import { armedCards, pickCard, showGroup } from "./support/palette";
 import { deleteProjects, storedDocument } from "./support/stored";
 import { SERVER } from "./support/server";
+import { hex } from "./support/probe3d";
 
-// The library cycle in a real browser (step 07): the rail remembers its group and hides while searching (AC-01); the
+// The library cycle in a real browser: the rail remembers its group and hides while searching (AC-01); the
 // "Dining table with chairs · 8 seats" card places a 3.20 × 2.10 set that draws 8 chairs, one at each end (AC-03,
 // AC-04); "Round chairs" in Properties rounds the chairs and one undo squares them again (AC-05). Pieces sit in a 6 × 4
 // room seeded over MCP (inner faces x 0.1 / 5.9, y 0.1 / 3.9), labelled so its free floor shows, its tag at LABEL. Thin
@@ -32,13 +33,8 @@ test.afterEach(async () => {
   contexts = [];
 });
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 const pressedGroup = (page: Page): Locator => page.locator('.palette-rail-button[aria-pressed="true"]');
 const cardKinds = (page: Page): Promise<(string | null)[]> => page.locator(".palette-card[data-kind]").evaluateAll((cards) => cards.map((c) => c.getAttribute("data-kind")));
-
-/** A JSON field read without casts (the e2e package has no MCP types). */
-const field = (v: unknown, key: string): unknown => (typeof v === "object" && v !== null ? Reflect.get(v, key) : undefined);
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
 /** A fresh project seeded over MCP (the labelled room, then `seed`), opened by Alice. */
 async function seeded(browser: Browser, seed: (claude: McpClient) => Promise<void>): Promise<{ page: Page; project: string }> {
@@ -68,9 +64,9 @@ async function seeded(browser: Browser, seed: (claude: McpClient) => Promise<voi
 async function drawnObject(project: string): Promise<unknown> {
   const claude = await startMcp(SERVER);
   try {
-    const id = field(list(field(await claude.call("list_projects"), "projects")).find((p) => field(p, "name") === project), "id");
+    const id = jsonField(list(jsonField(await claude.call("list_projects"), "projects")).find((p) => jsonField(p, "name") === project), "id");
     if (typeof id !== "string") throw new Error(`no project ${project}`);
-    const objects = list(field(await claude.call("open_project", { id }), "objects"));
+    const objects = list(jsonField(await claude.call("open_project", { id }), "objects"));
     expect(objects).toHaveLength(1);
     return objects[0];
   } finally {
@@ -105,8 +101,6 @@ async function backrest(page: Page, canvas: Locator, a: WorldPoint, b: WorldPoin
   const pixels = await region(page, canvas, a, b);
   return { fill: pixels.filter((rgb) => distance(rgb, GREY) <= 6).length, line: Math.max(...pixels.map((rgb) => distance(rgb, GREY))) };
 }
-
-const hex = (rgb: number[]): string => `#${rgb.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 
 /** How many pixels of two equal regions differ by more than 24 on a channel. */
 const changed = (a: number[][], b: number[][]): number => a.filter((rgb, i) => Math.max(...rgb.map((c, k) => Math.abs(c - (b[i]?.[k] ?? -1000)))) > 24).length;
@@ -153,13 +147,13 @@ test("the \"Dining table with chairs · 8 seats\" card, then a click: a 3.20 × 
   await moveTo(page, canvas, AWAY);
 
   const set = await drawnObject(project);
-  expect(field(set, "kind")).toBe("seatedDining");
-  const size = field(field(set, "sizes"), "standard");
-  expect(field(size, "width")).toBeCloseTo(3.2, 6);
-  expect(field(size, "depth")).toBeCloseTo(2.1, 6);
+  expect(jsonField(set, "kind")).toBe("seatedDining");
+  const size = jsonField(jsonField(set, "sizes"), "standard");
+  expect(jsonField(size, "width")).toBeCloseTo(3.2, 6);
+  expect(jsonField(size, "depth")).toBeCloseTo(2.1, 6);
   const placement = placeIn(set, "s0");
-  expect(field(placement, "rotation")).toBe(0);
-  const [cx, cy] = list(field(placement, "centre")).map(Number); // get_drawing's points are [x, y]
+  expect(jsonField(placement, "rotation")).toBe(0);
+  const [cx, cy] = list(jsonField(placement, "centre")).map(Number); // get_drawing's points are [x, y]
   if (cx === undefined || cy === undefined) throw new Error("no centre");
   const [left, right, back, front] = [cx - 1.6, cx + 1.6, cy + 1.05, cy - 1.05];
 
@@ -202,7 +196,7 @@ test("Round chairs: select the set, switch it on in Properties, its chairs draw 
   // corners, a round one cuts them by 0.12 m arcs and draws a curved band.
   const PROBE: [WorldPoint, WorldPoint] = [{ x: AT.x - 0.27, y: 3.07 }, { x: AT.x + 0.27, y: 3.23 }];
   const round = page.locator('[data-field-id="roundChairs"]');
-  const stored = async (): Promise<unknown> => field(field(Object.values((await storedDocument(project)).objects)[0], "options"), "roundChairs");
+  const stored = async (): Promise<unknown> => jsonField(jsonField(Object.values((await storedDocument(project)).objects)[0], "options"), "roundChairs");
   const MIDDLE: [WorldPoint, WorldPoint] = [{ x: AT.x - 0.05, y: 3.115 }, { x: AT.x + 0.05, y: 3.185 }];
   await expect.poll(async () => (await backrest(page, canvas, ...MIDDLE)).fill, { message: "the set is drawn" }).toBeGreaterThanOrEqual(10);
   const square = await region(page, canvas, ...PROBE);

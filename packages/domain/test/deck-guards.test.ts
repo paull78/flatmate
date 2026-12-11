@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StoredDocument } from "@fm/protocol";
-import { DECK_SIDES, emptyDocument, execute, fromStored, rectangleRoom, sameGuards, sideField, toStored, upgradeStored, type Command, type Document } from "../src";
+import { DECK_SIDES, GUARD_DROP, emptyDocument, execute, fromStored, rectangleRoom, sameGuards, sideField, toStored, upgradeStored, type Command, type Document } from "../src";
 
 // A guard per side of a deck (edges.01, .02, .08): four fields, each a kind and a height, chosen from the top at
 // creation, each set on its own; an older row's one guard goes to all four at 1.00 (AC-04, AC-05).
@@ -38,9 +38,41 @@ describe("a new deck's sides", () => {
     expect(deck?.guardRight).toEqual({ kind: "none", height: 1 });
     expect(deck?.guardFront).toEqual({ kind: "railing", height: 1 });
   });
+
+  it("picks by its own top, either side of 0.76 m", () => {
+    expect(GUARD_DROP).toBe(0.76);
+    const at = (top: number): string | undefined => build({ ...platform, top } as Command).decks["p/k0"]?.guardFront.kind;
+    expect(at(0.76)).toBe("none");
+    expect(at(0.77)).toBe("railing");
+  });
+
+  it("a bad guard is refused with its reason", () => {
+    expect(refusal(build(), { ...loft, guard: "wood" } as unknown as Command)).toContain("guard");
+  });
+});
+
+describe("changing a deck's top keeps its guards (guards.11)", () => {
+  it("raising a platform past 0.76 keeps its none", () => {
+    const doc = build(platform, { type: "setDeck", deckId: "p/k0", top: 2.15, solid: false });
+    expect(doc.decks["p/k0"]).toMatchObject(sameGuards("none"));
+  });
+
+  it("lowering a loft keeps its railing", () => {
+    const doc = build(loft, { type: "setDeck", deckId: "l/k0", top: 0.45, solid: true });
+    expect(doc.decks["l/k0"]).toMatchObject(sameGuards("railing"));
+  });
 });
 
 describe("setting one side", () => {
+  it("one guard for all sides changes only the guards", () => {
+    const before = build(loft);
+    const r = execute(before, { type: "setDeck", deckId: "l/k0", guard: "glass" });
+    if (!r.ok) throw new Error(r.error.message);
+    expect(r.value.doc.decks["l/k0"]).toEqual({ ...before.decks["l/k0"], ...sameGuards("glass") });
+    expect(execute(before, { type: "setDeck", deckId: "l/k0", guard: "none" }).ok).toBe(true);
+    expect(refusal(before, { type: "setDeck", deckId: "l/k0", guard: "x" } as unknown as Command)).toBeTruthy();
+  });
+
   it("sets one side's kind and keeps the others", () => {
     const before = build(loft);
     const r = execute(before, { type: "setDeck", deckId: "l/k0", guardRight: { kind: "none" } });

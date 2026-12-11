@@ -80,7 +80,7 @@ test("a stair on a Railing loft starts Railing; Properties sets its right side G
     // A loft over x 0.1–2.9, and a storage stair from its right edge at (2.9, 2), running +x to its foot at x 4.89.
     const added: unknown = await claude.call("add_deck", { preset: "loft", centre: { x: 1.5, y: 2 }, width: 2.8, depth: 3.8 });
     const deck = isRecord(added) && isRecord(added.result) && typeof added.result.deck === "string" ? added.result.deck : "";
-    const placed: unknown = await claude.call("add_stair", { layout: "s0", kind: "storageStair", deck, at: { x: 2.9, y: 2 } });
+    const placed: unknown = await claude.call("add_stair", { layout: "s0", kind: "storageStair", reaches: deck, at: { x: 2.9, y: 2 } });
     const stair = isRecord(placed) && isRecord(placed.result) && typeof placed.result.object === "string" ? placed.result.object : "";
     expect(await handrailOf(claude, stair)).toBe("railing");
     await page.goto(`/?name=Alice&server=${encodeURIComponent(SERVER)}`);

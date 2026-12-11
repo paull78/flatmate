@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { clickAt, drawRectRoom } from "./support/canvas";
+import { frames } from "./support/app-driver";
 
 // Export (spec "The sheets view"; AC-04, AC-05, AC-07, AC-12): the floating bar's Export opens the full-screen sheets
 // view, whose Save PDF and small menu save files.
@@ -122,9 +123,9 @@ test("only pages on screen draw", async ({ page }) => {
   await expect.poll(async () => (await draws(page))[3]).toBe(1);
   // Scrolling back to an unchanged page doesn't draw it again.
   await page.getByTestId("sheets-desk").evaluate((desk) => desk.scrollTo(0, 0));
-  await page.waitForTimeout(100);
+  await frames(page);
   await page.getByTestId("sheets-desk").evaluate((desk) => desk.scrollTo(0, desk.scrollHeight));
-  await page.waitForTimeout(100);
+  await frames(page);
   expect((await draws(page))[3]).toBe(1);
   expect((await draws(page))[0]).toBe(1);
   // A change redraws what's on screen, once it's looked at; what's scrolled away waits.
@@ -194,7 +195,7 @@ test("opening the view with a wall being drawn doesn't close it, and the wall wa
   await expect(page.getByTestId("value-input")).toBeFocused();
   await page.getByTestId("export-button").click();
   await expect(page.getByTestId("sheets-view")).toBeVisible();
-  await page.waitForTimeout(100); // a focus loss is read a tick later, and would close the view by an Escape
+  await frames(page); // a focus loss is read a tick later, and would close the view by an Escape
   await expect(page.getByTestId("sheets-view")).toBeVisible();
   await expect(page.getByTestId("sheets-view")).toBeFocused();
   await page.keyboard.type("3");

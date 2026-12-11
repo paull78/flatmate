@@ -1,21 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { deckViews, emptyDocument, execute, guardRuns, rectangleRoom, spiralRails, stairChecks, stairOnEdge, validateDocument, type Command, type Document, type Placement } from "../src";
-import { rng } from "./helpers";
+import { deckViews, execute, guardRuns, rectangleRoom, spiralRails, stairChecks, stairOnEdge, validateDocument, type Command, type Document, type Placement } from "../src";
+import { rng, build, LOFT } from "./helpers";
 
 // A spiral near the end of a deck's edge: its way off is its landing's back side, so that side has to stay on the edge. The loft is
 // at x 0.5–4.5, y 2.5–6.5; on its east edge a 1.60 spiral turns to 90°, and its landing's back side runs up the edge from `at` by
 // 0.80. So on that edge `at` is good from y 2.5 to y 5.7. In the treads' frame the back side is y 0.8, and its rail would be at 0.78.
 
-const LOFT = "l/k0";
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) {
-    const r = execute(doc, c);
-    if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-    doc = r.value.doc;
-  }
-  return doc;
-};
 const room = (...more: Command[]): Document => build(
   ...rectangleRoom({ x: 0, y: 0 }, 11, 9, "c"), { type: "setCeiling", height: 3.4 },
   { type: "addDeck", opId: "l", preset: "loft", at: { x: 2.5, y: 4.5 }, w: 4, d: 4 },

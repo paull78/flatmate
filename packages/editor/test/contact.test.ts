@@ -3,6 +3,7 @@ import { anchorAtMm, dot, emptyDocument, execute, footprintFit, footprintQuad, l
 import type { Point } from "@fm/protocol";
 import { contactPlace } from "../src/snapping/contact";
 import { bed160x200, clearRoomDoc, roomDoc, wallDoc, withCommands, ON_FLOOR } from "./builders";
+import { rng } from "./numbers";
 
 // Contact plus fit (furnish.16): the back within the tolerance straightens and flushes; another side within it turns
 // the piece only if the turned, flushed piece fits; a left or right side within it of a second face snaps into the
@@ -195,13 +196,3 @@ describe("contactPlace", () => {
 });
 
 /** mulberry32, as packages/domain/test/helpers.ts `rng`: a failure reproduces from its seed. */
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}

@@ -8,18 +8,13 @@ import { UNDERLAY_REFUSALS } from "../src/underlay";
 import { roomDoc, underlayCommand, underlayDoc } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { underlayRow } from "./kit";
 
 // The import action (import.06, .15, .16; AC-01, AC-06, AC-13): a decoded picture lands at the view's top-left as
 // one undoable put; a refusal is a toast naming the supported types.
 
 const picture = (width: number, height: number, data = "QUFB"): UnderlayImport => ({ ok: true, data, width, height });
 const importing = (shell: FakeShell, result: UnderlayImport): void => shell.ui({ type: "importUnderlay", result });
-
-function row(doc: Document): Underlay {
-  const u = doc.underlays[UNDERLAY_ID];
-  if (!u) throw new Error("no underlay row");
-  return u;
-}
 
 /** The rectangle's four corners. */
 function corners(r: Box): Point[] {
@@ -36,7 +31,7 @@ describe("importUnderlay places the picture (AC-01)", () => {
   it("AC-01: an imported picture lands with its top-left at the view's top-left, 0.01 m/px, unscaled", () => {
     const shell = FakeShell.local(); // 1200 × 800 at zoom 80, centred on (3, 2)
     importing(shell, picture(300, 120));
-    const u = row(shell.doc());
+    const u = underlayRow(shell.doc());
     expect(Object.keys(shell.doc().underlays)).toEqual([UNDERLAY_ID]);
     expect(u.at.x).toBeCloseTo(3 - 600 / 80, 9);
     expect(u.at.y).toBeCloseTo(2 + 400 / 80, 9);
@@ -58,7 +53,7 @@ describe("importUnderlay places the picture (AC-01)", () => {
     shell.wheel(37, 23);
     const camera = shell.state.camera;
     importing(shell, picture(120, 340));
-    const u = row(shell.doc());
+    const u = underlayRow(shell.doc());
     expect(u.at).toEqual(screenToWorld(camera, { x: 0, y: 0 }));
     expect(Math.hypot(u.at.x + 4.5, u.at.y - 7)).toBeGreaterThan(0.1);
     const r = rect(shell.doc());
@@ -107,7 +102,7 @@ describe("framing after an import (AC-09)", () => {
   it("AC-09: a 2000 × 1500 px picture frames itself in the importing view", () => {
     const shell = FakeShell.local(); // the view spans x −4.5…10.5, y −3…7
     importing(shell, picture(2000, 1500));
-    const u = row(shell.doc());
+    const u = underlayRow(shell.doc());
     expect(u.at.x).toBeCloseTo(-4.5, 9);
     expect(u.at.y).toBeCloseTo(7, 9);
     const r = rect(shell.doc());
@@ -128,7 +123,7 @@ describe("framing after an import (AC-09)", () => {
       const shell = FakeShell.local();
       const before = shell.state.camera;
       importing(shell, picture(width, height));
-      expect(row(shell.doc()).width).toBe(width);
+      expect(underlayRow(shell.doc()).width).toBe(width);
       return JSON.stringify(shell.state.camera) === JSON.stringify(before);
     };
     const shell = FakeShell.local();
@@ -201,12 +196,12 @@ describe("a second picture replaces the first (AC-06)", () => {
     importing(shell, picture(300, 120));
     const scale: Command = { type: "scaleUnderlay", a: { x: -3.71, y: 6.43 }, b: { x: -2.13, y: 6.07 }, distance: 2.9 };
     shell.command(scale);
-    const first = row(shell.doc());
+    const first = underlayRow(shell.doc());
     expect(first.scaled).toBe(true);
     shell.wheel(-53, 41);
     const cameraBefore = shell.state.camera;
     importing(shell, picture(120, 340, "QkJC"));
-    return { shell, first, second: row(shell.doc()), cameraBefore };
+    return { shell, first, second: underlayRow(shell.doc()), cameraBefore };
   }
 
   it("AC-06: a second picture replaces the first in one edit, fresh at the view's top-left", () => {
@@ -223,10 +218,10 @@ describe("a second picture replaces the first (AC-06)", () => {
   it("AC-06: one Undo brings back the first picture with its scale", () => {
     const { shell, first, second } = replaced();
     shell.ui({ type: "undo" });
-    expect(row(shell.doc())).toEqual(first);
-    expect(row(shell.doc()).scaled).toBe(true);
+    expect(underlayRow(shell.doc())).toEqual(first);
+    expect(underlayRow(shell.doc()).scaled).toBe(true);
     shell.ui({ type: "redo" });
-    expect(row(shell.doc())).toEqual(second);
+    expect(underlayRow(shell.doc())).toEqual(second);
   });
 
   it("AC-06: a replace is one put of underlays/underlay that expects its version", () => {
@@ -240,11 +235,11 @@ describe("a second picture replaces the first (AC-06)", () => {
 
   it("AC-06: Remove deletes the underlay and Undo brings it back", () => {
     const shell = FakeShell.withDocument(underlayDoc());
-    const original = row(shell.doc());
+    const original = underlayRow(shell.doc());
     shell.ui({ type: "removeUnderlay" });
     expect(shell.doc().underlays).toEqual({});
     shell.ui({ type: "undo" });
-    expect(row(shell.doc())).toEqual(original);
+    expect(underlayRow(shell.doc())).toEqual(original);
   });
 
   it("Remove with no underlay toasts the domain refusal and changes nothing", () => {
@@ -307,6 +302,6 @@ describe("refusals and edge cases (AC-13)", () => {
     shell.state = { ...shell.state, document: createLocalDocument({ id: "other", name: "Other" }, "g2", roomDoc()) };
     importing(shell, picture(300, 120));
     expect(shell.state.document?.project.id).toBe("other");
-    expect(row(shell.doc()).width).toBe(300);
+    expect(underlayRow(shell.doc()).width).toBe(300);
   });
 });

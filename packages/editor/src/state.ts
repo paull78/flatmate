@@ -203,6 +203,7 @@ export function entityExists(doc: Document, ref: EntityRef): boolean {
     case "sections":
     case "areas":
     case "roofWindows": // read in the domain only, through roofWindowViews (roofwin.15)
+    case "dormers": // read in the domain only, through dormerViews (dormers.05)
       return entityValue(doc, ref) !== null; // the ceiling row is read in the domain only (heights.27)
     default:
       return assertNever(ref.table);

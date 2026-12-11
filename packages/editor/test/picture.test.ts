@@ -3,10 +3,11 @@ import { emptyDocument, levelOf, MOTIFS, motifDefaults, type Document } from "@f
 import { lookPicture } from "../src/view/look";
 import { CANVAS_STYLE, LOOK_STYLE, PRESENTATION_STYLE, pictureBounds, pictureLayers, planPicture } from "../src/view/picture";
 import { COLORS } from "../src/view/colors";
-import type { LayerName, Primitive, Scene } from "../src/view/scene-types";
+import type { Primitive } from "../src/view/scene-types";
 import { labelledDoc, roomDoc, studioDoc, wallBetween, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
 import { floorView, viewAt } from "../src/view/plan-view";
+import { layer } from "./scene-readers";
 
 // The plan picture (export.01, spec Architecture): a document in a layout, drawn from the document alone, with a
 // style. The canvas takes its document layers from the same builders (AC-01, arch-review L1).
@@ -23,7 +24,6 @@ function furnishedDoc(): Document {
   );
 }
 
-const layer = (scene: Scene, name: LayerName): readonly Primitive[] => scene.layers.find((l) => l.name === name)?.primitives ?? [];
 const colors = (ps: readonly Primitive[]): Set<string> => new Set(ps.map((p) => p.color));
 
 describe("the plan picture (AC-01)", () => {

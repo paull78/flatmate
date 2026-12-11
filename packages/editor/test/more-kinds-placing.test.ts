@@ -3,6 +3,7 @@ import { placementRange, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { roomDoc } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { ghost } from "./scene-readers";
 
 // A radiator or towel rail goes back to a wall by touch to turn (catalog.08, .23): nothing new, the gesture every kind
 // has; it holds at a 0.10 m depth and at the row's 0.15 m elevation. roomDoc: 6 × 4 m, inner faces x 0.1 / 5.9,
@@ -14,7 +15,6 @@ function objectTool(doc: Document, kind: string): FakeShell {
   shell.ui({ type: "pickKind", kind });
   return shell;
 }
-const ghostOf = (shell: FakeShell) => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
 
 /** Where the ghost, at its first rotation 0, comes within touch of each wall: an end first on the left and right. */
 const walls = (w: number): { wall: string; cursor: Point; at: Point; rotation: number }[] => [
@@ -30,7 +30,7 @@ describe("a radiator and a towel rail against a wall (catalog.08, .23)", () => {
       it(`${kind}: near the ${wall} wall the ghost turns its back onto it, and a click places it at 0.15–${top}`, () => {
         const shell = objectTool(roomDoc(), kind);
         shell.moveTo(cursor);
-        expect(ghostOf(shell)).toMatchObject({ kind, at, rotation, fits: true });
+        expect(ghost(shell)).toMatchObject({ kind, at, rotation, fits: true });
         shell.click(cursor);
         const placement = Object.values(shell.doc().placements)[0];
         expect(placement).toMatchObject({ at, rotation });

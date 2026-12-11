@@ -77,7 +77,7 @@ describe("?perf (spec: rendering)", () => {
     expect(webgpu).toContain("draw (WebGPU, waits for the GPU) –"); // webgpu.10
   });
 
-  it("frame records the intervals between drawn frames, none after a reset (graphics step 01)", () => {
+  it("frame records the intervals between drawn frames, none after a reset", () => {
     const meter = createPerfMeter();
     meter.frame(0);
     meter.frame(16);

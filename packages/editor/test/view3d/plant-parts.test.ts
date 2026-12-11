@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { kindOf } from "@fm/domain";
 import { appearanceOf } from "../../src/view3d/parts";
 import type { Part } from "../../src/view3d/parts/types";
+import { PLANTS } from "./kit";
 
-// The plants in 3D (hangings step 07, AC-09, hangings.06): a pot in two steps, narrower at the bottom, under a crown of
+// The plants in 3D (AC-09, hangings.06): a pot in two steps, narrower at the bottom, under a crown of
 // stacked layers shaped per kind; the widest layer is the piece's drawn ring, so the box stays filled. The every-kind
 // rules (inside the ring, no overlap, fill, the face cap) are parts-properties.test.ts's.
 
-const PLANTS = ["plant", "palm", "fern", "rosette"] as const;
 const size = (kind: string) => {
   const c = kindOf(kind)?.configs[0];
   return { w: c?.w ?? 0, d: c?.d ?? 0, h: c?.h ?? 0 };
@@ -23,7 +23,7 @@ const layers = (kind: string) => partsOf(kind).map((p) => {
   return { z0: p.at.z0, z1: p.at.z1, r: (p.at.x1 - p.at.x0) / 2, slot: p.slot, outline: false };
 }).sort((a, b) => a.z0 - b.z0);
 
-describe("the plants in 3D (step 07, AC-09)", () => {
+describe("the plants in 3D (AC-09)", () => {
   it.each(PLANTS)("%s: at least six parts, stacked, the widest its drawn ring", (kind) => {
     const ls = layers(kind);
     expect(ls.length).toBeGreaterThanOrEqual(6);

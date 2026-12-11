@@ -4,7 +4,7 @@ import type { Command } from "../src/commands/types";
 import type { Document } from "../src/model";
 import { placementRange } from "../src/queries/vertical";
 import { validateDocument } from "../src/validate";
-import { place, tinyHouse, withDeck } from "./helpers";
+import { place, tinyHouse, withDeck, PLATFORM } from "./helpers";
 
 // When a deck changes (spec "When a deck changes", decks.13): a move carries the pieces standing on it, in every
 // layout, by the same move; resizing, raising or lowering keeps them where they are on the plan; any of these is
@@ -13,7 +13,6 @@ import { place, tinyHouse, withDeck } from "./helpers";
 // The tiny house's main room: x 2.1–6.9, y 0.1–2.4. The platform (0.45): x 3.5–5.5, y 0.55–1.95, a sofa on it in Day
 // (x 3.6–5.4, y 1.05–1.95) and a mattress on it in Night (x 3.8–5.2, y 0.7–1.9); a chair on the floor in Day.
 
-const PLATFORM = { id: "plat", name: "Platform", at: [4.5, 1.25] as [number, number], w: 2, d: 1.4, top: 0.45, solid: true };
 const sized = (w: number, d: number, h: number) => ({ w: { standard: w }, d: { standard: d }, h: { standard: h }, z: { standard: 0 } });
 
 function furnished(): Document {

@@ -51,7 +51,7 @@ export type SideFacing = { kind: "room"; key: string } | { kind: "outside" } | {
 const ON_LOFT: SideFacing = { kind: "loft" };
 
 /**
- * What each side of a wall faces, looking from joint a to b (surfaces step 04, home.18). A floor wall is probed as
+ * What each side of a wall faces, looking from joint a to b (home.18). A floor wall is probed as
  * `wallRoomSides` probes, a little past each face at its middle: a room, else outside. A wall standing on a deck stands
  * on a loft (I21 lets no lower deck hold one), which has no room and no outside, so both its sides face the loft and
  * the floor's rooms under it are never asked. Null when the wall is missing.

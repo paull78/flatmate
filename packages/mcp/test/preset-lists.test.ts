@@ -6,7 +6,7 @@ import { SCHEMAS } from "../src/schemas";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
 import { presetNamesOf } from "../src/preset-names";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 
 // The spec's preset lists in Claude's tools (catalog.07, AC-06), and the landing heights (catalog.49): place_object
 // asks the landing rule with the preset's height, not the kind's default.
@@ -17,10 +17,7 @@ afterEach(() => {
 });
 
 type Edited = DrawingSummary & { result: { object?: string; deck?: string } };
-function summary(r: Reply): Edited {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Edited => replyJson(r);
 const parse = (input: unknown) => z.object(SCHEMAS.place_object).safeParse(input);
 
 /** Claude on a project with a 4 × 5 room at (0, 0): inner faces at x 0.1 and 3.9, y 0.1 and 4.9. */

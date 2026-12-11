@@ -2,14 +2,13 @@ import { describe, expect, it } from "vitest";
 import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import { motifDefaults } from "../src/finishes";
-import type { Document, Wall, WallSide, WallSides } from "../src/model";
+import type { Document, WallSide } from "../src/model";
 import { sidesOf, withSides } from "../src/wall-sides";
-
-const wallSidesOf = (w: Wall | undefined): WallSides | undefined => (w ? sidesOf(w) : undefined);
 import { wallSideRooms } from "../src/queries/helpers";
 import { rectDoc, rng } from "./helpers";
+import { wallSidesOf } from "./finishes-kit";
 
-// A finish stays with its face (surfaces step 10, AC-04): through moves, splits and the column heal, each finish stays
+// A finish stays with its face (AC-04): through moves, splits and the column heal, each finish stays
 // on the face it was set on; the heal joins halves only when their finishes match face to face (surfaces.13).
 
 const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, cmd) => {
@@ -40,7 +39,7 @@ function roomFaceFinishes(doc: Document): Record<string, string | null> {
   return out;
 }
 
-describe("a finish stays with its face (step 10, AC-04)", () => {
+describe("a finish stays with its face (AC-04)", () => {
   it("moving a joint keeps the finishes", () => {
     const doc = run(room(), { type: "setWallFinish", wallId: "W1", side: "left", part: "finish", finish: red },
       { type: "moveJoints", moves: [{ jointId: "J2", to: { x: 6.5, y: 0 } }] });

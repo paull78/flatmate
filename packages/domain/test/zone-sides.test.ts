@@ -8,7 +8,7 @@ import { applyPatch, invertPatch } from "../src/patch";
 import { deserialize, fillZoneSides, serialize, upgradeStored } from "../src/serialize";
 import { fromStored } from "../src/shape-tables";
 import { nullZones } from "../src/use-zone";
-import { deepFreeze, rectDoc } from "./helpers";
+import { deepFreeze, rectDoc, accepted } from "./helpers";
 
 // Use zones by side (smart.08, .14, .16, .23): each placement stores which of its four sides has a use zone, the
 // kind gives the defaults, and stored drawings without sides open with them.
@@ -17,16 +17,14 @@ const NONE = { front: false, back: false, left: false, right: false };
 const FRONT = { ...NONE, front: true };
 const LEFT_RIGHT = { ...NONE, left: true, right: true };
 
-const run = (doc: Document, cmd: Command) => execute(doc, cmd);
-const ok = (doc: Document, cmd: Command) => unwrap(run(doc, cmd));
 const placeKind = (doc: Document, opId: string, kind: string, x: number, y: number): Document =>
-  ok(doc, { type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at: { x, y }, linked: false }).doc;
+  accepted(doc, { type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at: { x, y }, linked: false }).doc;
 
 // A 6 × 4 room (inner faces at 0.1 and 5.9 / 3.9); the bed's back edge on the far wall: x 2.2–3.8, y 1.9–3.9.
 const withBed = (): Document =>
-  ok(placeKind(rectDoc(0, 0, 6, 4), "b", "bed", 3, 3.9), { type: "setObjectSize", objectId: "b/o0", w: 1.6, d: { standard: 2 } }).doc;
+  accepted(placeKind(rectDoc(0, 0, 6, 4), "b", "bed", 3, 3.9), { type: "setObjectSize", objectId: "b/o0", w: 1.6, d: { standard: 2 } }).doc;
 /** The bed in s0 (b/p0) and in Night (n/p0, a copy of s0). */
-const dayAndNight = (): Document => ok(withBed(), { type: "copyState", opId: "n", from: "s0", name: "Night" }).doc;
+const dayAndNight = (): Document => accepted(withBed(), { type: "copyState", opId: "n", from: "s0", name: "Night" }).doc;
 
 describe("zone sides (smart.08)", () => {
   it("withSide turns one side and keeps the others; defaultSides copies", () => {
@@ -42,8 +40,8 @@ describe("zone sides (smart.08)", () => {
   it("placeObject writes the kind's default sides, for a new and an existing object (AC-05)", () => {
     const doc = withBed();
     expect(doc.placements["b/p0"]?.sides).toEqual(LEFT_RIGHT);
-    const n = ok(doc, { type: "addState", opId: "n", name: "Night" }).doc;
-    const again = ok(n, { type: "placeObject", deck: null, opId: "x", state: "n/s0", object: { existing: "b/o0" }, at: { x: 3, y: 3.9 } }).doc;
+    const n = accepted(doc, { type: "addState", opId: "n", name: "Night" }).doc;
+    const again = accepted(n, { type: "placeObject", deck: null, opId: "x", state: "n/s0", object: { existing: "b/o0" }, at: { x: 3, y: 3.9 } }).doc;
     expect(again.placements["x/p0"]?.sides).toEqual(LEFT_RIGHT);
     expect(placeKind(rectDoc(0, 0, 6, 4), "d", "desk", 3, 3.9).placements["d/p0"]?.sides).toEqual(FRONT);
     expect(placeKind(rectDoc(0, 0, 6, 4), "c", "chair", 3, 3.9).placements["c/p0"]?.sides).toEqual(NONE);
@@ -51,7 +49,7 @@ describe("zone sides (smart.08)", () => {
 
   it("setZoneSides changes one layout only and depends on its placement (AC-05, a layout pair where only one has a side on)", () => {
     const doc = dayAndNight();
-    const r = ok(doc, { type: "setZoneSides", placementId: "b/p0", sides: { ...LEFT_RIGHT, front: true } });
+    const r = accepted(doc, { type: "setZoneSides", placementId: "b/p0", sides: { ...LEFT_RIGHT, front: true } });
     expect(r.doc.placements["b/p0"]?.sides).toEqual({ front: true, back: false, left: true, right: true });
     expect(r.doc.placements["n/p0"]?.sides).toEqual(LEFT_RIGHT);
     expect(r.patch.dependencies).toEqual([
@@ -65,11 +63,11 @@ describe("zone sides (smart.08)", () => {
 
   it("setZoneSides with the same sides is an empty patch; a missing placement is notFound; bad sides are invalidInput", () => {
     const doc = dayAndNight();
-    const same = ok(doc, { type: "setZoneSides", placementId: "b/p0", sides: { ...LEFT_RIGHT } });
+    const same = accepted(doc, { type: "setZoneSides", placementId: "b/p0", sides: { ...LEFT_RIGHT } });
     expect(same.doc).toBe(doc);
     expect([same.patch.puts, same.patch.deletes]).toEqual([[], []]);
     expect(same.patch.dependencies).toHaveLength(3);
-    expect(run(doc, { type: "setZoneSides", placementId: "nope", sides: FRONT })).toMatchObject({
+    expect(execute(doc, { type: "setZoneSides", placementId: "nope", sides: FRONT })).toMatchObject({
       ok: false, error: { kind: "notFound", message: "Placement not found" },
     });
     // MCP and the editor build commands from JSON: the shape is checked, not trusted.
@@ -80,14 +78,14 @@ describe("zone sides (smart.08)", () => {
       JSON.parse('{"type":"setZoneSides","placementId":"b/p0","sides":[true,false,true,true]}'),
       JSON.parse('{"type":"setZoneSides","placementId":"b/p0"}'),
     ];
-    for (const cmd of bad) expect(run(doc, cmd)).toMatchObject({ ok: false, error: { kind: "invalidInput", message: "Invalid sides" } });
+    for (const cmd of bad) expect(execute(doc, cmd)).toMatchObject({ ok: false, error: { kind: "invalidInput", message: "Invalid sides" } });
   });
 
   it("setZoneSides flipping any one side alone changes the placement (AC-05: a bed's left off by a wall)", () => {
     const doc = dayAndNight();
     for (const s of SIDE_IDS) {
       const sides = withSide(LEFT_RIGHT, s, !LEFT_RIGHT[s]);
-      const r = ok(doc, { type: "setZoneSides", placementId: "b/p0", sides });
+      const r = accepted(doc, { type: "setZoneSides", placementId: "b/p0", sides });
       expect(r.doc.placements["b/p0"]?.sides).toEqual(sides);
       expect(r.patch.puts.map((p) => `${p.table}/${p.entity.id}`)).toEqual(["placements/b/p0"]);
     }
@@ -95,7 +93,7 @@ describe("zone sides (smart.08)", () => {
 
   it("the inverse patch of setZoneSides restores the document", () => {
     const doc = deepFreeze(dayAndNight());
-    const r = ok(doc, { type: "setZoneSides", placementId: "b/p0", sides: { ...NONE, back: true } });
+    const r = accepted(doc, { type: "setZoneSides", placementId: "b/p0", sides: { ...NONE, back: true } });
     expect(unwrap(applyPatch(r.doc, invertPatch(r.patch)))).toEqual(doc);
   });
 });
@@ -191,7 +189,7 @@ describe("the fill step for stored drawings (smart.14, AC-11)", () => {
   });
 
   it("a placement stored before this cycle loads with the default zones (AC-21 load)", () => {
-    const doc = ok(placeKind(placeKind(rectDoc(0, 0, 6, 4), "b", "bed", 3, 3.9), "d", "desk", 5, 3.9), { type: "setObjectSize", objectId: "b/o0", w: 1.6, d: { standard: 2 } }).doc;
+    const doc = accepted(placeKind(placeKind(rectDoc(0, 0, 6, 4), "b", "bed", 3, 3.9), "d", "desk", 5, 3.9), { type: "setObjectSize", objectId: "b/o0", w: 1.6, d: { standard: 2 } }).doc;
     const json: Record<string, unknown> = JSON.parse(JSON.stringify(serialize(doc)));
     const placements = json.placements;
     if (!isRecord(placements)) throw new Error("no placements");

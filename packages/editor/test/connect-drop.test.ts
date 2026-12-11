@@ -3,12 +3,11 @@ import { emptyDocument, execute, incidentWalls, unwrap, type Command, type Docum
 import { FakeShell } from "./fake-shell";
 import { jointAt, roomDoc, wallBetween } from "./builders";
 import { kinkedHouseDoc } from "./fixtures/kinked-house";
+import { selectState } from "./scene-readers";
 
-// Step 16 (straight.06, .18): a joint drag previews and commits connectJoint, so an end dropped on a corner or a wall's
+// straight.06, .18: a joint drag previews and commits connectJoint, so an end dropped on a corner or a wall's
 // body connects; the preview equals the commit; a refused drop stays red with its reason; the committed fragment gets
 // a fresh id, never the preview's.
-
-const selectState = (shell: FakeShell) => (shell.state.tool.name === "select" ? shell.state.tool.state : null);
 
 /** The 6 × 4 room with a free wall inside it, (1, 1) → (3, 1), its end F loose. */
 function withFree(): Document {

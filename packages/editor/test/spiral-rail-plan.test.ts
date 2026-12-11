@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, levels, rectangleRoom, type Command, type Document, type Level } from "@fm/domain";
+import { emptyDocument, levels, rectangleRoom, type Command, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { guardPrimitives } from "../src/view/guards-layer";
 import { objectsLayer } from "../src/view/objects-layer";
@@ -8,6 +8,7 @@ import { floorView, viewAt } from "../src/view/plan-view";
 import type { Primitive } from "../src/view/scene-types";
 import { stairGhostPlan } from "../src/view/stair-plan";
 import { withCommands } from "./builders";
+import { loftLevel, atFloor } from "./kit";
 
 // A spiral's rail and balustrade on the plan (AC-12): thin lines, a guard's. The 7 × 3 room's loft is at x 0.1–3.6; the 1.60
 // spiral's back edge is on its edge at (3.6, 1.5), turned 90°: x 3.6–5.2, y 0.7–2.3, centre (4.4, 1.5), 9 treads of 30°. The
@@ -23,12 +24,6 @@ const room = (...more: Command[]): Document => withCommands(
   ...more,
 );
 const place: Command = { type: "placeObject", opId: "s", state: "s0", object: { kind: "spiralStair" }, at: { x: 3.6, y: 1.5 }, rotation: 90, deck: null, reaches: LOFT };
-const loftLevel = (doc: Document): Level => {
-  const level = levels(doc).find((l) => l.deckIds.includes(LOFT));
-  if (!level) throw new Error("no loft level");
-  return level;
-};
-const atFloor = (doc: Document, style: PlanStyle = CANVAS_STYLE, selected = "") => objectsLayer(doc, floorView(doc, "s0"), style, selected, 80);
 const atLoft = (doc: Document, style: PlanStyle = CANVAS_STYLE, selected = "") => objectsLayer(doc, viewAt("s0", loftLevel(doc)), style, selected, 80);
 type Segment = Extract<Primitive, { kind: "segment" }>;
 type Arc = Extract<Primitive, { kind: "arc" }>;
@@ -112,19 +107,19 @@ describe("a spiral's rails on the plan", () => {
 
     it.each([1.2, 1.21, 1.25, 1.3, 1.39, 1.4, 1.45, 1.6, 2.15])("at the floor, a deck with its top at %f shows neither", (top) => {
       const doc = at(top);
-      expect(guardPrimitives(doc, floorView(doc, "s0").level, CANVAS_STYLE)).toEqual([]);
+      expect(guardPrimitives(doc, floorView(doc, "s0").level, CANVAS_STYLE, null)).toEqual([]);
       expect(landingRails(atFloor(doc))).toEqual([]);
     });
 
     it.each([0.9, 1.1, 1.19])("at the floor, a deck with its top at %f shows both", (top) => {
       const doc = at(top);
-      expect(guardPrimitives(doc, floorView(doc, "s0").level, CANVAS_STYLE)).not.toEqual([]);
+      expect(guardPrimitives(doc, floorView(doc, "s0").level, CANVAS_STYLE, null)).not.toEqual([]);
       expect(landingRails(atFloor(doc)).map(key).sort()).toEqual([FRONT, RIGHT].sort());
     });
 
     it.each([1.2, 1.25, 1.39, 1.45, 2.15])("at its own level, a deck with its top at %f shows both", (top) => {
       const doc = at(top);
-      expect(guardPrimitives(doc, loftLevel(doc), CANVAS_STYLE)).not.toEqual([]);
+      expect(guardPrimitives(doc, loftLevel(doc), CANVAS_STYLE, null)).not.toEqual([]);
       expect(landingRails(atLoft(doc)).map(key).sort()).toEqual([FRONT, RIGHT].sort());
     });
   });

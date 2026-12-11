@@ -1,18 +1,13 @@
 import { MESSAGES } from "../src/errors";
 import { describe, expect, it } from "vitest";
-import { CEILING_ID, type Document, type Wall } from "../src/model";
+import { type Document } from "../src/model";
 import { validateDocument } from "../src/validate";
 import { place, tinyHouse, withDeck } from "./helpers";
+import { withCeiling, withTop } from "./roof-kit";
 
 // I18, the deck's own rules (spec "The deck", decks.12, .14, .15), on the tiny house: a 7 × 2.5 m shell (inner faces
 // x 0.1 and 6.9, y 0.1 and 2.4) with a 2.03 m partition P on x = 2 (its body x 1.9–2.1).
 
-const withCeiling = (doc: Document, height: number): Document => ({ ...doc, ceilings: { [CEILING_ID]: { id: CEILING_ID, height } } });
-const withTop = (doc: Document, wallId: string, top: Wall["top"]): Document => {
-  const w = doc.walls[wallId];
-  if (!w) throw new Error(`unknown wall ${wallId}`);
-  return { ...doc, walls: { ...doc.walls, [wallId]: { ...w, top } } };
-};
 /** The first violation's text, or null for a valid document. */
 const refusal = (doc: Document): string | null => {
   const r = validateDocument(doc);

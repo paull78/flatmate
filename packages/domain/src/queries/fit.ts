@@ -1,6 +1,7 @@
 import type { Point } from "@fm/protocol";
 import { MESSAGES, collisionMessage, fanMessage, type NamedRange, type Violation } from "../errors";
 import { boxOf, convexOverlap, overlappingPairs, type Box } from "../geometry";
+import { isFloorOnly } from "../stair-below";
 import { configOf, configsOf, defaultSize, isBeam, isRug, isWell, stairRuleOf, type OrCeiling } from "../kinds";
 import { EPS, type Document } from "../model";
 import { armsPlaceable, type Arms } from "../arms";
@@ -76,6 +77,14 @@ function aboveCeiling(doc: Document, s: Pick<Box3, "ring" | "range">): boolean {
   return s.range.top > ceilingOver(doc, s.ring) + EPS;
 }
 
+/**
+ * Whether a piece standing on the floor (`surface` null) would reach below it (attic.27): only a "ceiling" elevation can
+ * put a bottom under its surface. On a deck the same case is the deck's own clash (`deckClash`).
+ */
+function hangsBelowFloor(range: Range, surface: string | null): boolean {
+  return surface === null && range.bottom < -EPS;
+}
+
 /** The label of a placement's configuration, for kinds with more than one (heights.14); else null. */
 function configLabel(doc: Document, placementId: string): string | null {
   const p = doc.placements[placementId];
@@ -86,10 +95,10 @@ function configLabel(doc: Document, placementId: string): string | null {
 /**
  * I10 (inside one room, or inside the deck it stands on; off every wall body and deck it meets in height; wholly below
  * every deck it overlaps but doesn't stand on), I11 (no overlap in plan and height with another placement in the same
- * state) and I17 for pieces (no top above the ceiling), each placement by its fit shape (shapefit.01), as violations
- * naming the placements, walls and decks involved. Collisions test a piece's convex parts (catalog.16): the parts of
- * one piece are never paired, and each piece and wall, deck or other piece gives one violation however many parts
- * meet. Nothing to do, and no rooms computed, without placements.
+ * state) and I17 for pieces (no top above the ceiling, no bottom below the floor, attic.27), each placement by its fit
+ * shape (shapefit.01), as violations naming the placements, walls and decks involved. Collisions test a piece's convex
+ * parts (catalog.16): the parts of one piece are never paired, and each piece and wall, deck or other piece gives one
+ * violation however many parts meet. Nothing to do, and no rooms computed, without placements.
  */
 export function fitViolations(doc: Document): Violation[] {
   const quads = fitShapes(doc);
@@ -150,9 +159,16 @@ export function fitViolations(doc: Document): Violation[] {
   }
   for (const [id, ring] of quads) {
     const range = placementRange(doc, id);
-    if (range === null || !aboveCeiling(doc, { ring, range })) continue;
-    const message = collisionMessage({ with: "ceiling", name: objectName(id), config: configLabel(doc, id), top: range.top, ceiling: ceilingOver(doc, ring), state: stateName(id) });
-    out.push({ invariant: "I17", message, entities: [placementKey(id)] });
+    if (range === null) continue;
+    // A floor-only piece on a deck is refused for the deck (I10 below), whatever its height there (sweep AC-05).
+    const floorOnlyOnDeck = (doc.placements[id]?.deck ?? null) !== null && isFloorOnly(doc.objects[doc.placements[id]?.object ?? ""]?.kind ?? "");
+    if (floorOnlyOnDeck) continue;
+    if (aboveCeiling(doc, { ring, range })) {
+      const message = collisionMessage({ with: "ceiling", name: objectName(id), config: configLabel(doc, id), top: range.top, ceiling: ceilingOver(doc, ring), state: stateName(id) });
+      out.push({ invariant: "I17", message, entities: [placementKey(id)] });
+    } else if (hangsBelowFloor(range, doc.placements[id]?.deck ?? null)) {
+      out.push({ invariant: "I17", message: MESSAGES.belowFloor(objectName(id)), entities: [placementKey(id)] });
+    }
   }
   // I27, the fan rule (lights.06): a fan's blades FAN_HEADROOM above what it stands on, after the ceiling's I17.
   for (const [id, ring] of quads) {
@@ -181,7 +197,7 @@ export function fitViolations(doc: Document): Violation[] {
     const deck = deckView(doc, surface);
     const kind = doc.objects[doc.placements[id]?.object ?? ""]?.kind;
     // A wheel well is part of the trailer under the floor: no deck carries one (the user's rule, 2026-11-16; surroundings.md).
-    const why = kind !== undefined && isWell(kind) ? "floorOnly" : deck ? deckStanding(doc, deck, partsOf.get(id) ?? [ring], quadCentre(footprints(doc).get(id) ?? ring)) : "outsideDeck";
+    const why = kind !== undefined && isFloorOnly(kind) ? "floorOnly" : deck ? deckStanding(doc, deck, partsOf.get(id) ?? [ring], quadCentre(footprints(doc).get(id) ?? ring)) : "outsideDeck";
     if (why !== null) outside.push({ invariant: "I10", message: MESSAGES[why](objectName(id), deckName(surface), stateName(id)), entities: [placementKey(id), { table: "decks", id: surface }] });
   }
   return [...out, ...outside];
@@ -205,9 +221,10 @@ export type PlacementCandidate = {
 };
 /**
  * Why a piece doesn't fit, by the first rule it breaks: a wall body, a deck (in height, or above one it doesn't stand
- * on), another placement in the state, the ceiling, a fan's headroom (I27), no single room (on the floor), or outside its deck; null when it fits.
+ * on), another placement in the state, the ceiling, a fan's headroom (I27), hanging below the floor (attic.27), no
+ * single room (on the floor), or outside its deck; null when it fits.
  */
-export type PlacementFit = { fits: boolean; reason: "wall" | "deck" | "object" | "ceiling" | "headroom" | "room" | Exclude<DeckStanding, null> | null };
+export type PlacementFit = { fits: boolean; reason: "wall" | "deck" | "object" | "ceiling" | "headroom" | "belowFloor" | "room" | Exclude<DeckStanding, null> | null };
 
 /** Whether two boxes come within 2 × margin of each other: the test `overlappingPairs` makes before an exact one. */
 function boxesNear(a: Box, b: Box, margin: number): boolean {
@@ -264,8 +281,8 @@ export function candidateShape(kind: string | undefined, at: Point, w: number, d
 /**
  * Whether a fit shape `ring` of a piece of `kind` (for the height rule, beamlights.06) with `heights` in `state`, standing on `surface` (a deck's ID or null for the floor), would
  * pass I10, I11 and I17: `placementFit`'s test on a shape already built, skipping the placements in `ignore` (a piece
- * being moved or turned need not clear itself). Same reasons, in the same order: wall, deck, object, ceiling, then room
- * on the floor or outsideDeck on a deck. `ring` is the outline: a footprint quad, or a shaped kind's, with its
+ * being moved or turned need not clear itself). Same reasons, in the same order: wall, deck, object, ceiling, headroom,
+ * belowFloor, then room on the floor or outsideDeck on a deck. `ring` is the outline: a footprint quad, or a shaped kind's, with its
  * footprint's `centre` (see `roomOf`); `parts` its convex parts, which the collisions test (catalog.16; the ring
  * itself, the default, when it is convex). `heights` are the moving piece's own, for the configuration it shows;
  * `tuck` its role in the tuck rule (`tuckRole`; null, the default, tests its whole shape); `rug` whether it is a rug;
@@ -273,7 +290,7 @@ export function candidateShape(kind: string | undefined, at: Point, w: number, d
  * is a beam (beams.05), which meets no wall, its centre in a room, but meets decks; `fan` whether it keeps the fan rule (I27).
  */
 export function footprintFit(doc: Document, ring: readonly Point[], state: string, kind: string | undefined, heights: Heights, surface: string | null, ignore: readonly string[] = [], centre: Point | null = quadCentre(ring), stair?: StairPose, tuck: TuckRole = null, parts: readonly (readonly Point[])[] = [ring], rug = false, well = false, beam = false, fan = false): PlacementFit {
-  if (well && surface !== null) return { fits: false, reason: "floorOnly" }; // a wheel well stands on the floor only (surroundings.md)
+  if ((well || (kind !== undefined && isFloorOnly(kind))) && surface !== null) return { fits: false, reason: "floorOnly" }; // a wheel well, a stair from below (surroundings.md, atticstair.06)
   const range = rangeOf(doc, kind, heights, ring, surface);
   // A moving open flight brings its underside, so the preview says what validation will (stairs.56); its steps begin at its surface here.
   const underside = stair ? undersideAt(stair, range.bottom, range.top) : null;
@@ -288,6 +305,7 @@ export function footprintFit(doc: Document, ring: readonly Point[], state: strin
   if (all.some((s) => blocks(s) && meets(s))) return { fits: false, reason: "object" };
   if (aboveCeiling(doc, { ring, range })) return { fits: false, reason: "ceiling" };
   if (fan && !fanClear(doc, range, surface)) return { fits: false, reason: "headroom" }; // I27 (lights.06)
+  if (hangsBelowFloor(range, surface)) return { fits: false, reason: "belowFloor" }; // I17 (attic.27)
   if (surface === null) return (well || beam ? wellRoom(doc, centre) : roomOf(doc, ring, centre)) === null ? { fits: false, reason: "room" } : { fits: true, reason: null };
   const deck = deckView(doc, surface);
   const why = deck ? deckStanding(doc, deck, parts, centre) : "outsideDeck";

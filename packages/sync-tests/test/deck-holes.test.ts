@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { anchorAt, deckView, holeView, validateDocument, type Command, type Document } from "@fm/domain";
-import { Net, sharedRoom, type Client } from "./net";
+import { anchorAt, deckView, holeView, type Command } from "@fm/domain";
+import { Net, sharedRoom, type Client, run, firstState, expectConverged } from "./net";
 
 // Hole races with two editors and the real server (stairwell.14, .15, .34; AC-14). Both edits run before either client
 // hears from the server; `first` reaches the server first. The shared room is 6 × 4 m (inner faces x 0.1–5.9,
 // y 0.1–3.9), its ceiling raised to 3.05 as the cabin's; the loft (top 2.15, underside 2.03) is centred at (2, 2), 2.00 × 2.00: x 1–3, y 1–3.
 
 const LOFT = "loft/k0";
-const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
-const firstState = (c: Client): string => Object.values(c.shell.doc().states)[0]?.id ?? "";
 const hole = (opId: string, x: number, y: number, w: number, d: number): Command => ({ type: "addDeckHole", opId, deck: LOFT, at: { x, y }, w, d });
 
 async function race(net: Net, first: Client, second: Client): Promise<void> {
@@ -18,12 +16,6 @@ async function race(net: Net, first: Client, second: Client): Promise<void> {
 }
 
 /** Both documents are equal and valid. */
-function expectConverged(alice: Client, bob: Client): Document {
-  const doc = alice.shell.doc();
-  expect(bob.shell.doc()).toEqual(doc);
-  expect(validateDocument(doc)).toEqual({ ok: true, value: undefined });
-  return doc;
-}
 
 async function withLoft(...more: Command[]): Promise<{ net: Net; alice: Client; bob: Client }> {
   const net = new Net();

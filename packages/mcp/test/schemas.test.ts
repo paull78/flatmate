@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { MAX_CEILING, MIN_WALL_TOP, MOTIF_IDS, OBJECT_KINDS, PROJECT_FIELDS, SET_FIELDS } from "@fm/domain";
+import { MAX_CEILING, MIN_WALL_TOP, MOTIF_IDS, OBJECT_KINDS, PROJECT_FIELDS, ROOF_PRESETS, SET_FIELDS } from "@fm/domain";
 import { MAX_COORD, MAX_DELETE, MAX_FIELD_VALUE, MAX_SIZE, MAX_WALLS, SCHEMAS } from "../src/schemas";
 
 const parse = <K extends keyof typeof SCHEMAS>(tool: K, input: unknown) => z.object(SCHEMAS[tool]).safeParse(input);
@@ -10,7 +10,7 @@ describe("set_finish's schema (finishes.14, .27)", () => {
     for (const motif of [...MOTIF_IDS, "none"]) expect(parse("set_finish", { label: "l1", motif }).success, motif).toBe(true);
     const full = { label: "l1", motif: "planks", colour: "#C8A27A", strength: 45, size: 0.2, angle: 0 };
     expect(parse("set_finish", full).data).toEqual(full);
-    expect(parse("set_finish", { wall: "w1", side: "left", reset: true }).success).toBe(true); // reset takes no motif (inherit step 03); the tool asks for one otherwise
+    expect(parse("set_finish", { wall: "w1", side: "left", reset: true }).success).toBe(true); // reset takes no motif; the tool asks for one otherwise
     expect(parse("set_finish", { label: "l1", motif: "planks", strength: "45" }).success).toBe(false);
   });
 });
@@ -203,17 +203,17 @@ describe("tool input schemas (the MCP trust boundary, process lesson 29)", () =>
     expect(parse("move_object", { layout: "s0", object: "o", centre: { x: Infinity, y: 0 } }).success).toBe(false);
     expect(parse("add_layout", { name: "  Night " }).data).toEqual({ name: "Night" });
     expect(parse("add_layout", { name: "" }).success).toBe(false);
-    expect(parse("copy_layout", { from: "s0", name: "Night" }).success).toBe(true);
+    expect(parse("copy_layout", { layout: "s0", name: "Night" }).success).toBe(true);
     expect(parse("copy_layout", { from: "has space", name: "Night" }).success).toBe(false);
   });
 
-  it("set_size takes a known preset; set_opens_into takes table, desk or bed; set_zones takes booleans (AC-10)", () => {
+  it("set_size takes a known preset; set_options takes table, desk or bed; set_zones takes booleans (AC-10)", () => {
     expect(parse("set_size", { object: "o", preset: "King" }).success).toBe(true);
     expect(parse("set_size", { object: "o", preset: "Emperor" }).success).toBe(false);
     expect(parse("set_size", { object: "o" }).success).toBe(true); // the handler asks for a preset or a size
     expect(parse("place_object", { layout: "s0", kind: "bed", centre: { x: 2, y: 2.5 }, preset: "US Queen" }).success).toBe(true);
-    expect(parse("set_opens_into", { object: "o", into: "bed" }).success).toBe(true);
-    expect(parse("set_opens_into", { object: "o", into: "sofa" }).success).toBe(false);
+    expect(parse("set_options", { object: "o", opensInto: "bed" }).success).toBe(true);
+    expect(parse("set_options", { object: "o", opensInto: "sofa" }).success).toBe(false);
     expect(parse("set_zones", { layout: "s0", object: "o", left: false, front: true }).success).toBe(true);
     expect(parse("set_zones", { layout: "s0", object: "o", left: "yes" }).success).toBe(false);
     expect(parse("set_zones", { layout: "s0", object: "o", left: { depth: 0.4 }, right: "default", front: { depth: 0.5, start: 0, end: 0.2 } }).success).toBe(true);
@@ -224,7 +224,7 @@ describe("tool input schemas (the MCP trust boundary, process lesson 29)", () =>
     expect(presets).toContain("US Queen 162 × 213");
   });
 
-  it("add_door refuses width 0.4 and an unknown side; add_window refuses width 3.5", () => {
+  it("add_door refuses width 0.4 and an unknown side; add_window takes width 4 and refuses 4.5 (AC-12)", () => {
     expect(parse("add_door", { wall: "w", offset: 1.2 }).data).toEqual({ wall: "w", offset: 1.2 });
     expect(parse("add_door", { wall: "w", offset: 1.2, width: 0.9, kind: "sliding", side: "right", hinge: "b", glazed: true }).success).toBe(true);
     expect(parse("add_door", { wall: "w", offset: 1.2, width: 0.5 }).success).toBe(true);
@@ -237,8 +237,12 @@ describe("tool input schemas (the MCP trust boundary, process lesson 29)", () =>
     expect(parse("add_door", { wall: "w", offset: -0.1 }).success).toBe(false);
     expect(parse("add_door", { wall: "has space", offset: 1 }).success).toBe(false);
     expect(parse("add_window", { wall: "w", offset: 2.5 }).data).toEqual({ wall: "w", offset: 2.5 });
+    expect(parse("add_window", { wall: "w", offset: 2.5, height: "ceiling" }).data).toEqual({ wall: "w", offset: 2.5, height: "ceiling" });
+    expect(parse("set_opening", { opening: "o", height: "floor" }).success).toBe(false);
+    expect(parse("add_door", { wall: "w", offset: 1.2, height: "ceiling" }).success).toBe(false); // a door has no To ceiling
     expect(parse("add_window", { wall: "w", offset: 2.5, width: 3 }).success).toBe(true);
-    expect(parse("add_window", { wall: "w", offset: 2.5, width: 3.5 }).success).toBe(false);
+    expect(parse("add_window", { wall: "w", offset: 2.5, width: 4 }).success).toBe(true);
+    expect(parse("add_window", { wall: "w", offset: 2.5, width: 4.5 }).success).toBe(false);
     expect(parse("add_window", { wall: "w", offset: 2.5, width: 0.2 }).success).toBe(false);
     expect(parse("add_window", { wall: "w", offset: 2.5, kind: "casement", side: "left", hinge: "b" }).data).toEqual({ wall: "w", offset: 2.5, kind: "casement", side: "left", hinge: "b" });
     expect(parse("add_window", { wall: "w", offset: 2.5, kind: "swing" }).success).toBe(false);
@@ -340,10 +344,26 @@ describe("the column schemas (pillars.15)", () => {
   });
 });
 
+describe("set_ceiling's schema (attic.06, .22)", () => {
+  it("takes an eave of 0 and leaves the rest to the domain", () => {
+    expect(parse("set_ceiling", { height: 0 }).success).toBe(true);
+    expect(parse("set_ceiling", { height: -0.01 }).success).toBe(false);
+    expect(parse("set_ceiling", { height: 10.5 }).success).toBe(false);
+  });
+});
+
 describe("malformed arguments stop at the schemas (tidy C8, AC-18)", () => {
   it("refuses a null point, ids that are not a list and a number for a field value", () => {
     expect(parse("add_wall", { a: null, b: { x: 1, y: 0 } }).success).toBe(false);
     expect(parse("delete", { ids: "x" }).success).toBe(false);
     expect(parse("set_project_field", { key: "client", value: 5 }).success).toBe(false);
+  });
+});
+
+describe("set_ceiling's schema (roofs.14, attic.19)", () => {
+  it("set_ceiling's preset enum lists every roof preset, in order", () => {
+    expect(SCHEMAS.set_ceiling.preset.unwrap().options).toEqual(ROOF_PRESETS.map((p) => p.id)); // the satisfies refuses an unknown id, this a missing one
+    expect(parse("set_ceiling", { preset: "aFrame" }).success).toBe(true);
+    expect(SCHEMAS.set_ceiling.preset.description ?? "").toContain("aFrame (A-frame, 0.00 m at 60°)");
   });
 });

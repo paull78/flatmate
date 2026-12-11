@@ -14,6 +14,8 @@ import { PRESENTATION_STYLE } from "../src/view/plan-style";
 import type { Primitive } from "../src/view/scene-types";
 import { labelledDoc, roomDoc, withCommands, withoutSheetFinishes } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { segments, texts } from "./scene-readers";
+import { samePoint } from "./numbers";
 
 // Export: its button, and what the sheets view saves (spec Behaviour "Starting an export", export.04, .18, .19; AC-05, AC-07).
 
@@ -246,14 +248,11 @@ const pdfAt = (doc: Document, deck: string | null) => {
   return save.content.pages;
 };
 type Segment = Extract<Primitive, { kind: "segment" }>;
-const segments = (ps: readonly Primitive[]): Segment[] => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
-const texts = (ps: readonly Primitive[]): string[] => ps.flatMap((p) => (p.kind === "text" ? [p.text] : []));
-const same = (p: Point, q: Point): boolean => Math.abs(p.x - q.x) < 1e-9 && Math.abs(p.y - q.y) < 1e-9;
 /** The segments drawn along a ring's edges, from each corner to the next. */
 const ringEdges = (ps: readonly Primitive[], ring: readonly Point[]): Segment[] =>
   ring.flatMap((a, i) => {
     const b = ring[(i + 1) % ring.length] ?? a;
-    return segments(ps).filter((s) => same(s.a, a) && same(s.b, b));
+    return segments(ps).filter((s) => samePoint(s.a, a) && samePoint(s.b, b));
   });
 const filled = (ps: readonly Primitive[], ring: readonly Point[]): boolean => ps.some((p) => p.kind === "polygon" && p.points === ring);
 /** The primitives wholly inside the sofa's footprint, x 3.55–5.65, y 0.1–1.0. */

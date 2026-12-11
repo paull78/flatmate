@@ -6,7 +6,7 @@ import { applyPatch, invertPatch } from "../src/patch";
 import { validateDocument } from "../src/validate";
 import { rectDoc } from "./helpers";
 
-// The areas table's rows (areas step 01): shape-checked by I8, deleted by deleteEntities, restored by the inverse.
+// The areas table's rows: shape-checked by I8, deleted by deleteEntities, restored by the inverse.
 
 const kitchen: Area = { id: "nook/a0", name: "Kitchen", at: { x: 2, y: 1.5 }, w: 2, d: 1.5 };
 const withArea = (area: Area, key = area.id) => ({ ...rectDoc(0, 0, 6, 4), areas: { [key]: area } });

@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer } from "./harness";
+import { TestServer, ok, listing } from "./harness";
 
-// Warnings as a change (mcp-fixes step 02, AC-08 to AC-10): an edit lists the blocked clearances it made and those it
+// Warnings as a change (AC-08 to AC-10): an edit lists the blocked clearances it made and those it
 // ended, not every standing one (mcp-fixes.04); label_room names its label.
 
 const sessions: EditorSession[] = [];
@@ -15,12 +14,7 @@ afterEach(() => {
 type Warning = { layout: string; zone: string; by: string };
 type EditReply = { result?: Record<string, unknown>; warnings: { added: Warning[]; cleared: Warning[] } };
 
-function ok(r: Reply): string {
-  expect(r.isError, r.text).toBe(false);
-  return r.text;
-}
 const reply = (r: Reply): EditReply => JSON.parse(ok(r));
-const listing = async (tools: DrawingTools): Promise<DrawingSummary> => JSON.parse(ok(await tools.getDrawing({})));
 
 /** A 6 × 2.4 m room with a wardrobe against the upper wall, its front zone free; s0 is the one layout. */
 async function room(): Promise<{ tools: DrawingTools; s0: string; wardrobe: string }> {
@@ -69,7 +63,7 @@ describe("warnings list what an edit added and cleared (AC-08)", () => {
 describe("an edit doesn't echo another layout's warnings (AC-09)", () => {
   it("a block standing in one layout stays out of an edit's reply in another", async () => {
     const { tools, s0 } = await room();
-    const night = (reply(await tools.addLayout({ name: "Night" })).result?.layout as { id: string }).id;
+    const night = String(reply(await tools.addLayout({ name: "Night" })).result?.layout);
     ok(await tools.placeObject({ layout: night, kind: "wardrobe", centre: { x: 4.5, y: 2.0 } }));
     const blocked = await listing(tools);
     const plant = reply(await tools.placeObject({ layout: night, kind: "plant", centre: { x: 4.5, y: 1.4 } })).result?.object as string;

@@ -1,23 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, kindOf, kindsSwitchable, placementRange, rectangleRoom, type Command, type Document } from "../src";
+import { kindOf, kindsSwitchable, placementRange, rectangleRoom, type Document } from "../src";
+import { build, run } from "./helpers";
 
 // The Beam kind (beams.03, .04; AC-01): hung from the ceiling by default, 2.40 × 0.15 m and 0.20 m deep, the same in
 // every layout state, switching kind only with another beam. A 3 × 3 m room of 0.20 m walls on centrelines.
 
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) {
-    const r = execute(doc, c);
-    if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-    doc = r.value.doc;
-  }
-  return doc;
-};
-const run = (doc: Document, c: Command): Document => {
-  const r = execute(doc, c);
-  if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-  return r.value.doc;
-};
 const stateByName = (doc: Document, name: string): string => Object.values(doc.states).find((s) => s.name === name)?.id ?? "";
 
 describe("the Beam kind", () => {

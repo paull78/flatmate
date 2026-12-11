@@ -9,6 +9,7 @@ import {
 import { parseSection } from "./shape-sections";
 import { parseArea } from "./shape-areas";
 import { parseRoofWindow } from "./shape-roof-windows";
+import { parseDormer } from "./shape-dormers";
 
 // The whole document's shape check, split from shape.ts (which holds the row parsers) when the areas table took it past
 // the module size limit (areas.18).
@@ -30,10 +31,10 @@ function parseTable<T extends { id: string }>(
 }
 
 /**
- * Shape-checks the eighteen tables of an unknown object (no geometry validation). Only `dimensions`, `underlays`,
- * `logos`, `ceilings`, `decks`, `deckHoles`, `sheets`, `sections`, `areas` and `roofWindows` may be missing (read as empty): they came after
+ * Shape-checks the nineteen tables of an unknown object (no geometry validation). Only `dimensions`, `underlays`,
+ * `logos`, `ceilings`, `decks`, `deckHoles`, `sheets`, `sections`, `areas`, `roofWindows` and `dormers` may be missing (read as empty): they came after
  * the last file version, and files take no new version before production (sheet.31, dims.21, heights.28, decks.03,
- * stairwell.20, sheetset.02, areas.05, roofwin.03).
+ * stairwell.20, sheetset.02, areas.05, roofwin.03, dormers.05).
  */
 export function parseTables(raw: Record<string, unknown>): Result<Document, DomainError> {
   const joints = parseTable("joints", raw.joints, parseJoint);
@@ -72,6 +73,8 @@ export function parseTables(raw: Record<string, unknown>): Result<Document, Doma
   if (!areas.ok) return areas;
   const roofWindows = parseTable("roofWindows", Object.hasOwn(raw, "roofWindows") ? raw.roofWindows : {}, parseRoofWindow);
   if (!roofWindows.ok) return roofWindows;
+  const dormers = parseTable("dormers", Object.hasOwn(raw, "dormers") ? raw.dormers : {}, parseDormer);
+  if (!dormers.ok) return dormers;
   return ok({
     joints: joints.value,
     walls: walls.value,
@@ -91,6 +94,7 @@ export function parseTables(raw: Record<string, unknown>): Result<Document, Doma
     sections: sections.value,
     areas: areas.value,
     roofWindows: roofWindows.value,
+    dormers: dormers.value,
   });
 }
 

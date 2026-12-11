@@ -33,7 +33,7 @@ export type BoundedFace = Face & { readonly simple: boolean; readonly centreArea
 export type Edge = { wallId: string; a: string; b: string };
 
 /**
- * Walls whose removal disconnects their endpoints: they belong to no cycle (spec: walls-rooms step 1). Tarjan's bridge
+ * Walls whose removal disconnects their endpoints: they belong to no cycle. Tarjan's bridge
  * search, iterative and linear in the walls: a wall is a bridge when nothing below it in the depth-first tree
  * reaches back above it. Parallel walls are told apart by wall ID, so two walls between the same joints are no bridge.
  */

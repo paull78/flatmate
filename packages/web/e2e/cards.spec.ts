@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { CARD_COLOURS } from "@fm/editor";
-import { canvasOf } from "./support/app-driver";
+import { canvasOf, frames } from "./support/app-driver";
 import { drawRectRoom } from "./support/canvas";
 import { SERVER } from "./support/server";
 import { deleteProjects } from "./support/stored";
@@ -9,7 +9,10 @@ import { copyStudio, withSurroundings } from "./support/studio-copy";
 // The project cards (cycle cards) in a browser: the plan on its coloured grid, 3D on hover, a drag to turn, a click to open,
 // the layout pill, delete, the order and the plan-only cases. The seeded Studio has two layouts, Day and Night.
 
-const FADE_MS = 300; // past the 0.18 s fade between the plan and 3D
+const FADE_MS = 300; // past the 0.18 s fade between the plan and 3D (cards.md, Hover)
+
+/** The plan's picture at `opacity`: "0" once the 3D has faded in, "1" once the plan is back. */
+const planAt = (page: Page, opacity: "0" | "1", name = STUDIO): Promise<void> => expect(ground(page, name).locator("img")).toHaveCSS("opacity", opacity);
 
 let projects: string[] = [];
 let contexts: BrowserContext[] = [];
@@ -63,7 +66,7 @@ async function hover(page: Page, name = STUDIO): Promise<{ x: number; y: number;
   const b = await box(ground(page, name));
   await page.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.6);
   await expect(ground(page, name).locator("canvas")).toHaveCount(1);
-  await page.waitForTimeout(FADE_MS);
+  await planAt(page, "0", name);
   return b;
 }
 
@@ -74,7 +77,7 @@ async function drag(page: Page, b: { x: number; y: number; width: number; height
   await page.mouse.down();
   await page.mouse.move(x + dx, y + dy, { steps: 20 });
   await page.mouse.up();
-  await page.waitForTimeout(100);
+  await frames(page);
 }
 
 async function newProject(page: Page, name: string): Promise<void> {
@@ -111,7 +114,9 @@ test("only the cards in view fetch their drawing, once (AC-13)", async ({ page }
   await page.goto(home());
   await expect(page.locator(".project-card").first()).toBeVisible();
   await expect.poll(() => reads.length).toBeGreaterThan(0);
-  await page.waitForTimeout(400);
+  // every card that fetched shows its plan or "Nothing drawn yet", so no fetch is still on its way
+  const settled = (): Promise<number> => page.locator(".project-card-plan, .project-card-empty").evaluateAll((es) => es.filter((e) => !(e instanceof HTMLImageElement) || e.naturalWidth > 0).length);
+  await expect.poll(async () => (await settled()) - reads.length).toBe(0);
   const total = await page.locator(".project-card").count();
   expect(total).toBeGreaterThanOrEqual(6);
   expect(reads.length).toBeLessThan(total);
@@ -134,7 +139,7 @@ test("hover shows 3D standing still; a drag turns it; leaving shows the plan (AC
   expect(await difference(page, still, plan)).toBeGreaterThan(SAME);
 
   await page.mouse.move(b.x + b.width * 0.7, b.y + b.height * 0.4, { steps: 10 }); // moving without pressing
-  await page.waitForTimeout(100);
+  await frames(page);
   expect(await difference(page, await shot(g), still)).toBeLessThan(SAME);
 
   const [x, y] = [b.x + b.width * 0.3, b.y + b.height * 0.6];
@@ -146,17 +151,17 @@ test("hover shows 3D standing still; a drag turns it; leaving shows the plan (AC
   await expect(g.locator("canvas")).toHaveCount(1);
   await page.mouse.move(x + 60, y, { steps: 5 });
   await page.mouse.up();
-  await page.waitForTimeout(100);
+  await frames(page);
   const turned = await shot(g);
   expect(await difference(page, turned, still)).toBeGreaterThan(SAME);
 
   await page.mouse.move(b.x + b.width * 0.5, y, { steps: 3 }); // the angle stays while on the card
-  await page.waitForTimeout(100);
+  await frames(page);
   expect(await difference(page, await shot(g), turned)).toBeLessThan(SAME);
 
   await page.mouse.move(2, 2);
   await expect(g.locator("canvas")).toHaveCount(0);
-  await page.waitForTimeout(FADE_MS);
+  await planAt(page, "1");
   expect(await difference(page, await shot(g), plan)).toBeLessThan(SAME);
 
   await hover(page); // the next hover starts at the default angles
@@ -258,21 +263,19 @@ test("the pill moves through the layouts, gliding in 3D and keeping the angle (A
   const dayTurned = await shot(g);
   await pill.click();
   await expect(pill).toContainText("Night");
-  await page.waitForTimeout(700);
-  const nightTurned = await shot(g);
-  expect(await difference(page, nightTurned, dayTurned)).toBeGreaterThan(SAME);
+  await expect.poll(async () => difference(page, await shot(g), dayTurned)).toBeGreaterThan(SAME); // Night's drawing, read and drawn
   await expect(page.getByTestId("project-list")).toBeVisible();
 
   await page.mouse.move(2, 2);
   await expect(g.locator("canvas")).toHaveCount(0);
-  await page.waitForTimeout(FADE_MS);
+  await planAt(page, "1");
   await expect(pill).toContainText("Night"); // the choice survives leaving the card
   expect(await difference(page, await shot(g), dayPlan)).toBeGreaterThan(SAME);
 
   await pill.click(); // the plan at rest changes at once, and wraps
   await expect(pill).toContainText("Day");
   await page.mouse.move(2, 2);
-  await page.waitForTimeout(FADE_MS);
+  await planAt(page, "1");
   expect(await difference(page, await shot(g), dayPlan)).toBeLessThan(SAME);
 
   await page.reload(); // and it resets when the list opens again
@@ -306,6 +309,8 @@ test("an edit shows on the card the next time the list opens (AC-10)", async ({ 
   const alice = await aliceContext.newPage();
   await newProject(alice, name);
   await page.reload();
+  // A card loads once seen (cards.02): after a full run the list is long and this one can start below the fold.
+  await card(page, name).scrollIntoViewIfNeeded();
   await expect(card(page, name)).toContainText("Nothing drawn yet");
 
   await drawRectRoom(alice, canvasOf(alice), 6, 4);
@@ -366,7 +371,7 @@ test("without WebGL2 a card stays on its plan and still opens (AC-11)", async ({
   const g = ground(page, STUDIO);
   const at = await box(g);
   await page.mouse.move(at.x + 60, at.y + 60);
-  await page.waitForTimeout(FADE_MS);
+  await page.waitForTimeout(FADE_MS); // time is the check: a fade that must not start has had its whole length
   await expect(g.locator("canvas")).toHaveCount(0);
   await expect(g.locator("img")).toHaveCSS("opacity", "1");
   await expect(g).toHaveCSS("cursor", "pointer");

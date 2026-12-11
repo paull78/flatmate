@@ -81,7 +81,7 @@ describe("objects, warnings and free floor in the scene (spec: layouts)", () => 
     const blocked = unwrap(execute(desk, { type: "placeObject", deck: null, opId: "c", state: "s0", object: { kind: "block" }, at: { x: 3, y: 1.8 } })).doc;
     const shell = FakeShell.withDocument(blocked);
     expect(layer(shell, "warnings").filter((p) => p.kind === "polygon")).toHaveLength(1);
-    expect(shell.scene().layers.map((l) => l.name)).toEqual(["grid", "ghosts", "finishes", "zoneFills", "deckFloors", "decks", "objects", "overheads", "warnings", "walls", "openings", "deckLabels", "tags", "dimensions", "marks", "annotations", "overlays", "presence"]);
+    expect(shell.scene().layers.map((l) => l.name)).toEqual(["grid", "ghosts", "finishes", "zoneFills", "deckFloors", "decks", "objects", "overheads", "warnings", "walls", "openings", "headroom", "deckLabels", "tags", "dimensions", "marks", "annotations", "overlays", "presence"]);
     const seated = unwrap(execute(desk, { type: "placeObject", deck: null, opId: "c", state: "s0", object: { kind: "chair" }, at: { x: 3, y: 1.8 } })).doc;
     expect(layer(FakeShell.withDocument(seated), "warnings")).toEqual([]);
   });
@@ -168,6 +168,6 @@ describe("room properties show free floor (spec: layouts)", () => {
 
 function fieldsOf(shell: FakeShell) {
   const props = shell.view().properties;
-  return "fields" in props ? props.fields.filter((f) => !f.id.replace(/^row:/, "").startsWith("walls")) : []; // the Room section less its walls rows (inherit step 05)
+  return "fields" in props ? props.fields.filter((f) => !f.id.replace(/^row:/, "").startsWith("walls")) : []; // the Room section less its walls rows
 }
 

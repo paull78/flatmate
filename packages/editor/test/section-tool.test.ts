@@ -10,6 +10,7 @@ import { sectionMark } from "../src/view/section-marks-layer";
 import { roomDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { prompt, overlays } from "./scene-readers";
 
 // The Section tool (spec "Drawing a section", AC-01, AC-02): S, two clicks for the line, a third for the side.
 // FakeShell.local() is an empty drawing at zoom 80, here on a 0.1 m snap.
@@ -24,9 +25,7 @@ const tool = (shell: FakeShell) => {
   return t.name === "section" ? t.state : null;
 };
 const rows = (shell: FakeShell) => shell.doc().sections;
-const prompt = (shell: FakeShell): string => shell.view().commandBar.prompt;
-const overlays = (shell: FakeShell): readonly Primitive[] => shell.scene().layers.find((l) => l.name === "overlays")?.primitives ?? [];
-const letters = (ps: readonly Primitive[]): string[] => ps.flatMap((p) => (p.kind === "text" && p.color !== COLORS.snap ? [p.text] : [])); // not the snap mark's word (straight step 22)
+const letters = (ps: readonly Primitive[]): string[] => ps.flatMap((p) => (p.kind === "text" && p.color !== COLORS.snap ? [p.text] : [])); // not the snap mark's word
 const previewOf = (id: string, a: Point, b: Point, side: 1 | -1): Primitive[] => sectionMark({ id, a, b, side, depth: null }, CANVAS_STYLE, ZOOM, CANVAS_STYLE.mark.selected);
 const add = (a: Point, b: Point, side: 1 | -1 = 1): Command => ({ type: "addSection", a, b, side });
 const fullDoc = (rowsWanted: number): Document => withCommands(roomDoc(), ...[...SECTION_LETTERS].slice(0, rowsWanted).map((_, i) => add(P(0, i * 0.1), P(1, i * 0.1))));

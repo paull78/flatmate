@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer } from "./harness";
+import { TestServer, ok, listing } from "./harness";
 
-// Edit replies (mcp step 01, AC-01 to AC-03): an edit replies with result, changed and warnings, never the drawing;
+// Edit replies (AC-01 to AC-03): an edit replies with result, changed and warnings, never the drawing;
 // get_drawing keeps the listing (mcp.01).
 
 const sessions: EditorSession[] = [];
@@ -20,12 +19,7 @@ const ids = (k: Kinds): string[] => Object.values(k).flat().map((r) => (typeof r
 type Warning = { layout: string; zone: string; by: string };
 type EditReply = { result?: Record<string, unknown>; changed: Changed; warnings: { added: Warning[]; cleared: Warning[] } };
 
-function ok(r: Reply): string {
-  expect(r.isError, r.text).toBe(false);
-  return r.text;
-}
 const reply = (r: Reply): EditReply => JSON.parse(ok(r));
-const listing = async (tools: DrawingTools): Promise<DrawingSummary> => JSON.parse(ok(await tools.getDrawing({})));
 
 async function room(): Promise<DrawingTools> {
   const server = new TestServer();
@@ -49,7 +43,7 @@ async function studio(): Promise<{ tools: DrawingTools; night: string }> {
   ok(await tools.createProject({ name: "Studio" }));
   ok(await tools.drawRoom({ corner: { x: 0, y: 0 }, width: 7, depth: 4 }));
   ok(await tools.labelRoom({ point: { x: 3.5, y: 2 }, name: "Studio" }));
-  const night = (reply(await tools.addLayout({ name: "Night" })).result?.layout as { id: string }).id;
+  const night = String(reply(await tools.addLayout({ name: "Night" })).result?.layout);
   const pieces: [string, number, number, number][] = [
     ["fridge", 0.45, 0.45, 180], ["sinkUnit", 1.25, 0.4, 180], ["hobUnit", 1.95, 0.4, 180], ["counter", 2.55, 0.4, 180],
     ["sofa", 5, 3.45, 0], ["coffeeTable", 5, 1.95, 0], ["wardrobe", 6.6, 1.2, 270], ["drawers", 1.0, 3.65, 0],
@@ -157,7 +151,7 @@ describe("changed names every row the edit wrote (AC-02)", () => {
   });
 });
 
-describe("changed is grouped by kind, a wall with its ends (mcp-fixes step 01, AC-05 to AC-07)", () => {
+describe("changed is grouped by kind, a wall with its ends (AC-05 to AC-07)", () => {
   it("draw_room lists four walls with their ends and four joints, and nothing else", async () => {
     const tools = await room();
     const r = reply(await tools.drawRoom({ corner: { x: 10, y: 0 }, width: 3, depth: 2 }));

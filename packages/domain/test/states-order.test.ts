@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { orderedStates } from "../src/queries/states";
 import { rectDoc } from "./helpers";
 
-// One layout order for every surface (cleanup step 11): the switcher, the PDF sheet, get_drawing and look.
+// One layout order for every surface: the switcher, the PDF sheet, get_drawing and look.
 
 describe("orderedStates", () => {
   it("sorts by order, then by id, whatever the table's key order", () => {

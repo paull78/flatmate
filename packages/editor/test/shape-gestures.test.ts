@@ -9,6 +9,7 @@ import type { Primitive } from "../src/view/scene-types";
 import { clearRoomDoc, withCommands, ON_FLOOR } from "./builders";
 import { FakeShell } from "./fake-shell";
 import { floorView } from "../src/view/plan-view";
+import { overlays } from "./scene-readers";
 
 // Gestures by shape (shapefit.01): the Object tool, a Select drag and a duplicate accept a chair in a round table's
 // empty corner, a click selects a shaped piece only inside its shape, and the selected and red fills draw the shape.
@@ -39,7 +40,6 @@ function withChair(centre: Point): Document {
   return withCommands(tableDoc(), place("chairA", "chair", anchorAtMm(centre, CHAIR, 45), 45));
 }
 
-const overlays = (shell: FakeShell): readonly Primitive[] => shell.scene().layers.find((l) => l.name === "overlays")?.primitives ?? [];
 const fills = (ps: readonly Primitive[], color: string): number[] =>
   ps.flatMap((p) => (p.kind === "polygon" && p.color === color ? [p.points.length] : [])).sort((a, b) => a - b);
 const chairsAt = (shell: FakeShell) => Object.values(shell.doc().placements).filter((p) => shell.doc().objects[p.object]?.kind === "chair");

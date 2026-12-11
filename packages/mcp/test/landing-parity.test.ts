@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
 import { createTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 
 // Claude's piece lands where a person's does (knownbugs AC-07, principle 8): place_object and move_object give the
 // landing rule the piece's role (a stair's pose, a wheel well, a beam), as the Object tool's ghost does.
@@ -12,10 +12,7 @@ afterEach(() => {
   for (const s of sessions.splice(0)) s.close();
 });
 type Placed = DrawingSummary & { result: { object?: string; deck?: string } };
-const parsed = (r: Reply): Placed => {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-};
+const parsed = (r: Reply): Placed => replyJson(r);
 const onOf = (s: DrawingSummary, object: string): string | undefined => s.objects.find((o) => o.id === object)?.placements?.["s0"]?.on;
 
 /** A 6 × 4 room under a 3.20 m ceiling with a 3 × 3 platform: x 2.5 to 5.5, y 0.5 to 3.5, top 0.45. */

@@ -4,7 +4,7 @@ import type { Primitive } from "../src/view/scene-types";
 import { dividedRoomDoc, wallBetween } from "./builders";
 import { FakeShell } from "./fake-shell";
 
-// Step 06 (straight.16): the run a drag will move shows before the drag, in the hover colour; the selection stays the
+// straight.16: the run a drag will move shows before the drag, in the hover colour; the selection stays the
 // one wall, drawn blue. The divided room's bottom side is two walls in line, split by the divider's T at x 3.
 
 const fills = (shell: FakeShell, color: string): number =>

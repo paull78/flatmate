@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, geometryOf, rectangleRoom, unwrap, type Command, type Document } from "@fm/domain";
+import { emptyDocument, geometryOf, rectangleRoom, type Document } from "@fm/domain";
 import { FRAME_M, openingPrimitives, openingReach, parkedBox, PREVIEW_LOOK } from "../../src/view/openings-layer";
 import { shellBounds } from "../../src/view3d/camera3d";
 import { view3dItems } from "../../src/view3d/items";
@@ -9,14 +9,13 @@ import { sceneFaces } from "../../src/view3d/scene-faces";
 import { STYLE_3D } from "../../src/view3d/style";
 import type { Face3d, WallItem } from "../../src/view3d/types";
 import { wallFaces } from "../../src/view3d/wall-faces";
-import { roomDoc, wallBetween } from "../builders";
+import { roomDoc, wallBetween, withCommands } from "../builders";
+import { withHeads } from "./kit";
 
 /** `doc` with every opening's head at `head`: a head no longer follows a lowered wall, it's stored (sills.01, .02). */
-const withHeads = (doc: Document, head: number): Document => ({ ...doc, openings: Object.fromEntries(Object.entries(doc.openings).map(([id, o]) => [id, { ...o, head }])) });
 
 // Doors and windows in 3D (openings3d): a block frame inside each opening's span and range, and a window's pane.
 
-const ok = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const NORTH = { a: { x: 0, y: 4 }, b: { x: 6, y: 4 } };
 const north = (doc: Document): string => wallBetween(doc, NORTH.a, NORTH.b);
 
@@ -24,11 +23,11 @@ const north = (doc: Document): string => wallBetween(doc, NORTH.a, NORTH.b);
 function addNorth(doc: Document, opId: string, kind: "swing" | "sliding" | "window", x0: number, x1: number): Document {
   const wall = north(doc);
   const ax = doc.joints[doc.walls[wall]?.a ?? ""]?.x ?? 0;
-  return ok(doc, { type: "addOpening", opId, wall, kind, offset: ax === 0 ? x0 : ax - x1, width: x1 - x0 });
+  return withCommands(doc, { type: "addOpening", opId, wall, kind, offset: ax === 0 ? x0 : ax - x1, width: x1 - x0 });
 }
 
 function itemOf(doc: Document, wall: string): WallItem {
-  const item = view3dItems(doc, "s0", null, new Set(), false).find((i): i is WallItem => i.item === "wall" && i.wall === wall);
+  const item = view3dItems(doc, "s0").find((i): i is WallItem => i.item === "wall" && i.wall === wall);
   if (!item) throw new Error(`no wall ${wall}`);
   return item;
 }
@@ -65,7 +64,7 @@ describe("a swing door's leaf in 3D (AC-01)", () => {
   /** A door at x 2.0–2.8 on the north wall, which runs from x 6 to x 0, so hinge `a` is at x 2.8 and its left is south. */
   const door = (side: "left" | "right", hinge: "a" | "b"): Document => {
     const room = roomDoc();
-    return ok(room, { type: "addOpening", opId: "d", wall: north(room), kind: "swing", offset: 3.2, width: 0.8, side, hinge });
+    return withCommands(room, { type: "addOpening", opId: "d", wall: north(room), kind: "swing", offset: 3.2, width: 0.8, side, hinge });
   };
   const leafOf = (doc: Document): Box | undefined => boxes(facesOf(doc, north(doc))).find((b) => !inNorthWall(b));
 
@@ -96,12 +95,12 @@ describe("a swing door's leaf in 3D (AC-01)", () => {
     const room = roomDoc();
     const east = wallBetween(room, { x: 6, y: 0 }, { x: 6, y: 4 });
     expect(room.joints[room.walls[east]?.a ?? ""]?.y).toBe(0);
-    const doc = ok(room, { type: "addOpening", opId: "d", wall: east, kind: "swing", offset: 0, width: 0.8, side: "left", hinge: "a" });
+    const doc = withCommands(room, { type: "addOpening", opId: "d", wall: east, kind: "swing", offset: 0, width: 0.8, side: "left", hinge: "a" });
     expect(boxes(facesOf(doc, east)).filter((b) => b[1] <= 5.9)).toEqual([[5.28, 5.9, 0.14, 0.18, 0, 2.04]]);
   });
 
   it("on a turned wall stands square to it", () => {
-    const doc = ok(roomDoc(), { type: "addWall", opId: "f", from: { at: { x: 1, y: 1 } }, to: { at: { x: 4, y: 3 } } }, { type: "addOpening", opId: "fd", wall: "f/w0", kind: "swing", offset: 1, width: 0.8 });
+    const doc = withCommands(roomDoc(), { type: "addWall", opId: "f", from: { at: { x: 1, y: 1 } }, to: { at: { x: 4, y: 3 } } }, { type: "addOpening", opId: "fd", wall: "f/w0", kind: "swing", offset: 1, width: 0.8 });
     const len = Math.hypot(3, 2);
     const across = (p: { x: number; y: number }) => (-(p.x - 1) * 2 + (p.y - 1) * 3) / len;
     const along = (p: { x: number; y: number }) => ((p.x - 1) * 3 + (p.y - 1) * 2) / len;
@@ -115,7 +114,7 @@ describe("a swing door's leaf in 3D (AC-01)", () => {
 
   it("follows a low wall's lowered head", () => {
     const base = withHeads(door("left", "a"), 1.93);
-    const doc = ok(base, { type: "setWallTop", wallId: north(base), top: 2.03 });
+    const doc = withCommands(base, { type: "setWallTop", wallId: north(base), top: 2.03 });
     expect(leafOf(doc)?.[5]).toBeCloseTo(1.87, 9);
   });
 
@@ -124,7 +123,7 @@ describe("a swing door's leaf in 3D (AC-01)", () => {
     const leaf = facesOf(doc, north(doc)).filter((f) => f.points.some((p) => p.y < 3.9 - 1e-9));
     expect(leaf.length).toBe(4); // its back side lies on the wall's face
     for (const f of leaf) expect(Object.values(STYLE_3D.joinery)).toContain(f.color);
-    const items = view3dItems(doc, "s0", null, new Set(), false);
+    const items = view3dItems(doc, "s0");
     expect(sceneFaces({ items, hidden: new Set([north(doc)]) }).filter((f) => isJoinery(f))).toEqual([]);
   });
 });
@@ -133,7 +132,7 @@ describe("a sliding door's parked leaf in 3D (AC-03)", () => {
   /** A door at x 2–3 on the north wall, which runs from x 6 to x 0, so hinge `a` is at x 3 and its left is south. */
   const door = (side: "left" | "right", hinge: "a" | "b", offset = 3): Document => {
     const room = roomDoc();
-    return ok(room, { type: "addOpening", opId: "d", wall: north(room), kind: "sliding", offset, width: 1, side, hinge });
+    return withCommands(room, { type: "addOpening", opId: "d", wall: north(room), kind: "sliding", offset, width: 1, side, hinge });
   };
   const leafOf = (doc: Document): Box[] => boxes(facesOf(doc, north(doc))).filter((b) => !inNorthWall(b));
 
@@ -156,22 +155,22 @@ describe("a sliding door's parked leaf in 3D (AC-03)", () => {
     const pastEnd = door("left", "a", 0); // hinge at x 6, the wall's end: the leaf runs to x 7
     expect(leafOf(pastEnd)).toEqual([[6, 7, 3.86, 3.9, 0, 2.1]]);
     const room = door("left", "a");
-    const withWindow = ok(room, { type: "addOpening", opId: "w", wall: north(room), kind: "window", offset: 1.5, width: 1 }); // x 3.5–4.5, under the leaf
+    const withWindow = withCommands(room, { type: "addOpening", opId: "w", wall: north(room), kind: "window", offset: 1.5, width: 1 }); // x 3.5–4.5, under the leaf
     expect(leafOf(withWindow)).toEqual([[3, 4, 3.86, 3.9, 0, 2.1]]);
   });
 
   it("at a corner keeps the plan's place: measured from the stored hinge, not the clear span", () => {
     const room = roomDoc();
     const east = wallBetween(room, { x: 6, y: 0 }, { x: 6, y: 4 });
-    const doc = ok(room, { type: "addOpening", opId: "d", wall: east, kind: "sliding", offset: 0, width: 1, side: "left", hinge: "a" });
+    const doc = withCommands(room, { type: "addOpening", opId: "d", wall: east, kind: "sliding", offset: 0, width: 1, side: "left", hinge: "a" });
     expect(boxes(facesOf(doc, east)).filter((b) => b[1] <= 5.9)).toEqual([[5.86, 5.9, -1, 0, 0, 2.1]]);
   });
 
   it("follows a low wall's lowered head, and a hidden wall draws none (AC-02)", () => {
     const base = door("left", "a");
-    const low = ok(withHeads(base, 1.93), { type: "setWallTop", wallId: north(base), top: 2.03 });
+    const low = withCommands(withHeads(base, 1.93), { type: "setWallTop", wallId: north(base), top: 2.03 });
     expect(leafOf(low)[0]?.[5]).toBeCloseTo(1.93, 9);
-    const items = view3dItems(base, "s0", null, new Set(), false);
+    const items = view3dItems(base, "s0");
     expect(sceneFaces({ items, hidden: new Set([north(base)]) }).filter((f) => isJoinery(f))).toEqual([]);
   });
 });
@@ -183,7 +182,7 @@ describe("3D against the plan's own rules (openings3d.27)", () => {
   function case3d(kind: "swing" | "sliding", side: "left" | "right", hinge: "a" | "b", thickness = 0.2) {
     const room = roomDoc();
     const wall = north(room);
-    const doc = ok(room, { type: "setWallThickness", wallId: wall, thickness }, { type: "addOpening", opId: "d", wall, kind, offset: 3, width: 0.8, side, hinge });
+    const doc = withCommands(room, { type: "setWallThickness", wallId: wall, thickness }, { type: "addOpening", opId: "d", wall, kind, offset: 3, width: 0.8, side, hinge });
     const opening = doc.openings["d/d0"];
     const geometry = opening && geometryOf(doc, opening);
     if (!opening || !geometry) throw new Error("no opening");
@@ -248,7 +247,7 @@ describe("a glazed door's leaf in 3D (AC-05)", () => {
   /** A glazed door on the north wall (from x 6 to x 0), its left south, hinge `a` at its higher x. */
   const glazed = (kind: "swing" | "sliding", width: number): Document => {
     const room = roomDoc();
-    return ok(room, { type: "addOpening", opId: "d", wall: north(room), kind, offset: 3, width, side: "left", hinge: "a", glazed: true });
+    return withCommands(room, { type: "addOpening", opId: "d", wall: north(room), kind, offset: 3, width, side: "left", hinge: "a", glazed: true });
   };
   const outOfWall = (doc: Document) => boxes(facesOf(doc, north(doc))).filter((b) => !inNorthWall(b));
   const panesOf = (doc: Document) => facesOf(doc, north(doc)).filter(isGlass);
@@ -304,10 +303,10 @@ describe("a glazed door's leaf in 3D (AC-05)", () => {
   });
 
   it("a leaf with no room for stiles draws solid, not an inside-out pane", () => {
-    const room = ok(emptyDocument(), ...rectangleRoom({ x: 0, y: 0 }, 6, 4, "thick", 0.5));
+    const room = withCommands(emptyDocument(), ...rectangleRoom({ x: 0, y: 0 }, 6, 4, "thick", 0.5));
     const wall = wallBetween(room, NORTH.a, NORTH.b);
     const offset = room.joints[room.walls[wall]?.a ?? ""]?.x === 0 ? 0 : 5.55;
-    const doc = ok(room, { type: "addOpening", opId: "w", wall, kind: "window", offset, width: 0.45 }); // 0.20 m of it in the clear span
+    const doc = withCommands(room, { type: "addOpening", opId: "w", wall, kind: "window", offset, width: 0.45 }); // 0.20 m of it in the clear span
     const item = itemOf(doc, wall);
     const door: WallItem = { ...item, openings: item.openings.map((o) => ({ ...o, kind: "swing", glass: false, glazed: true, bottom: 0 })) };
     const faces = openingFaces(`wall/${wall}`, door, STYLE_3D);
@@ -347,13 +346,13 @@ describe("an opening's frame in 3D (AC-04)", () => {
 
   it("a thin wall's frame is as wide as the wall is thick, and as deep (openings3d.16)", () => {
     const base = addNorth(roomDoc(), "d", "swing", 2, 2.8);
-    const doc = ok(base, { type: "setWallThickness", wallId: north(base), thickness: 0.05 });
+    const doc = withCommands(base, { type: "setWallThickness", wallId: north(base), thickness: 0.05 });
     expect(boxes(facesOf(doc, north(doc)))[0]).toEqual([2, 2.05, 3.975, 4.025, 0, 2.1]);
   });
 
   it("a low wall's head follows the door's lowered range", () => {
     const base = withHeads(addNorth(roomDoc(), "d", "swing", 2, 2.8), 1.93);
-    const doc = ok(base, { type: "setWallTop", wallId: north(base), top: 2.03 });
+    const doc = withCommands(base, { type: "setWallTop", wallId: north(base), top: 2.03 });
     expect(boxes(facesOf(doc, north(doc)))[1]).toEqual([2.06, 2.74, 3.9, 4.1, 1.87, 1.93]);
   });
 
@@ -361,7 +360,7 @@ describe("an opening's frame in 3D (AC-04)", () => {
     const doc = roomDoc();
     const east = wallBetween(doc, { x: 6, y: 0 }, { x: 6, y: 4 });
     const offset = doc.joints[doc.walls[east]?.a ?? ""]?.y === 0 ? 0 : 3.2;
-    const withDoor = ok(doc, { type: "addOpening", opId: "d", wall: east, kind: "swing", offset, width: 0.8 });
+    const withDoor = withCommands(doc, { type: "addOpening", opId: "d", wall: east, kind: "swing", offset, width: 0.8 });
     expect(boxes(facesOf(withDoor, east)).filter((b) => b[0] >= 5.9)).toEqual([
       [5.9, 6.1, 0.1, 0.16, 0, 2.1],
       [5.9, 6.1, 0.16, 0.74, 2.04, 2.1],
@@ -377,7 +376,7 @@ describe("an opening's frame in 3D (AC-04)", () => {
   });
 
   it("a turned wall's frame stays in the wall: every point within its thickness", () => {
-    const doc = ok(roomDoc(), { type: "addWall", opId: "f", from: { at: { x: 1, y: 1 } }, to: { at: { x: 4, y: 3 } } }, { type: "addOpening", opId: "fw", wall: "f/w0", kind: "window", offset: 1, width: 1 });
+    const doc = withCommands(roomDoc(), { type: "addWall", opId: "f", from: { at: { x: 1, y: 1 } }, to: { at: { x: 4, y: 3 } } }, { type: "addOpening", opId: "fw", wall: "f/w0", kind: "window", offset: 1, width: 1 });
     const len = Math.hypot(3, 2);
     const across = (x: number, y: number) => (-(x - 1) * 2 + (y - 1) * 3) / len;
     const faces = facesOf(doc, "f/w0");
@@ -414,10 +413,10 @@ describe("a window's pane in 3D (AC-05)", () => {
 describe("a span too narrow for a frame (AC-11)", () => {
   /** A window at the corner of 0.50 m walls: all but 0.25 m of its width is left in the clear span. */
   function cornerWindow(width = 0.3): { doc: Document; wall: string } {
-    const room = ok(emptyDocument(), ...rectangleRoom({ x: 0, y: 0 }, 6, 4, "thick", 0.5));
+    const room = withCommands(emptyDocument(), ...rectangleRoom({ x: 0, y: 0 }, 6, 4, "thick", 0.5));
     const wall = wallBetween(room, NORTH.a, NORTH.b);
     const ax = room.joints[room.walls[wall]?.a ?? ""]?.x ?? 0;
-    return { doc: ok(room, { type: "addOpening", opId: "w", wall, kind: "window", offset: ax === 0 ? 0 : 6 - width, width }), wall };
+    return { doc: withCommands(room, { type: "addOpening", opId: "w", wall, kind: "window", offset: ax === 0 ? 0 : 6 - width, width }), wall };
   }
 
   it("a window draws no frame and keeps its pane across the span", () => {
@@ -447,7 +446,7 @@ describe("a span too narrow for a frame (AC-11)", () => {
 describe("frames in the scene", () => {
   it("a hidden wall draws no frame or pane (AC-02)", () => {
     const doc = addNorth(addNorth(roomDoc(), "d", "swing", 2, 2.8), "w", "window", 3.5, 4.5);
-    const items = view3dItems(doc, "s0", null, new Set(), false);
+    const items = view3dItems(doc, "s0");
     const shown = sceneFaces({ items, hidden: new Set() });
     expect(shown.filter(isGlass).length).toBeGreaterThan(0);
     expect(shown.filter(isJoinery).length).toBeGreaterThan(0);

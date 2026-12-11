@@ -4,7 +4,7 @@ import { jointAt, pointOf, roomDoc, wallDoc } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
 
-// Step 24 (straight.08, .20): a distance typed during a walls drag moves the preview to exactly that distance, in the
+// straight.08, .20: a distance typed during a walls drag moves the preview to exactly that distance, in the
 // pointer's direction; release or Enter commits what the preview shows. Values are metres, as every typed value
 // (spec: typed-input): 0.5, or 50cm. The 6 × 4 room; its right wall at x 6.
 

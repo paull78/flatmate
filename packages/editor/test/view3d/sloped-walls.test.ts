@@ -1,26 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { CEILING_ID, ceilingAtPoint, roofPlanes, type Ceiling, type Document } from "@fm/domain";
+import { ceilingAtPoint, emptyDocument, rectangleRoom, roofPlanes, type Document } from "@fm/domain";
 import { shellBounds } from "../../src/view3d/camera3d";
 import { faces3d } from "../../src/view3d/faces";
 import { jointCaps } from "../../src/view3d/joint-caps";
 import { view3dItems } from "../../src/view3d/items";
+import { openingFaces } from "../../src/view3d/opening-faces";
+import { STYLE_3D } from "../../src/view3d/style";
 import type { Face3d, Point3, WallItem } from "../../src/view3d/types";
 import { roomDoc, withCommands } from "../builders";
 import { normal } from "./visible";
+import { withRoof } from "./kit";
 
 // Sloped walls in 3D (roofs.09, .16, .17; AC-05, AC-09): a full wall's faces rise to the ceiling along it, a gable's end
 // walls reach the ridge, joint caps compare tops at the joint, and the camera frames the highest ceiling. roomDoc's
 // outer box is −0.1…6.1 × −0.1…4.1.
 
-const roofed = (doc: Document, c: Omit<Ceiling, "id">): Document => ({ ...doc, ceilings: { [CEILING_ID]: { id: CEILING_ID, ...c } } });
-const walls = (doc: Document): WallItem[] => view3dItems(doc, "s0", null, new Set(), false).flatMap((i) => (i.item === "wall" ? [i] : []));
+const walls = (doc: Document): WallItem[] => view3dItems(doc, "s0").flatMap((i) => (i.item === "wall" ? [i] : []));
 const facesOf = (doc: Document): Face3d[] => walls(doc).flatMap((w) => faces3d(w));
 const ceilingAt = (doc: Document, p: Point3): number => Math.min(...roofPlanes(doc).map((q) => q.c + q.gx * p.x + q.gy * p.y));
 const all = (f: Face3d): Point3[] => [...f.points, ...f.holes.flat()];
 
 describe("full walls under a slope", () => {
-  const shed = (): Document => roofed(roomDoc(), { height: 2.5, shape: "shed", pitch: 10, falls: "-y", overhang: 0.3 });
-  const gable = (): Document => roofed(roomDoc(), { height: 2.3, shape: "gable", pitch: 35, falls: "-y", overhang: 0.3 });
+  const shed = (): Document => withRoof(roomDoc(), { height: 2.5, shape: "shed", pitch: 10, falls: "-y", overhang: 0.3 });
+  const gable = (): Document => withRoof(roomDoc(), { height: 2.3, shape: "gable", pitch: 35, falls: "-y", overhang: 0.3 });
 
   it("no face rises above the ceiling, and some point of each wall reaches it", () => {
     for (const doc of [shed(), gable()]) {
@@ -71,18 +73,65 @@ describe("full walls under a slope", () => {
 
   it("a flat drawing's wall faces are unchanged", () => {
     const flat = roomDoc();
-    expect(facesOf(roofed(flat, { height: 2.5, shape: "flat" }))).toEqual(facesOf(flat));
+    expect(facesOf(withRoof(flat, { height: 2.5, shape: "flat" }))).toEqual(facesOf(flat));
   });
 });
 
 describe("joint caps and the camera under a slope", () => {
   it("full walls meeting at a T under a slope get no cap", () => {
-    const doc = withCommands(roofed(roomDoc(), { height: 2.5, shape: "shed", pitch: 10, falls: "-y", overhang: 0.3 }), { type: "addWall", opId: "t", from: { at: { x: 3, y: 0 } }, to: { at: { x: 3, y: 4 } } });
+    const doc = withCommands(withRoof(roomDoc(), { height: 2.5, shape: "shed", pitch: 10, falls: "-y", overhang: 0.3 }), { type: "addWall", opId: "t", from: { at: { x: 3, y: 0 } }, to: { at: { x: 3, y: 4 } } });
     expect([...jointCaps(doc).values()].flat()).toEqual([]);
   });
 
   it("the camera frames the highest ceiling", () => {
-    const doc = roofed(roomDoc(), { height: 2.5, shape: "shed", pitch: 10, falls: "-y", overhang: 0.3 });
+    const doc = withRoof(roomDoc(), { height: 2.5, shape: "shed", pitch: 10, falls: "-y", overhang: 0.3 });
     expect(shellBounds(doc)?.top).toBeCloseTo(2.5 + Math.tan((10 * Math.PI) / 180) * 4.2, 2);
+  });
+});
+
+// What stands in an opening under a slope: a door's open leaf leaves the wall's line, where the slope can come lower than
+// its head (I12 keeps the head under the ceiling in the wall only), so it is cut under the wall's planes and capped on
+// them, as the wall is. A partition at x 2.3 under a shed falling −x at 35°, its swing door's leaf opening down the slope
+// (side "left", towards −x) or up it ("right").
+describe("a door's open leaf under a slope", () => {
+  const onPlanes = (w: WallItem, p: Point3): number => Math.min(...(w.planes ?? []).map((q) => q.c + q.gx * p.x + q.gy * p.y));
+  const partition = (doc: Document, x: number): WallItem | undefined => walls(doc).find((w) => w.outline.every((p) => Math.abs(p.x - x) <= 0.1 + 1e-9));
+  const doorDoc = (side: "left" | "right"): Document => withCommands(
+    withRoof(roomDoc(), { height: 0.5, shape: "shed", pitch: 35, falls: "-x", overhang: 0.3 }),
+    { type: "addWall", opId: "p", from: { at: { x: 2.3, y: 0 } }, to: { at: { x: 2.3, y: 4 } } },
+    { type: "addOpening", opId: "d", wall: "p/w0", kind: "swing", offset: 1, width: 0.8, side },
+  );
+
+  it("a leaf opening down the slope is cut under the ceiling, its whole length kept and capped on the slope", () => {
+    const w = partition(doorDoc("left"), 2.3);
+    if (!w) throw new Error("no partition");
+    const fs = faces3d(w);
+    for (const p of fs.flatMap(all)) expect(p.z).toBeLessThanOrEqual(onPlanes(w, p) + 1e-6);
+    const uncut = openingFaces("wall/p/w0", w, STYLE_3D).flatMap(all);
+    expect(Math.min(...uncut.map((p) => p.z > onPlanes(w, p) ? p.x : Infinity))).toBeLessThan(2.2); // it did poke through, off the wall
+    expect(Math.min(...fs.flatMap(all).map((p) => p.x))).toBeCloseTo(Math.min(...uncut.map((p) => p.x)), 9);
+    const caps = fs.filter((f) => normal(f.points).z > 0 && f.points.every((p) => p.x < 2.2 - 1e-6 && Math.abs(p.z - onPlanes(w, p)) < 1e-6));
+    expect(caps.length).toBeGreaterThan(0);
+  });
+
+  it("a leaf opening up the slope, under the ceiling, is drawn as it was", () => {
+    const w = partition(doorDoc("right"), 2.3);
+    if (!w) throw new Error("no partition");
+    const fs = faces3d(w);
+    for (const f of openingFaces("wall/p/w0", w, STYLE_3D)) expect(fs).toContainEqual(f);
+  });
+
+  it("the attic of AC-11: no face of a wall rises through the hipped end over its door's leaf", () => {
+    let doc = emptyDocument();
+    doc = withCommands(doc, ...rectangleRoom({ x: 0, y: 0 }, 10, 8.85));
+    doc = withCommands(doc,
+      { type: "addWall", opId: "p", from: { at: { x: 3.4, y: 0 } }, to: { at: { x: 3.4, y: 8.85 } } },
+      { type: "setCeiling", shape: "gable", falls: "-y", height: 0.05, highSide: 2.8, ends: "hipStart" },
+      { type: "addOpening", opId: "d", wall: "p/w0", kind: "swing", offset: 4.025, width: 0.8 },
+    );
+    const w = partition(doc, 3.4);
+    if (!w) throw new Error("no partition");
+    expect(w.planes?.length).toBe(3);
+    for (const p of faces3d(w).flatMap(all)) expect(p.z).toBeLessThanOrEqual(onPlanes(w, p) + 1e-6);
   });
 });

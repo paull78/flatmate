@@ -3,16 +3,15 @@ import { placedPiece } from "@fm/domain";
 import { partSolids } from "../../src/view3d/parts/solids";
 import type { Panel, Part } from "../../src/view3d/parts/types";
 import { STYLE_3D } from "../../src/view3d/style";
-import { PARTS_KINDS, namedSizes, kind, outside, partsOf, pieceOf, type Size } from "./parts-fixtures";
+import { PARTS_KINDS, namedSizes, kind, outside, partsOf, pieceOf, type Size, size } from "./parts-fixtures";
+import { near } from "../numbers";
 
 // The kitchen and bathroom kinds in parts (clarity.05, AC-10). The every-kind rules (inside the drawn shape, filling the
 // box, no overlaps, the face cap) run on these through PARTS_KINDS; here is what each kind must show.
 // Local frame: y from the front (−d/2) to the back (d/2), z up from the bottom.
 
 const MM = 0.001;
-const size = (w: number, d: number, h: number): Size => ({ config: "standard", w, d, h, label: `${w}×${d}×${h}` });
 const boxes = (parts: readonly Part[]) => parts.flatMap((p) => (p.shape === "box" ? [{ at: p.at, slot: p.slot, panels: p.panels ?? [] }] : []));
-const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 const rangeOf = (p: Part): [number, number] => (p.shape === "outline" || p.shape === "ring" ? [p.z0, p.z1] : [p.at.z0, p.at.z1]);
 const topOf = (parts: readonly Part[]) => Math.max(...parts.map((p) => rangeOf(p)[1]));
 const metal = (parts: readonly Part[]) => parts.filter((p) => p.slot === "metal");

@@ -5,27 +5,25 @@ import type { Event } from "../src/ports/events";
 import type { SelectToolState } from "../src/tools/types";
 import { COLORS } from "../src/view/colors";
 import { handles } from "../src/view/handles";
-import type { Primitive } from "../src/view/scene-types";
 import { roomDoc, studioDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { selectKind, overlays } from "./scene-readers";
+import { piece, BED, bedSelected } from "./kit";
 
 // roomDoc: 6 × 4 m, free floor x 0.1–5.9, y 0.1–3.9. `at` is the middle of a piece's back edge: at rotation 0 the
 // footprint runs from at.y − d to at.y. A bed is 1.6 × 2, a chair 0.45 × 0.45. studioDoc: bed/p0 in s0 at (1.5, 3),
 // x 0.7–2.3, y 1–3, centre (1.5, 2), and an empty Night layout n/s0. The camera is at zoom 80 with the step on Auto,
 // so the ghost moves by multiples of 0.2 m from the original (ghost.01, ghost.06).
-const BED = { x: 1.5, y: 2 };
 const BED_BOX = { minX: 0.7, maxX: 2.3, minY: 1, maxY: 3 };
-const place = (opId: string, kind: string, at: Point, rotation?: number): Command => ({
-  type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at, ...(rotation === undefined ? {} : { rotation }),
+const place = (opId: string, selectKind: string, at: Point, rotation?: number): Command => ({
+  type: "placeObject", deck: null, opId, state: "s0", object: { kind: selectKind }, at, ...(rotation === undefined ? {} : { rotation }),
 });
 
 const placements = (shell: FakeShell): Placement[] => Object.values(shell.doc().placements).filter((p) => p.state === "s0");
-const piece = (id: string) => ({ table: "placements", id });
 /** The placements added since `before`, sorted by ID. */
 const fresh = (shell: FakeShell, before: Document): Placement[] =>
   placements(shell).filter((p) => before.placements[p.id] === undefined).sort((a, b) => (a.id < b.id ? -1 : 1));
-const overlays = (shell: FakeShell): readonly Primitive[] => shell.scene().layers.find((l) => l.name === "overlays")?.primitives ?? [];
 const round = (v: number): number => +v.toFixed(6);
 /** The overlay polygons in `color`, as rounded boxes, sorted. */
 const boxes = (shell: FakeShell, color: string) =>
@@ -46,13 +44,6 @@ const expectOffset = (shell: FakeShell, x: number, y: number, digits = 9) => {
   expect(ghostOf(shell).offset.x).toBeCloseTo(x, digits);
   expect(ghostOf(shell).offset.y).toBeCloseTo(y, digits);
 };
-const kind = (shell: FakeShell): string | null => (shell.state.tool.name === "select" ? shell.state.tool.state.kind : null);
-
-function bedSelected(doc: Document = studioDoc(), click: Point = BED): FakeShell {
-  const shell = FakeShell.withDocument(doc);
-  shell.click(click);
-  return shell;
-}
 
 /** The bed selected and picked up with Cmd+D; `before` is the document then. */
 function copying(doc: Document = studioDoc(), click: Point = BED): { shell: FakeShell; before: Document } {
@@ -70,7 +61,7 @@ function expectNoGhost(shell: FakeShell): void {
 describe("the duplicate ghost (ghost.01)", () => {
   it("Cmd+D picks up a ghost of the bed centred on the cursor; the document does not change (AC-01)", () => {
     const { shell, before } = copying();
-    expect(kind(shell)).toBe("copying");
+    expect(selectKind(shell)).toBe("copying");
     expect(shell.doc()).toBe(before);
     expect(shell.state.undo.past).toHaveLength(0);
     expect(shell.state.selection).toEqual([piece("bed/p0")]);
@@ -108,14 +99,14 @@ describe("the duplicate ghost (ghost.01)", () => {
   it("Ctrl+D picks up the same ghost", () => {
     const shell = bedSelected();
     shell.key("d", { ctrl: true });
-    expect(kind(shell)).toBe("copying");
+    expect(selectKind(shell)).toBe("copying");
     expect(boxes(shell, COLORS.invalidFill)).toContainEqual(BED_BOX);
   });
 
   it("ui duplicate picks up the same ghost as Cmd+D", () => {
     const shell = bedSelected();
     shell.ui({ type: "duplicate" });
-    expect(kind(shell)).toBe("copying");
+    expect(selectKind(shell)).toBe("copying");
     shell.click({ x: 4.1, y: 2 });
     expect(placements(shell).map((p) => p.at)).toContainEqual({ x: 4.1, y: 3 });
   });
@@ -134,7 +125,7 @@ describe("the duplicate ghost (ghost.01)", () => {
     expect(shell.doc().placements["bed/p0"]).toBe(before.placements["bed/p0"]);
     expect(shell.state.selection).toEqual([piece("id1/p0")]);
     expect(shell.state.undo.past).toHaveLength(1);
-    expect(kind(shell)).toBe("idle");
+    expect(selectKind(shell)).toBe("idle");
     expectNoGhost(shell);
     expect(shell.view().properties.kind).toBe("object");
   });
@@ -163,7 +154,7 @@ describe("the duplicate ghost (ghost.01)", () => {
     expect(placements(shell)).toHaveLength(1);
     expect(shell.doc()).toEqual(studioDoc());
     expect(shell.state.selection).toEqual([]);
-    expect(kind(shell)).toBe("idle");
+    expect(selectKind(shell)).toBe("idle");
   });
 
   it("a click where the copy does not fit toasts why, changes nothing and keeps the ghost", () => {
@@ -172,7 +163,7 @@ describe("the duplicate ghost (ghost.01)", () => {
     expect(shell.view().toast).toBe("Bed (0.00–1.00) and Bed (0.00–1.00) overlap in Layout");
     expect(shell.doc()).toBe(before);
     expect(shell.state.undo.past).toHaveLength(0);
-    expect(kind(shell)).toBe("copying");
+    expect(selectKind(shell)).toBe("copying");
     shell.click({ x: 4.1, y: 2 });
     expect(shell.state.undo.past).toHaveLength(1);
     expect(placements(shell).map((p) => p.at)).toContainEqual({ x: 4.1, y: 3 });
@@ -199,7 +190,7 @@ describe("the duplicate ghost (ghost.01)", () => {
     const { shell, before } = copying();
     shell.moveTo({ x: 4.1, y: 2 });
     shell.key("Escape");
-    expect(kind(shell)).toBe("idle");
+    expect(selectKind(shell)).toBe("idle");
     expectNoGhost(shell);
     expect(shell.doc()).toBe(before);
     expect(shell.state.undo.past).toHaveLength(0);
@@ -224,7 +215,7 @@ describe("the duplicate ghost (ghost.01)", () => {
     shell.key("d", { meta: true });
     shell.moveTo({ x: 4.1, y: 2 });
     shell.send(event);
-    expect(kind(shell)).toBe("idle");
+    expect(selectKind(shell)).toBe("idle");
     expectNoGhost(shell);
     expect(shell.doc()).toBe(before);
     expect([shell.state.undo.past.length, shell.state.undo.future.length]).toEqual([1, 1]);
@@ -250,7 +241,7 @@ describe("the duplicate ghost (ghost.01)", () => {
   it("switching layout drops the ghost (AC-07)", () => {
     const { shell, before } = copying();
     shell.ui({ type: "setActiveState", id: "n/s0" });
-    expect(kind(shell)).toBe("idle");
+    expect(selectKind(shell)).toBe("idle");
     expect(shell.state.activeState).toBe("n/s0");
     expect(shell.doc()).toBe(before);
     expect(shell.state.undo.past).toHaveLength(0);
@@ -263,7 +254,7 @@ describe("the duplicate ghost (ghost.01)", () => {
     shell.key("d", { meta: true });
     shell.key("d", { ctrl: true });
     shell.ui({ type: "duplicate" });
-    expect(kind(shell)).toBe("copying");
+    expect(selectKind(shell)).toBe("copying");
     expect(ghost(shell)?.offset).toEqual({ x: 2.4, y: 0 });
     expect(boxes(shell, COLORS.ghostFill)).toEqual([{ minX: 3.1, maxX: 4.7, minY: 1, maxY: 3 }]);
     expect(shell.doc()).toBe(before);
@@ -283,7 +274,7 @@ describe("the duplicate ghost (ghost.01)", () => {
   it.each(["Delete", "Backspace", "ArrowRight"])("%s keeps the ghost and does nothing", (key) => {
     const { shell, before } = copying();
     shell.key(key);
-    expect(kind(shell)).toBe("copying");
+    expect(selectKind(shell)).toBe("copying");
     expect(shell.doc()).toBe(before);
     expect(shell.state.undo.past).toHaveLength(0);
     shell.click({ x: 4.1, y: 2 });
@@ -293,13 +284,13 @@ describe("the duplicate ghost (ghost.01)", () => {
   it("another UI action or command drops the ghost, then runs", () => {
     const deleted = copying().shell;
     deleted.ui({ type: "deleteSelection" });
-    expect(kind(deleted)).toBe("idle");
+    expect(selectKind(deleted)).toBe("idle");
     expect(placements(deleted)).toHaveLength(0);
     expect(deleted.state.undo.past).toHaveLength(1);
 
     const placed = copying().shell;
     placed.command(place("ch", "chair", { x: 5, y: 3.5 }));
-    expect(kind(placed)).toBe("idle");
+    expect(selectKind(placed)).toBe("idle");
     expect(placements(placed)).toHaveLength(2);
   });
 
@@ -310,7 +301,7 @@ describe("the duplicate ghost (ghost.01)", () => {
     shell.wheel(0, -32); // a plain wheel pans: the camera centre moves up 32 / 80 = 0.4 m
     expect(shell.state.pointer?.world.x).toBeCloseTo(3.5, 9);
     expect(shell.state.pointer?.world.y).toBeCloseTo(2.4, 9);
-    expect(kind(shell)).toBe("copying");
+    expect(selectKind(shell)).toBe("copying");
     expect(ghost(shell)?.offset).toEqual({ x: 2, y: 0.4 });
     expect(boxes(shell, COLORS.ghostFill)).toEqual([{ minX: 2.7, maxX: 4.3, minY: 1.4, maxY: 3.4 }]);
     expect(boxes(shell, COLORS.invalidFill)).toEqual([]);
@@ -323,14 +314,14 @@ describe("the duplicate ghost (ghost.01)", () => {
     shell.key("d", { meta: true });
     expect(shell.state.undo.past).toHaveLength(1);
     expect(shell.doc().placements["bed/p0"]?.at.x).toBeCloseTo(1.51, 6);
-    expect(kind(shell)).toBe("copying");
+    expect(selectKind(shell)).toBe("copying");
     expect(ghost(shell)?.offset).toEqual({ x: 0, y: 0 }); // the raw −0.01 steps to 0, with no −0
     shell.click({ x: 4.1, y: 2 }); // offset 2.6 from the centre 1.51
     expect(shell.doc().placements[shell.state.selection[0]?.id ?? ""]?.at).toEqual({ x: 4.11, y: 3 });
     expect(shell.state.undo.past).toHaveLength(2);
   });
 
-  it("a group's ghost moves its pieces together; copies are numbered in sorted source order (smoke; AC-09 is step 03)", () => {
+  it("a group's ghost moves its pieces together; copies are numbered in sorted source order (smoke)", () => {
     // Chairs at (1, 2.225) and (2, 2.225): x 0.775–1.225 and 1.775–2.225, y 1.775–2.225; box centre (1.5, 2).
     const shell = FakeShell.withDocument(withCommands(roomDoc(), place("c1", "chair", { x: 1, y: 2.225 }), place("c2", "chair", { x: 2, y: 2.225 })));
     shell.click({ x: 2, y: 2 });
@@ -350,7 +341,7 @@ describe("the duplicate ghost (ghost.01)", () => {
       expect(shell.doc()).toBe(before);
       expect(shell.state.undo.past).toHaveLength(0);
       expect(shell.view().toast).toBeNull();
-      expect(kind(shell)).not.toBe("copying");
+      expect(selectKind(shell)).not.toBe("copying");
     }
 
     it("nothing selected", () => {
@@ -395,7 +386,7 @@ describe("packed room (AC-03, AC-11)", () => {
     const before = shell.doc();
     trigger(shell);
     expect(shell.view().toast).toBeNull();
-    expect(kind(shell)).toBe("copying");
+    expect(selectKind(shell)).toBe("copying");
     expect(shell.doc()).toBe(before);
     expect(shell.state.undo.past).toHaveLength(0);
     expect(shell.state.selection).toEqual([piece("bed/p0")]);
@@ -429,7 +420,7 @@ describe("packed room (AC-03, AC-11)", () => {
     const before = shell.doc();
     shell.key("d", { meta: true });
     expect(shell.view().toast).toBeNull();
-    expect(kind(shell)).toBe("copying");
+    expect(selectKind(shell)).toBe("copying");
     expect(shell.doc()).toBe(before);
     expect(shell.state.undo.past).toHaveLength(0);
 
@@ -443,7 +434,7 @@ describe("packed room (AC-03, AC-11)", () => {
     expect(copies.map((p) => p.rotation)).toEqual([0, 0]);
     expect([...shell.state.selection].sort((a, b) => (a.id < b.id ? -1 : 1))).toEqual([piece("id1/p0"), piece("id1/p1")]);
     expect(shell.state.undo.past).toHaveLength(1);
-    expect(kind(shell)).toBe("idle");
+    expect(selectKind(shell)).toBe("idle");
     expect(shell.view().toast).toBeNull();
   });
 });
@@ -475,14 +466,14 @@ describe("the duplicate ghost in a shared document (ghost.01)", () => {
     r.shell.click({ x: 4.1, y: 2 });
     r.shell.key("d", { meta: true });
     expect(r.shell.view().toast).toBe("Waiting for server");
-    expect(kind(r.shell)).toBe("idle");
+    expect(selectKind(r.shell)).toBe("idle");
     expect(r.submits()).toHaveLength(1);
   });
 
   it("shared: a remote change to an original cancels the ghost, even before the first move", () => {
     const r = sharedCopying(); // red over the bed: only the zero move's dependencies
     r.remote({ type: "movePlacement", placementId: "bed/p0", at: { x: 1.5, y: 3.5 }, rotation: 0 });
-    expect(kind(r.shell)).toBe("idle");
+    expect(selectKind(r.shell)).toBe("idle");
     expect(r.shell.view().toast).toBe("Drawing changed remotely");
     expect(r.submits()).toHaveLength(0);
   });
@@ -492,7 +483,7 @@ describe("the duplicate ghost in a shared document (ghost.01)", () => {
     r.shell.moveTo({ x: 4.1, y: 2 });
     expect(boxes(r.shell, COLORS.ghostFill)).toEqual([{ minX: 3.3, maxX: 4.9, minY: 1, maxY: 3 }]);
     r.remote(place("c", "chair", { x: 4.5, y: 2.225 })); // x 4.275–4.725, y 1.775–2.225: inside the ghost
-    expect(kind(r.shell)).toBe("copying");
+    expect(selectKind(r.shell)).toBe("copying");
     expect(r.shell.view().toast).toBeNull();
     expect(boxes(r.shell, COLORS.invalidFill)).toContainEqual({ minX: 3.3, maxX: 4.9, minY: 1, maxY: 3 });
     expect(boxes(r.shell, COLORS.ghostFill)).toEqual([]);
@@ -506,7 +497,7 @@ describe("the duplicate ghost in a shared document (ghost.01)", () => {
   it("shared: losing the connection drops the ghost", () => {
     const r = sharedCopying();
     r.disconnect();
-    expect(kind(r.shell)).toBe("idle");
+    expect(selectKind(r.shell)).toBe("idle");
     expect(r.shell.view().toast).toBe("Connection lost: editing resumes when it returns");
   });
 });
@@ -566,7 +557,7 @@ describe("Duplicate button start (AC-08, ghost.03)", () => {
     expect(copy?.rotation).toBe(0);
     expect(shell.state.selection).toEqual([piece("id1/p0")]);
     expect(shell.state.undo.past).toHaveLength(1);
-    expect(kind(shell)).toBe("idle");
+    expect(selectKind(shell)).toBe("idle");
     shell.key("z", { meta: true });
     expect(shell.doc()).toEqual(oneDesk());
   });
@@ -609,7 +600,7 @@ describe("Duplicate button start (AC-08, ghost.03)", () => {
     expect(shell.doc()).toBe(before);
     expect(shell.state.undo.past).toHaveLength(0);
     expect(shell.state.selection).toEqual([piece("desk/p0")]);
-    expect(kind(shell)).toBe("idle");
+    expect(selectKind(shell)).toBe("idle");
     expectNoGhost(shell);
   });
 
@@ -618,7 +609,7 @@ describe("Duplicate button start (AC-08, ghost.03)", () => {
     shell.moveTo({ x: 4, y: 2.6 });
     shell.send({ type: "pointerLeave" });
     shell.ui({ type: "duplicate" });
-    expect(kind(shell)).toBe("copying");
+    expect(selectKind(shell)).toBe("copying");
     expectOffset(shell, 2, 0.6);
     expect(shell.doc()).toBe(before);
     expect(shell.state.undo.past).toHaveLength(0);

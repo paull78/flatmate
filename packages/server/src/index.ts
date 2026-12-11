@@ -6,3 +6,5 @@ export type { ChangesetValidator, ProjectRepository, ProjectState } from "./app/
 // The sample houses and their seeding, for the camera clearance test in @fm/sync-tests (camera3d.45).
 export { SAMPLES, type Sample } from "../scripts/samples";
 export { seedProject } from "../scripts/seed-kit";
+// A large drawing written at once, for the tests of large drawings in @fm/mcp (dormerfix item 3).
+export { seedDocument } from "../scripts/seed-grid";

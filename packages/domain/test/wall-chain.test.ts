@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Document, Opening } from "../src/model";
 import { levelOf } from "../src/queries/levels";
 import { wallChain, wallFace, wallRoomSides } from "../src/queries/helpers";
-import { docOf, rectDoc, withOpening } from "./helpers";
+import { docOf, rectDoc, withOpening, wallRow } from "./helpers";
 
 /** The wall's chain at the floor level: these tests have no loft. */
 const floorChain = (doc: Document, wallId: string, moving?: Opening) => wallChain(doc, wallId, levelOf(doc, null), moving);
@@ -71,7 +71,7 @@ describe("wallChain: clear interior dimensions (ux-polish.35)", () => {
 
   it("with a 0.30 m neighbour at a and a 0.10 m neighbour at b, the face starts 0.15 and ends 0.05 short of the joints", () => {
     const doc = rectDoc(0, 0, 4, 3);
-    const mixed = { ...doc, walls: { ...doc.walls, W4: { id: "W4", a: "J4", b: "J1", thickness: 0.3, top: "ceiling" as const, base: "floor", column: false }, W2: { id: "W2", a: "J2", b: "J3", thickness: 0.1, top: "ceiling" as const, base: "floor", column: false } } };
+    const mixed = { ...doc, walls: { ...doc.walls, W4: wallRow("W4", "J4", "J1", 0.3), W2: wallRow("W2", "J2", "J3", 0.1) } };
     expect(extent(wallFace(mixed, "W1"))).toEqual([0.15, 3.95]);
     expect(lengths(floorChain(mixed, "W1"))).toEqual([3.8]);
   });
@@ -131,7 +131,7 @@ describe("wallRoomSides (heights.19)", () => {
   it("a shell wall has a room on one side, a divider on both, a free wall on neither", () => {
     const room = rectDoc(0, 0, 6, 4); // W1 J1(0,0) → J2(6,0): the room is on its left (+y)
     expect(wallRoomSides(room, "W1")).toEqual({ left: true, right: false, normal: { x: -0, y: 1 } });
-    const free = { ...room, joints: { ...room.joints, F1: { id: "F1", x: 8, y: 0 }, F2: { id: "F2", x: 9, y: 0 } }, walls: { ...room.walls, F: { id: "F", a: "F1", b: "F2", thickness: 0.2, top: "ceiling" as const, base: "floor", column: false } } };
+    const free = { ...room, joints: { ...room.joints, F1: { id: "F1", x: 8, y: 0 }, F2: { id: "F2", x: 9, y: 0 } }, walls: { ...room.walls, F: wallRow("F", "F1", "F2") } };
     expect(wallRoomSides(free, "F")).toMatchObject({ left: false, right: false });
     expect(wallRoomSides(room, "nope")).toBeNull();
   });

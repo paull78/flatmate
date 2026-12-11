@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Listing } from "./harness";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 
-// A window's dressing through Claude's tools (hangings step 06, AC-05): add_window and set_opening take `sheer` and
+// A window's dressing through Claude's tools (AC-05): add_window and set_opening take `sheer` and
 // `shutterBox`; get_drawing lists them only when set; a door refuses them, as Properties' edit would be refused.
 
 const sessions: EditorSession[] = [];
@@ -13,10 +13,7 @@ afterEach(() => {
 });
 
 type Edited = Listing & { result: { opening?: string } };
-const summary = (r: Reply): Edited => {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-};
+const summary = (r: Reply): Edited => replyJson(r);
 
 /** Claude and Alice on a 6 × 4 room; `bottom` is the wall along y 0. */
 async function room(): Promise<{ server: TestServer; tools: DrawingTools; alice: EditorSession; bottom: string }> {
@@ -32,7 +29,7 @@ async function room(): Promise<{ server: TestServer; tools: DrawingTools; alice:
 }
 const listed = (s: Listing, wall: string, id: string) => s.walls.find((w) => w.id === wall)?.openings?.find((o) => o.id === id);
 
-describe("a window's dressing through Claude's tools (step 06, AC-05)", () => {
+describe("a window's dressing through Claude's tools (AC-05)", () => {
   it("add_window takes a sheer to the floor and a shutter box; get_drawing lists them; Alice's document has them", async () => {
     const { server, tools, alice, bottom } = await room();
     const s = summary(await tools.addWindow({ wall: bottom, offset: 2.5, width: 1, sheer: "floor", shutterBox: true }));
@@ -63,5 +60,16 @@ describe("a window's dressing through Claude's tools (step 06, AC-05)", () => {
     const box = await tools.setOpening({ opening: high, shutterBox: true });
     expect(box.isError).toBe(true);
     expect(box.text).toMatch(/0\.25 m/);
+  });
+
+  it("a To ceiling window takes neither, and a dressed window can't follow the ceiling (AC-06)", async () => {
+    const { tools, bottom } = await room();
+    const refusal = { text: "A window that follows the ceiling takes no sheer curtain or shutter box", isError: true };
+    const up = summary(await tools.addWindow({ wall: bottom, offset: 2.5, width: 1, height: "ceiling" })).result.opening ?? "";
+    expect(await tools.setOpening({ opening: up, sheer: "glass" })).toEqual(refusal);
+    expect(await tools.setOpening({ opening: up, shutterBox: true })).toEqual(refusal);
+    expect(await tools.addWindow({ wall: bottom, offset: 0.5, width: 1, height: "ceiling", sheer: "floor" })).toEqual(refusal);
+    const dressed = summary(await tools.addWindow({ wall: bottom, offset: 0.5, width: 1, sheer: "floor" })).result.opening ?? "";
+    expect(await tools.setOpening({ opening: dressed, height: "ceiling" })).toEqual(refusal);
   });
 });

@@ -5,6 +5,7 @@ import { FRAME_M, openingPrimitives, styleLook } from "../src/view/openings-laye
 import { CANVAS_STYLE } from "../src/view/plan-style";
 import type { Primitive } from "../src/view/scene-types";
 import { roomDoc, withCommands } from "./builders";
+import { close } from "./numbers";
 
 // The new kinds' plan symbols (openkinds, reports/Drawing doors and windows.md): drawn by `side` and `hinge`, at both
 // levels of detail. The room's wall along y = 0 runs from x 0 to 6, 0.20 m thick; its left side (+y) is the room.
@@ -29,7 +30,6 @@ const draw = (p: Placed, detailed = false): Primitive[] => {
   return openingPrimitives(o, g, styleLook(CANVAS_STYLE), true, detailed);
 };
 const of = <K extends Primitive["kind"]>(ps: readonly Primitive[], kind: K): Extract<Primitive, { kind: K }>[] => ps.filter((q): q is Extract<Primitive, { kind: K }> => q.kind === kind);
-const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 const glassLines = (ps: readonly Primitive[]) => of(ps, "segment").filter((s) => s.color === CANVAS_STYLE.openingGlass);
 
 describe("a casement window (openkinds)", () => {
@@ -58,8 +58,8 @@ describe("a casement window (openkinds)", () => {
     const six = of(ps, "polygon").filter((q) => q.points.length === 6);
     expect(six).toHaveLength(2); // the two frames; a door would have two handles more
     for (const f of six) {
-      const top = f.points.filter((q) => near(q.y, JAMB / 2)).map((q) => q.x);
-      const bottom = f.points.filter((q) => near(q.y, -JAMB / 2)).map((q) => q.x);
+      const top = f.points.filter((q) => close(q.y, JAMB / 2)).map((q) => q.x);
+      const bottom = f.points.filter((q) => close(q.y, -JAMB / 2)).map((q) => q.x);
       expect(Math.max(...top) - Math.min(...top)).toBeCloseTo(REBATE_M, 6);
       expect(Math.max(...bottom) - Math.min(...bottom)).toBeCloseTo(JAMB, 6);
     }
@@ -83,12 +83,12 @@ describe("a two-leaf window (openkinds)", () => {
     expect(arcs).toHaveLength(2);
     for (const a of arcs) expect(a.radius).toBeCloseTo((W - 2 * REBATE_M) / 2, 6);
     const xs = arcs.map((a) => a.center.x).sort((p, q) => p - q);
-    expect(near(xs[0] ?? 0, OFFSET + REBATE_M) && near(xs[1] ?? 0, OFFSET + W - REBATE_M)).toBe(true);
-    expect(arcs.every((a) => near(a.center.y, JAMB / 2))).toBe(true);
+    expect(close(xs[0] ?? 0, OFFSET + REBATE_M) && close(xs[1] ?? 0, OFFSET + W - REBATE_M)).toBe(true);
+    expect(arcs.every((a) => close(a.center.y, JAMB / 2))).toBe(true);
   });
 
   it("flipping side puts both arcs on the frame's other face; the hinge changes nothing", () => {
-    expect(of(draw({ kind: "twoLeaf", width: W, side: "right" }), "arc").every((a) => near(a.center.y, -JAMB / 2))).toBe(true);
+    expect(of(draw({ kind: "twoLeaf", width: W, side: "right" }), "arc").every((a) => close(a.center.y, -JAMB / 2))).toBe(true);
     expect(draw({ kind: "twoLeaf", width: W, hinge: "b" })).toEqual(draw({ kind: "twoLeaf", width: W }));
   });
 
@@ -106,12 +106,12 @@ describe("a double door (openkinds)", () => {
     expect(arcs).toHaveLength(2);
     for (const a of arcs) expect(a.radius).toBeCloseTo((W - 2 * REBATE_M) / 2, 6);
     const xs = arcs.map((a) => a.center.x).sort((p, q) => p - q);
-    expect(near(xs[0] ?? 0, OFFSET + REBATE_M) && near(xs[1] ?? 0, OFFSET + W - REBATE_M)).toBe(true);
-    expect(arcs.every((a) => near(a.center.y, 0.1))).toBe(true);
+    expect(close(xs[0] ?? 0, OFFSET + REBATE_M) && close(xs[1] ?? 0, OFFSET + W - REBATE_M)).toBe(true);
+    expect(arcs.every((a) => close(a.center.y, 0.1))).toBe(true);
   });
 
   it("flipping side moves both to the other face; at the detailed level it has both door frames", () => {
-    expect(of(draw({ kind: "double", width: W, side: "right" }), "arc").every((a) => near(a.center.y, -0.1))).toBe(true);
+    expect(of(draw({ kind: "double", width: W, side: "right" }), "arc").every((a) => close(a.center.y, -0.1))).toBe(true);
     const simple = of(draw({ kind: "double", width: W }), "polygon").length;
     expect(of(draw({ kind: "double", width: W }, true), "polygon").length).toBeGreaterThanOrEqual(simple + 4); // two frames, two outlined leaves
   });
@@ -259,7 +259,7 @@ describe("an open passage (openkinds, AC-12)", () => {
       const ps = draw({ kind: "passage", width: W }, detailed);
       const d = dashed(ps);
       expect(d).toHaveLength(2);
-      expect(d.map((q) => Math.abs(q.a.y)).every((y) => near(y, 0.1))).toBe(true);
+      expect(d.map((q) => Math.abs(q.a.y)).every((y) => close(y, 0.1))).toBe(true);
       for (const q of d) expect([Math.min(q.a.x, q.b.x), Math.max(q.a.x, q.b.x)]).toEqual([OFFSET, OFFSET + W]);
       expect(of(ps, "arc")).toEqual([]);
       expect(of(ps, "polygon")).toHaveLength(1); // the span only

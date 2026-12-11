@@ -2,15 +2,15 @@ import { expect, test, type Page } from "@playwright/test";
 import { COLORS } from "@fm/editor";
 import { clickAt, drawRoomWithDivider, moveTo, typeLength } from "./support/canvas";
 import { distance, expectPixel, pixelAt } from "./support/pixels";
+import { canvasOf } from "./support/app-driver";
 
-// S1 (docs/try-it.md step 10, spec: rendering): the WebGL2 renderer and the live toggle. Local mode (`server=off`).
+// The WebGL2 renderer and the live toggle (docs/try-it.md step 10, spec: rendering). Local mode (`server=off`).
 // Probes read composited page pixels; they check "the right colour is there", not pixel parity between renderers.
 
 const WALL_CENTRE = { x: 1.5, y: 0 }; // bottom wall, 16 px thick at the default zoom
 const RIGHT_WALL_CENTRE = { x: 6, y: 1 };
 const EMPTY_FLOOR = { x: 1.37, y: 2.13 }; // inside the left room, between grid lines; no zone yet
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 const toggle = (page: Page) => page.locator('[data-action="renderer"]');
 
 async function open(page: Page, renderer: "canvas2d" | "webgl"): Promise<void> {

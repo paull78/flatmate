@@ -11,11 +11,13 @@ import { idleTool } from "../src/tools/types";
 import { COLORS } from "../src/view/colors";
 import { HANDLE_HIT_PX, handles } from "../src/view/handles";
 import { PRESENTATION_STYLE, pictureLayers, planPicture } from "../src/view/picture";
-import type { LayerName, Primitive } from "../src/view/scene-types";
+import type { Primitive } from "../src/view/scene-types";
 import { ZONE_CHIP_RADIUS_PX, zoneChips, zoneOutlines } from "../src/view/zone-chips";
-import { bed160x200, localState, roomDoc, withCommands } from "./builders";
+import { bed160x200, roomDoc, withCommands } from "./builders";
 import { FakeHost, FakeShell } from "./fake-shell";
 import { floorView } from "../src/view/plan-view";
+import { shellLayer } from "./scene-readers";
+import { selecting } from "./kit";
 
 // Zone outlines and chips (smart.09, smart.24; AC-06, AC-14). The bed bed/p0 spans x 2.2–3.8, y 1.9–3.9 (front at
 // y 1.9); Night's copy is n/p0. Its side zones are 0.6 deep and stop 0.45 m short of the head (y 1.9–3.45), so their
@@ -33,16 +35,8 @@ const BODY = { x: 3, y: 2.9 };
 const at = (p: Point) => ({ x: +p.x.toFixed(9), y: +p.y.toFixed(9) });
 
 /** The Select tool, idle, at `zoom` with `selection` on `doc` (as handles.test.ts). */
-function selecting(doc: Document, selection: EntityRef[], zoom = 80): EditorState {
-  const s = localState(new FakeHost(), doc);
-  return { ...s, selection, camera: { ...s.camera, zoom } };
-}
 
-function layer(shell: FakeShell, name: LayerName): readonly Primitive[] {
-  return shell.scene().layers.find((l) => l.name === name)?.primitives ?? [];
-}
-
-const outlines = (shell: FakeShell) => layer(shell, "overlays").filter((p) => p.kind === "segment" && p.color === COLORS.zoneOutline);
+const outlines = (shell: FakeShell) => shellLayer(shell, "overlays").filter((p) => p.kind === "segment" && p.color === COLORS.zoneOutline);
 /** Each outlined band's corners, rounded and sorted: four segments per band, each starting at a corner. */
 function bands(shell: FakeShell): string[][] {
   const starts = outlines(shell).flatMap((p) => (p.kind === "segment" ? [`${p.a.x.toFixed(9)},${p.a.y.toFixed(9)}`] : []));
@@ -65,7 +59,7 @@ describe("zone chips (smart.24, AC-14)", () => {
       ["right", true, { x: 4.6, y: 2.675 }],
     ]);
     // In WebGL's kind order (polygon, segment, arc, disc), texts last, so both renderers stack them alike.
-    const drawn = layer(shell, "overlays");
+    const drawn = shellLayer(shell, "overlays");
     const rank = ["polygon", "segment", "arc", "disc", "text"];
     const ranks = drawn.map((p) => rank.indexOf(p.kind));
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
@@ -75,7 +69,7 @@ describe("zone chips (smart.24, AC-14)", () => {
   it("the chips are drawn 6.5 px with a 9 px glyph, the \"+\" light grey, the \"×\" blue (furnish.09, AC-11)", () => {
     const shell = FakeShell.withDocument(bedTwo());
     shell.click(BODY);
-    const drawn = layer(shell, "overlays");
+    const drawn = shellLayer(shell, "overlays");
     const glyphs = drawn.flatMap((p) => (p.kind === "text" ? [[p.text, p.color, p.size, at(p.at)]] : []));
     expect(glyphs).toEqual([
       ["+", COLORS.chipOff, 9, { x: 3.2, y: 1.6 }],
@@ -118,7 +112,7 @@ describe("zone chips (smart.24, AC-14)", () => {
     shell.click(BODY);
     /** Each chip's ring and glyph colour, in SIDE_IDS order. */
     const looks = () => {
-      const drawn = layer(shell, "overlays");
+      const drawn = shellLayer(shell, "overlays");
       return zoneChips(shell.state, shell.doc()).map((c) => [
         drawn.find((p) => p.kind === "disc" && distance(p.center, c.at) < 1e-9 && "px" in p.radius && p.radius.px === 6.5)?.color,
         drawn.find((p) => p.kind === "text" && distance(p.at, c.at) < 1e-9)?.color,
@@ -222,9 +216,11 @@ describe("zone chips (smart.24, AC-14)", () => {
           case "deckSide": return { tag: "grip", name: `deckSide ${h.side}`, at: h.at };
           case "holeSide": return { tag: "grip", name: `holeSide ${h.side}`, at: h.at };
           case "roofWindowSide": return { tag: "grip", name: `roofWindowSide ${h.side}`, at: h.at };
+          case "dormerSide": return { tag: "grip", name: `dormerSide ${h.end}`, at: h.at };
           case "areaSide": return { tag: "grip", name: `areaSide ${h.side}`, at: h.at };
           case "sectionEnd": return { tag: "grip", name: `sectionEnd ${h.end}`, at: h.at };
           case "sectionFar": return { tag: "grip", name: "sectionFar", at: h.at };
+          case "openingEnd": return { tag: "grip", name: `openingEnd ${h.end}`, at: h.at };
           default: return assertNever(h);
         }
       }),
@@ -381,11 +377,11 @@ describe("zone outlines (smart.09, AC-06)", () => {
     expect(bands(shell)).toEqual([corners({ x: 2.65, y: 2.5 }, { x: 3.35, y: 2.5 }, { x: 3.35, y: 3.3 }, { x: 2.65, y: 3.3 })]); // 0.70 m, centred
     shell.key("Escape");
     expect(outlines(shell)).toEqual([]);
-    expect(layer(shell, "warnings")).toEqual([]);
+    expect(shellLayer(shell, "warnings")).toEqual([]);
 
     const blocked = withCommands(deskDoc(), { type: "placeObject", deck: null, opId: "b", state: "s0", object: { kind: "block" }, at: { x: 3, y: 3.2 } });
     const amber = FakeShell.withDocument(blocked);
-    const warnings = layer(amber, "warnings").filter((p) => p.kind === "polygon");
+    const warnings = shellLayer(amber, "warnings").filter((p) => p.kind === "polygon");
     expect(warnings).toHaveLength(1);
     const ys = warnings.flatMap((p) => (p.kind === "polygon" ? p.points.map((q) => q.y) : []));
     expect(Math.min(...ys)).toBeCloseTo(2.5, 9);

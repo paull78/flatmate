@@ -12,7 +12,7 @@ import { placementRange } from "../src/queries/vertical";
 import { freeFloor, furnishedRooms } from "../src/queries/free-floor";
 import { placedShape } from "../src/shapes";
 import { validateDocument } from "../src/validate";
-import { place, tinyHouse, withDeck } from "./helpers";
+import { place, tinyHouse, withDeck, PLATFORM } from "./helpers";
 
 // Pieces against decks (spec "Standing on a deck", decks.04, .11, .15): a piece on a deck lies inside it (instead of
 // inside one room), collides with no deck in height, and lies wholly below the underside of a deck it overlaps but
@@ -23,7 +23,6 @@ import { place, tinyHouse, withDeck } from "./helpers";
 // The platform (solid, top 0.45) stands in the main room: x 3.5–5.5, y 0.55–1.95.
 
 const LOFT = { id: "loft", name: "Loft", at: [2, 1.5] as [number, number], w: 2.4, d: 1.8, top: 2.15, solid: false };
-const PLATFORM = { id: "plat", name: "Platform", at: [4.5, 1.25] as [number, number], w: 2, d: 1.4, top: 0.45, solid: true };
 const withLoft = (): Document => withDeck(tinyHouse(), LOFT);
 const withPlatform = (): Document => withDeck(tinyHouse(), PLATFORM);
 const size = (w: number, d: number, h: number, z: OrCeiling = 0) => ({ w: { standard: w }, d: { standard: d }, h: { standard: h }, z: { standard: z } });

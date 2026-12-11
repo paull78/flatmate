@@ -39,7 +39,7 @@ export function startingAtPlatform(doc: Document, objectId = "f2/o0"): Document 
 export const THE_L: readonly Command[] = [...L_ROOM, FLIGHT_1, flight2()];
 
 /**
- * The L placeStair makes (stairdraw step 05) in L_ROOM without the platform: l-right at (3.00, 1.93) on the loft's left
+ * The L placeStair makes in L_ROOM without the platform: l-right at (3.00, 1.93) on the loft's left
  * edge. The upper flight ps/s0/o0 rises +x (x 1.642–3.0, 6 risers from the landing), the landing ps/k0 is 0.90 square
  * at +1.075 (x 0.742–1.642), and the lower flight ps/s1/o0 runs −y off the landing's bottom edge (6 risers).
  */

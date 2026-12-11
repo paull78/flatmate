@@ -1,6 +1,7 @@
-import { EPS, boxOf, convexOverlap, fitParts, floorRings, levelOf, onFloor, placementRug, shownAt, wallBodies, type Box, type Document, type Zone } from "@fm/domain";
+import { EPS, boxOf, convexOverlap, fitParts, floorRings, levelOf, onFloor, placementRug, roofWindowViews, shownAt, wallBodies, type Box, type Document, type Zone } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { deckLabelBox, labelledDecks } from "./deck-label";
+import { headroomLabelBoxes } from "./headroom-layer";
 import type { PlanStyle } from "./plan-style";
 
 // Room tags keep off furniture (spec "Room tags keep off furniture", tidy.13): a tag moves from its point to the first
@@ -28,8 +29,9 @@ export const TAG_SPOTS: readonly Point[] = (() => {
 
 /**
  * What a floor tag keeps off: the drawn shape of every piece of `layout` the floor level shows, as its convex parts
- * (an `L`'s two arms, catalog.16; none without a layout; not a loft's, shown.02; not a rug's, catalog.15), the box of every deck label drawn at the floor, and every wall body. `zoom` is drawing units
- * per metre, as the tags use.
+ * (an `L`'s two arms, catalog.16; none without a layout; not a loft's, shown.02; not a rug's, catalog.15), the box of every deck label drawn at the floor, every wall body,
+ * every roof window's rectangle (drawn on the plan at every level, attic.69) and every headroom label (sweep AC-03). `zoom` is drawing units per metre, as
+ * the tags use.
  */
 export function tagObstacles(doc: Document, layout: string | null, style: PlanStyle, zoom: number): TagObstacle[] {
   const rings: (readonly Point[])[] = [];
@@ -39,6 +41,9 @@ export function tagObstacles(doc: Document, layout: string | null, style: PlanSt
   }
   for (const deck of labelledDecks(doc, floor)) rings.push(frameRing(deckLabelBox(deck, style, zoom)));
   rings.push(...wallBodies(doc).values());
+  for (const { rect } of roofWindowViews(doc)) rings.push(frameRing({ min: { x: rect.minX, y: rect.minY }, max: { x: rect.maxX, y: rect.maxY } }));
+  for (const label of headroomLabelBoxes(doc, style, zoom)) rings.push(frameRing(label)); // sweep AC-03
+
   return rings.map((ring) => ({ ring, box: boxOf(ring) }));
 }
 

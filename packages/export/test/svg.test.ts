@@ -148,8 +148,8 @@ const MIXED: Primitive[] = [
   { kind: "disc", center: { x: 2.95, y: 0.85 }, radius: { px: 1.5 }, color: "#2060c0" },
 ];
 
-// The writer's output for MIXED, stored before the backdrop existed (import step 01): AC-07 keeps it byte for byte.
-// Since render step 09 text names its family and is unkerned (render.15): "Helvetica, Arial, sans-serif" where it was
+// The writer's output for MIXED, stored before the backdrop existed: AC-07 keeps it byte for byte.
+// Text names its family and is unkerned (render.15): "Helvetica, Arial, sans-serif" where it was
 // "sans-serif", and style="font-kerning:none".
 const MIXED_BODY = [
   `<line x1="6.5" y1="50" x2="41" y2="8.5" stroke="#1a1a1a" stroke-width="0.4" stroke-linecap="butt" stroke-dasharray="0.8 0.35"/>`,

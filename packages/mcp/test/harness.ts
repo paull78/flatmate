@@ -1,5 +1,7 @@
-import { parseServerMessage, type ClientMessage, type ServerMessage } from "@fm/protocol";
-import { createInMemoryRepository, createServerApp, domainValidator, type ProjectRepository, type ServerApp, type Session } from "@fm/server";
+import { expect } from "vitest";
+import { DEFAULT_WALL_THICKNESS, FLOOR_BASE, emptyDocument, execute, type Command, type Document, type Joint, type Wall } from "@fm/domain";
+import { parseServerMessage, unwrap, type ClientMessage, type Point, type ServerMessage } from "@fm/protocol";
+import { createInMemoryRepository, createServerApp, domainValidator, seedDocument, type ProjectRepository, type ServerApp, type Session } from "@fm/server";
 import { createNodeHost } from "../src/node-host";
 import { EditorSession, type LinkHandlers, type ServerLink } from "../src/session";
 import type { DrawingSummary } from "../src/drawing";
@@ -145,3 +147,68 @@ export class TestServer {
     }
   }
 }
+
+/** A reply's text, after asserting it isn't an error. */
+export function ok(r: Reply): string {
+  expect(r.isError, r.text).toBe(false);
+  return r.text;
+}
+
+/** A reply's JSON, typed as the caller says; fails the test if the reply is an error. */
+export function replyJson<T>(r: Reply): T {
+  expect(r.isError, r.text).toBe(false);
+  return JSON.parse(r.text);
+}
+
+/** The drawing as get_drawing lists it. */
+export const listing = async (tools: DrawingTools): Promise<DrawingSummary> => JSON.parse(ok(await tools.getDrawing({})));
+
+/** A listed object by id. */
+export const listed = (s: DrawingSummary, id: string) => s.objects.find((o) => o.id === id);
+
+/** An object's placement in s0. */
+export const placementOf = (s: Listing, object: string) => s.objects.find((o) => o.id === object)?.placements["s0"];
+
+/** The Platform and Loft decks the deck tests add. */
+export const PLATFORM = { preset: "platform", centre: { x: 2, y: 0.8 }, width: 2.4, depth: 1.4 } as const;
+export const LOFT = { preset: "loft", centre: { x: 2, y: 3.85 }, width: 3.8, depth: 2.1 } as const;
+
+/** The document with the commands run in order. */
+export const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
+
+/** A reply's drawing summary; fails the test if the reply is an error. */
+export const summaryOf = (r: Reply): DrawingSummary => replyJson(r);
+
+/** The document with a list of commands run in order. */
+export function runAll(doc: Document, cmds: Command[]): Document {
+  return run(doc, ...cmds);
+}
+
+/** A document of a wall for each `[a, b]` pair, walls meeting at a point sharing its joint, written directly: a large drawing without hundreds of edits. */
+export function wallsDocument(lines: readonly (readonly [Point, Point])[]): Document {
+  const joints: Record<string, Joint> = {};
+  const walls: Record<string, Wall> = {};
+  const ids = new Map<string, string>();
+  const joint = (p: Point): string => {
+    const key = `${p.x} ${p.y}`;
+    const id = ids.get(key) ?? `j${ids.size}`;
+    ids.set(key, id);
+    joints[id] = { id, x: p.x, y: p.y };
+    return id;
+  };
+  lines.forEach(([a, b], i) => {
+    walls[`l${i}`] = { id: `l${i}`, a: joint(a), b: joint(b), thickness: DEFAULT_WALL_THICKNESS, top: "ceiling", base: FLOOR_BASE, column: false };
+  });
+  return { ...emptyDocument(), joints, walls };
+}
+
+/**
+ * A test server whose one project, `name`, holds `doc`, accepted once as a seed (dormerfix item 3): the large-drawing
+ * cases start from it instead of building it through the tools, which took seconds alone and near 30 under load.
+ */
+export async function seeded(name: string, doc: Document): Promise<{ server: TestServer; project: string }> {
+  const repository = createInMemoryRepository();
+  const meta = await seedDocument(repository, name, doc);
+  return { server: new TestServer(repository), project: meta.id };
+}
+

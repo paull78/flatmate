@@ -4,11 +4,11 @@ import { newell } from "../../src/view3d/prism";
 import { plantFaces } from "../../src/view3d/plant-faces";
 import { STYLE_3D } from "../../src/view3d/style";
 import type { Face3d, PieceItem } from "../../src/view3d/types";
+import { PLANTS } from "./kit";
 
 // The plants' low-poly faces (hangings, the user's review): a tapered eight-sided pot with soil and a hollow rim, and
 // leaves of four triangles folded on their midrib, drawn both sides, shaped per kind; inside the round ring and range.
 
-const PLANTS = ["plant", "palm", "fern", "rosette"] as const;
 function itemOf(kind: string, at = { x: 2, y: 3 }, rotation = 0, bottom = 0): PieceItem {
   const c = kindOf(kind)?.configs[0];
   const [w, d, h] = [c?.w ?? 0.5, c?.d ?? 0.5, c?.h ?? 1];

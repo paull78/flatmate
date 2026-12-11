@@ -59,7 +59,7 @@ describe("labelZone", () => {
   });
 
   it("refuses a face whose walk repeats a joint", () => {
-    // A triangle hangs from the room's corner J1, so the room's walk passes J1 twice (spec: walls-rooms step 3).
+    // A triangle hangs from the room's corner J1, so the room's walk passes J1 twice.
     const doc = docOf({
       joints: [["J1", 0, 0], ["J2", 6, 0], ["J3", 6, 4], ["J4", 0, 4], ["T1", 2, 1], ["T2", 1, 2]],
       walls: [

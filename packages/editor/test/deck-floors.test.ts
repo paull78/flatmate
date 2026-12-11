@@ -4,9 +4,10 @@ import type { Point } from "@fm/protocol";
 import { CANVAS_STYLE, LOOK_STYLE, PRESENTATION_STYLE, pictureLayers, planPicture } from "../src/view/picture";
 import { floorView } from "../src/view/plan-view";
 import { LAYER_ORDER } from "../src/view/scene";
-import type { LayerName, Primitive, Scene } from "../src/view/scene-types";
+import type { LayerName, Primitive } from "../src/view/scene-types";
 import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { layer } from "./scene-readers";
 
 // Deck finishes on the plan and on paper (deck-floors.01, .06; AC-02, AC-08, AC-11): a deck draws its finish only where
 // the viewed level owns it, in its own layer between the zone fills and the decks' edges, in place of its tint.
@@ -31,7 +32,6 @@ function studio(...more: Command[]): Document {
 }
 const finished = (...ids: string[]): Command[] => ids.map((deckId): Command => ({ type: "setDeckFinish", deckId, finish: PLANKS }));
 
-const layer = (scene: Scene, name: LayerName): readonly Primitive[] => scene.layers.find((l) => l.name === name)?.primitives ?? [];
 const at = (shell: FakeShell, deck: string | null): FakeShell => {
   shell.ui({ type: "setViewedLevel", deck });
   return shell;

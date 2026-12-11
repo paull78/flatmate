@@ -3,11 +3,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { LOOK_LONG_SIDE } from "@fm/editor";
 import type { Region } from "../src/drawing";
 import type { EditorSession } from "../src/session";
-import { createTools, type DrawingTools, type LookReply, type Reply } from "../src/tools";
-import { TestServer } from "./harness";
+import { createTools, type DrawingTools, type LookReply } from "../src/tools";
+import { TestServer, ok } from "./harness";
 import { pngPixels } from "./pictures";
 
-// The plan look draws one layout's pieces (mcp step 10, AC-06, AC-07, mcp.03): the first layout's by default, the
+// The plan look draws one layout's pieces (AC-06, AC-07, mcp.03): the first layout's by default, the
 // named one's when given; a drawing with no pieces looks as it did before.
 
 const sessions: EditorSession[] = [];
@@ -22,10 +22,6 @@ const REGION: Region = { min: { x: -0.5, y: -0.5 }, max: { x: 6.5, y: 4.5 } };
 const DAY_SPOT = { x: 1.6, y: 1.6 };
 const NIGHT_SPOT = { x: 4.4, y: 2.4 };
 
-function ok(r: Reply): string {
-  expect(r.isError, r.text).toBe(false);
-  return r.text;
-}
 function png(r: LookReply): Uint8Array {
   if (!("png" in r)) throw new Error(r.text);
   return r.png;
@@ -58,7 +54,7 @@ async function room(): Promise<{ tools: DrawingTools; day: string; night: string
   ok(await tools.drawRoom({ corner: { x: 0, y: 0 }, width: 6, depth: 4 }));
   const wall = JSON.parse(ok(await tools.getDrawing({}))).walls[0].id;
   ok(await tools.addDoor({ wall, offset: 2 }));
-  const night = JSON.parse(ok(await tools.addLayout({ name: "Night" }))).result.layout.id;
+  const night = JSON.parse(ok(await tools.addLayout({ name: "Night" }))).result.layout;
   const day = JSON.parse(ok(await tools.getDrawing({}))).layouts[0].id;
   return { tools, day, night };
 }

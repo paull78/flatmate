@@ -11,7 +11,7 @@ import { wallThrough } from "../scripts/seed-kit";
 import { seedStudio } from "../scripts/seed-studio";
 import { clearanceWalk, entrances, piecesOverGlass, reachableRooms, swingsCross, warnings, waysUp } from "./livable";
 
-// The livability checks (samples.05, step 03), each proven by a fixture that passes it and one that fails it.
+// The livability checks (samples.05), each proven by a fixture that passes it and one that fails it.
 
 type Edit = Command | ((doc: Document) => Command);
 const build = (...edits: Edit[]): Document => {
@@ -55,6 +55,17 @@ describe("entrances (AC-05)", () => {
     expect(entrances(roomWith("swing"))).toEqual([]);
     expect(entrances(roomWith("window"))).toEqual(["No door in an outside wall"]);
     expect(entrances(roomWith("passage"))).toEqual(["No door in an outside wall"]);
+  });
+
+  it("a stair from below counts as the way in from the storey under it, and the walk starts where it arrives (treefix.02)", () => {
+    const below = (rotation: number): Document => build(...rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"), opening("w", "window", { x: 2, y: 0 }, 0.9), {
+      type: "placeObject", opId: "h", state: "s0", object: { kind: "stairFromBelow", size: { w: 0.9, d: 1.6 } }, at: anchorAt({ x: 2.6, y: 1.5 }, 1.6, rotation), rotation, deck: null,
+    });
+    const doc = below(90);
+    expect(entrances(doc)).toEqual([]);
+    expect(reachableRooms(doc)).toEqual([]);
+    expect(clearanceWalk(doc)).toEqual([]);
+    expect(entrances(roomWith("window"))).toEqual(["No door in an outside wall"]);
   });
 });
 
@@ -238,6 +249,23 @@ describe("pieces over glass (showcase.04)", () => {
     expect(piecesOverGlass(build(...rectangleRoom({ x: 0, y: 0 }, 4, 3, "r"), opening("o", "window", { x: 2, y: 0 }, 1), place("p", "bed", { x: 2, y: 0.9 }, 1.6, 2.0, 90)))).toEqual([]);
     // its head against the window wall: the headboard stands in front of the glass
     expect(piecesOverGlass(withPiece("bed", 1.6, 2.0, 0))).toEqual(["Bed over Fixed window"]);
+  });
+
+  it("reads a To ceiling window's sloped outline, not its rectangle (gablewin.19, sweep AC-09)", () => {
+    // A 6 × 4 m room under a 45° gable falling −y from 1.20 m: the east wall's To ceiling window, sill 0.90, spans
+    // y 0.2–1.8 and its top is about 1.20 + y there. A 0.20 m shelf raised to 1.90 (set in the data: the check reads
+    // what it is given) is above the glass at the low end, y 0.2–0.4, and in front of it at y 1.4–1.6.
+    const raisedShelf = (y: number): Document => {
+      const doc = build(...rectangleRoom({ x: 0, y: 0 }, 6, 4, "r"), { type: "setCeiling", shape: "gable", falls: "-y", height: 1.2, pitch: 45 }, (d) => {
+        const { wall, along } = wallThrough(d, { x: 6, y: 1 });
+        return { type: "addOpening", opId: "o", wall, kind: "window", offset: along - 0.8, width: 1.6, sill: 0.9, head: "ceiling" };
+      }, place("p", "shelf", { x: 5.75, y }, 0.2, 0.3, 90));
+      const [id, object] = Object.entries(doc.objects)[0] ?? [];
+      if (!id || !object) throw new Error("no shelf");
+      return { ...doc, objects: { [id]: { ...object, z: Object.fromEntries(Object.keys(object.z).map((k) => [k, 1.9])), h: Object.fromEntries(Object.keys(object.h).map((k) => [k, 0.3])) } } };
+    };
+    expect(piecesOverGlass(raisedShelf(0.3))).toEqual([]);
+    expect(piecesOverGlass(raisedShelf(1.5))).toEqual(["Shelf over Fixed window"]);
   });
 
   it("lets a piece stand beside the window", () => {

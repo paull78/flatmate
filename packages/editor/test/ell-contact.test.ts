@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { Command, Document } from "@fm/domain";
+import type { Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { placeAt } from "./kit";
 
-// Touch to turn for an `L` (catalog.42, step 16; AC-03): an `ell` piece's back and left sides are both outer sides, so a
+// Touch to turn for an `L` (catalog.42; AC-03): an `ell` piece's back and left sides are both outer sides, so a
 // left side touching a wall face only straightens the piece and snaps it flush, never turns it; a plain piece's left
 // side still turns to the back (furnish.16), and the corner snap still turns the L into each room corner (furnish.18).
 // roomDoc: 6 × 4 m, inner faces x 0.1 / 5.9, y 0.1 / 3.9; zoom 80, so the tolerance is 0.125 m.
 
-const place = (opId: string, kind: string, at: Point, rotation = 0): Command => ({ type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at, rotation });
 /** The hands-on desk: 2.40 × 2.00, arms 0.60. */
 const bigDesk = (at: Point, rotation: number): Document =>
-  withCommands(roomDoc(), place("k", "cornerDesk", at, rotation), { type: "setObjectSize", objectId: "k/o0", w: 2.4, d: { standard: 2 } });
+  withCommands(roomDoc(), placeAt("k", "cornerDesk", at, rotation), { type: "setObjectSize", objectId: "k/o0", w: 2.4, d: { standard: 2 } });
 const placed = (shell: FakeShell, id: string) => shell.doc().placements[id];
 
 describe("an L's left side on a wall is a back: dragged along it, it keeps its turn", () => {
@@ -48,7 +48,7 @@ describe("an L's left side on a wall is a back: dragged along it, it keeps its t
 describe("a plain desk's left side on a wall still turns to its back (furnish.16)", () => {
   it("a 1.20 × 0.60 desk dragged with its left side along the left wall turns to 90°, its back flush", () => {
     // Anchored at (0.7, 2.6): x 0.1–1.3, y 2.0–2.6, its left side on the left wall.
-    const shell = FakeShell.withDocument(withCommands(roomDoc(), place("d", "desk", { x: 0.7, y: 2.6 })));
+    const shell = FakeShell.withDocument(withCommands(roomDoc(), placeAt("d", "desk", { x: 0.7, y: 2.6 })));
     shell.drag({ x: 0.7, y: 2.3 }, { x: 0.7, y: 1.9 });
     const p = placed(shell, "d/p0");
     expect(p?.rotation, JSON.stringify(p)).toBe(90);

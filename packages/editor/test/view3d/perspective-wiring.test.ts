@@ -3,17 +3,11 @@ import { cardFrame3d, CLOSED_3D, view3dFrame } from "../../src/view3d-state";
 import { camera3d, DEFAULT_ANGLES, shellBounds } from "../../src/view3d/camera3d";
 import { lookScene3d } from "../../src/view3d/look3d";
 import { studioDoc } from "../builders";
-import { FakeShell } from "../fake-shell";
 import { buildViewModel } from "../../src/view/view-model";
+import { open3d } from "../kit";
 
-// The wiring (camera3d step 03): the panel, project cards and look build their camera from one view, in perspective
+// The wiring: the panel, project cards and look build their camera from one view, in perspective
 // by default (camera3d.02); orbits and look hold the tilt to the projection's lowest (camera3d.08).
-
-function open3d(): FakeShell {
-  const s = FakeShell.withDocument(studioDoc());
-  s.key("3");
-  return s;
-}
 
 describe("perspective by default (AC-01, AC-06)", () => {
   it("the panel opens in perspective at today's angles, the pivot at the centre, zoom 1", () => {

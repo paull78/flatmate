@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { execute, roofWindowView, unwrap, type Command, type Document } from "@fm/domain";
-import { roomDoc } from "./builders";
+import { roofWindowView, type Document } from "@fm/domain";
+import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
 
 // A roof window's Properties (roofwin.09, AC-04): Width and Length (along its slope), the matching preset or Custom,
 // its centre read only; a preset resizes it about its centre; each typed value is one setRoofWindow and one undo step;
 // Delete removes it. roomDoc's outer box is −0.1…6.1 × −0.1…4.1.
 
-const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const SKY = "sky/r0";
 const shed = (w = 0.78, l = 1.18): Document =>
-  run(roomDoc(), { type: "setCeiling", shape: "shed", pitch: 30, falls: "-y", height: 2.5 }, { type: "addRoofWindow", opId: "sky", at: { x: 2, y: 2 }, w, l });
+  withCommands(roomDoc(), { type: "setCeiling", shape: "shed", pitch: 30, falls: "-y", height: 2.5 }, { type: "addRoofWindow", opId: "sky", at: { x: 2, y: 2 }, w, l });
 function selected(doc: Document): FakeShell {
   const shell = FakeShell.withDocument(doc);
   shell.ui({ type: "selectEntity", ref: { table: "roofWindows", id: SKY } });
@@ -62,11 +61,11 @@ describe("a roof window's Properties", () => {
     const shell = selected(shed());
     shell.ui({ type: "setField", fieldId: "width", value: "2.1" });
     expect(win(shell)?.w).toBe(0.78);
-    expect(shell.view().toast).toBe("A roof window is 0.30 to 2.00 m across and 0.30 to 2.50 m along its slope");
+    expect(shell.view().toast).toBe("A roof window is 0.30 to 2.00 m across and 0.30 to 2.60 m along its slope");
   });
 
   it("a Width that would leave the box is refused with the box line", () => {
-    const edge = selected(run(shed(), { type: "setRoofWindow", id: SKY, at: { x: 0.3, y: 2 } }));
+    const edge = selected(withCommands(shed(), { type: "setRoofWindow", id: SKY, at: { x: 0.3, y: 2 } }));
     edge.ui({ type: "setField", fieldId: "width", value: "1" }); // 0.30 ± 0.50: past the box's −0.10
     expect(edge.view().toast).toBe("A roof window lies inside the walls' box");
     expect(win(edge)?.w).toBe(0.78);

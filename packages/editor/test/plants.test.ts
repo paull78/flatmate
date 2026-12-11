@@ -8,11 +8,11 @@ import { floorView } from "../src/view/plan-view";
 import type { Primitive } from "../src/view/scene-types";
 import { shapedFills } from "../src/view/shapes";
 import { place, reach } from "./object-look-helpers";
+import { PLANTS } from "./view3d/kit";
 
 // The plants (symbols.19): a solid canopy with dark lines, so each reads on any floor. At rest a plant fills its canopy and
 // draws no ring of its round shape; selected, ghosted or refused it fills that ring, which is also what it fits by.
 
-const PLANTS = ["plant", "palm", "fern", "rosette"] as const;
 const polys = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "polygon" ? [p] : []));
 const look = (kind: string, w: number, d: number) => objectLook(kind, "standard", w, d, { line: "L", frontPx: 1, detail: "D" });
 const inRound = (w: number, d: number) => {

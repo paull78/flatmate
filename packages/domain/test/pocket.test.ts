@@ -2,17 +2,12 @@ import { describe, expect, it } from "vitest";
 import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import { OPENING_KIND_IDS, OPENING_KINDS } from "../src/kinds";
-import type { Document } from "../src/model";
 import { wallReach } from "../src/queries/openings";
-import { rectDoc, withOpening } from "./helpers";
+import { rectDoc, withOpening, refusal } from "./helpers";
 
 // A pocket door's pocket (openkinds.09, .16, AC-08): an opening's reach along its wall is its span, plus one width of
 // wall past a pocket door's hinge end, and I12 checks reaches. The rectangle's W1 runs J1 (0, 0) → J2 (x1, 0).
 
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 const POCKET = "Pocket door p needs 0.80 m of wall past its end";
 
 describe("wallReach", () => {

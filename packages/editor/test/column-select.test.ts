@@ -174,7 +174,7 @@ describe("moving a column in a wall's line", () => {
     expect(shell.view().toast).toBe("A column needs at least 1 cm of wall on each side");
   });
 
-  it("on a coarse snap step, a drag whose only valid place was the start is drawn refused and toasts (gate M2)", () => {
+  it("on a coarse snap step, a drag whose only valid place was the start is drawn refused and toasts", () => {
     // A column near the corner: half (0,0)→(0.15,0). On a 0.25 step the small moves snap to no move, and the first real
     // step (−0.25) already leaves less than 1 cm of wall.
     const shell = FakeShell.withDocument(withCommands(roomDoc(), { ...inLine, at: { x: 0.3, y: 0 } }));

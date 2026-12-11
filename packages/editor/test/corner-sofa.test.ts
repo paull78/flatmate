@@ -7,15 +7,15 @@ import type { Primitive } from "../src/view/scene-types";
 import { appearanceOf } from "../src/view3d/parts";
 import { MAX_REPEAT } from "../src/view3d/parts/sizes";
 import type { Box3 } from "../src/view3d/parts/types";
+import { near } from "./numbers";
+import { LOOK } from "./object-look-helpers";
 
 // The corner sofa (catalog.05, .14, seating.03, AC-03, AC-08): cushions at 0.70 m down each arm's run, from the inner
 // corner to the armrest at its far end, and a corner seat; one owner (`cornerSofaSeats`) for the plan and 3D. Every
 // `L` kind's symbol and parts staying inside the outline at the default and extreme sizes is checked for all of them
 // in corner-symbols.test.ts and view3d/ell-parts.test.ts.
 
-const LOOK = { fill: "F", line: "L", frontPx: 3, linePx: 1, detail: "D" };
 const ARMS_90: Arms = { back: 0.9, left: 0.9 };
-const near = (u: number, v: number) => Math.abs(u - v) < 1e-9;
 const joins = (s: { a: Point; b: Point }, a: Point, b: Point) =>
   (near(s.a.x, a.x) && near(s.a.y, a.y) && near(s.b.x, b.x) && near(s.b.y, b.y)) || (near(s.a.x, b.x) && near(s.a.y, b.y) && near(s.b.x, a.x) && near(s.b.y, a.y));
 

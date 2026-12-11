@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { levelOf, swingZone, zoneRings, type Command, type Document } from "@fm/domain";
+import { levelOf, swingZone, zoneRings, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { sheetPages } from "../src/export/sheet";
 import { COLORS } from "../src/view/colors";
@@ -10,26 +10,25 @@ import type { LayerName, Primitive } from "../src/view/scene-types";
 import { shownWarnings, warningMarks } from "../src/view/warnings";
 import { roomDoc, wallBetween, withCommands } from "./builders";
 import { FakeHost, FakeShell } from "./fake-shell";
+import { placeAt } from "./kit";
 
 // The outline and the "!" of a shown warning (clarity.02, .12): on the canvas only, the mark a fixed size in pixels.
 
-const place = (opId: string, kind: string, at: Point, rotation = 0): Command => ({ type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at, rotation });
-
 /** A desk on the top wall, its front zone x 2.65–3.35, y 2.5–3.3, with a block standing in it. */
-const blockedDesk = (): Document => withCommands(roomDoc(), place("desk", "desk", { x: 3, y: 3.9 }), place("b", "block", { x: 3, y: 3.2 }));
+const blockedDesk = (): Document => withCommands(roomDoc(), placeAt("desk", "desk", { x: 3, y: 3.9 }), placeAt("b", "block", { x: 3, y: 3.2 }));
 /** A door on the bottom wall (x 3–3.8, swinging up to y 0.9) with a chair in its swing. */
 function blockedDoor(): Document {
   const base = roomDoc();
   return withCommands(base,
     { type: "addOpening", opId: "o", wall: wallBetween(base, { x: 0, y: 0 }, { x: 6, y: 0 }), kind: "swing", offset: 3 },
-    place("c", "chair", { x: 3.65, y: 0.7 }),
+    placeAt("c", "chair", { x: 3.65, y: 0.7 }),
   );
 }
 /** A big corner desk with a nightstand in one strip of its front zone: one warning on one `L` ring. */
 const blockedCornerDesk = (): Document => withCommands(roomDoc(),
-  place("k", "cornerDesk", { x: 3, y: 3.9 }),
+  placeAt("k", "cornerDesk", { x: 3, y: 3.9 }),
   { type: "setObjectSize", objectId: "k/o0", w: 2.4, d: { standard: 2 } },
-  place("n", "nightstand", { x: 2.9, y: 2.4 }),
+  placeAt("n", "nightstand", { x: 2.9, y: 2.4 }),
 );
 
 const layer = (doc: Document, name: LayerName, zoom?: number): readonly Primitive[] => {
@@ -62,7 +61,7 @@ describe("the outline", () => {
 
   it("every fill comes before every outline, so a neighbour's fill never crosses one in any renderer", () => {
     // Two warnings: Canvas2D draws in order, and the GPU draws a layer's polygons first.
-    const doc = withCommands(blockedDesk(), place("d2", "desk", { x: 1.4, y: 3.9 }), place("b2", "block", { x: 1.4, y: 3.2 }));
+    const doc = withCommands(blockedDesk(), placeAt("d2", "desk", { x: 1.4, y: 3.9 }), placeAt("b2", "block", { x: 1.4, y: 3.2 }));
     expect(layer(doc, "warnings").map((p) => p.kind)).toEqual([...Array<string>(2).fill("polygon"), ...Array<string>(8).fill("segment")]);
   });
 });
@@ -116,7 +115,7 @@ describe("the mark", () => {
 
   it("two marks stack alike in every renderer: discs, then glyphs", () => {
     // A renderer's text draws above its geometry, on the GPU across the layer, so Canvas2D gets the same order (clarity.12).
-    const doc = withCommands(blockedDesk(), place("d2", "desk", { x: 1.4, y: 3.9 }), place("b2", "block", { x: 1.4, y: 3.2 }));
+    const doc = withCommands(blockedDesk(), placeAt("d2", "desk", { x: 1.4, y: 3.9 }), placeAt("b2", "block", { x: 1.4, y: 3.2 }));
     expect(warningMarks(doc, floorView(doc, "s0"), 80).map((p) => p.kind)).toEqual(["disc", "disc", "disc", "disc", "text", "text"]);
   });
 
@@ -131,7 +130,7 @@ describe("the mark", () => {
   });
 
   it("no marks on a clear plan, none for a hidden level", () => {
-    const clear = withCommands(roomDoc(), place("desk", "desk", { x: 3, y: 3.9 }));
+    const clear = withCommands(roomDoc(), placeAt("desk", "desk", { x: 3, y: 3.9 }));
     expect(shownWarnings(clear, floorView(clear, "s0"))).toEqual([]);
     expect(warningMarks(clear, floorView(clear, "s0"), 80)).toEqual([]);
     expect(inColor(layer(clear, "overlays"), COLORS.warningMark, COLORS.warningGlyph)).toEqual([]);
@@ -139,7 +138,7 @@ describe("the mark", () => {
     // A sofa against the bottom wall, its front zone running into it: a warning at the floor, gone at the loft under which the sofa stands.
     const doc = withCommands(roomDoc(),
       { type: "addDeck", opId: "loft", preset: "loft", at: { x: 1.3, y: 2 }, w: 2.4, d: 3.8 },
-      place("s", "sofa", { x: 4.5, y: 1 }),
+      placeAt("s", "sofa", { x: 4.5, y: 1 }),
     );
     expect(warningMarks(doc, floorView(doc, "s0"), 80)).toHaveLength(3);
     const atLoft = viewAt("s0", levelOf(doc, "loft/k0"));
@@ -149,7 +148,7 @@ describe("the mark", () => {
 });
 
 describe("the canvas only", () => {
-  it("paper and look draw none of it", () => {
+  it("paper draws none of it; look draws the zones and their marks (toolsreview AC-07)", () => {
     const docs = [blockedDesk(), blockedDoor()];
     const host = new FakeHost();
     host.today = () => "2026-11-02";
@@ -159,10 +158,12 @@ describe("the canvas only", () => {
       const page = sheetPages(doc, { projectName: "Flat", paper: "A4", scale: "fit", host, finishes: true })?.pages[0];
       if (!page) throw new Error("no page");
       const pictures = [PRESENTATION_STYLE, CANVAS_STYLE].map((style) => pictureLayers(planPicture(doc, floorView(doc, "s0"), style, 20, true)));
-      for (const ps of [...pictures, look.primitives, page.primitives]) {
+      for (const ps of [...pictures, page.primitives]) {
         expect(ps.length).toBeGreaterThan(0);
         expect(inColor(ps, COLORS.warning, COLORS.warningLine, COLORS.warningMark, COLORS.warningGlyph)).toEqual([]);
       }
+      expect(inColor(look.primitives, COLORS.warning).length).toBeGreaterThan(0);
+      expect(inColor(look.primitives, COLORS.warningGlyph).length).toBeGreaterThan(0);
     }
   });
 });

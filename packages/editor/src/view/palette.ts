@@ -25,7 +25,7 @@ const GROUPS: readonly { group: string; kinds: readonly string[] }[] = [
   { group: "Storage", kinds: ["wardrobe", "drawers", "storageChest", "shelf", "glassCabinet", "halfGlassCabinet", "tvUnit", "cornerWardrobe", "wallTv", "pegboard", "coatHooks", "coatStand"] },
   { group: "Sets", kinds: FURNITURE_SETS.map((s) => s.id) },
   { group: "Basic", kinds: ["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "fireplace", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"] },
-  { group: "Stairs", kinds: ["stair", "openStair", "storageStair", "storageSteps", "winderStair", "shipsLadder", "alternatingTread", "rungLadder", "spiralStair"] },
+  { group: "Stairs", kinds: ["stair", "openStair", "storageStair", "storageSteps", "winderStair", "shipsLadder", "alternatingTread", "rungLadder", "spiralStair", "stairFromBelow"] },
 ];
 
 /** Tiles that would be a thin strip in their first configuration show the open one (ux-polish.32); placing is unchanged. */

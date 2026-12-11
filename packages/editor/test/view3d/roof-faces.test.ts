@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { lookScene3d } from "../../src/view3d/look3d";
-import { CEILING_ID, ROOF_THICKNESS, roofPlanes, type Ceiling, type Document } from "@fm/domain";
+import { ROOF_THICKNESS, roofPlanes, type Document } from "@fm/domain";
 import { roofFaces } from "../../src/view3d/roof-faces";
 import { STYLE_3D } from "../../src/view3d/style";
 import type { Face3d } from "../../src/view3d/types";
 import { view3dFrame } from "../../src/view3d-state";
+import { shellBounds } from "../../src/view3d/camera3d";
 import { FakeShell } from "../fake-shell";
 import { roomDoc } from "../builders";
 import { normal } from "./visible";
+import { roofed, gable } from "../kit";
 
 // The roof slab and the Roof switch (roofs.13; AC-09). roomDoc's outer box is −0.1…6.1 × −0.1…4.1.
 
-const roofed = (c: Omit<Ceiling, "id">): Document => ({ ...roomDoc(), ceilings: { [CEILING_ID]: { id: CEILING_ID, ...c } } });
 const shed = (): Document => roofed({ height: 2.5, shape: "shed", pitch: 10, falls: "-y", overhang: 0.3 });
-const gable = (): Document => roofed({ height: 2.3, shape: "gable", pitch: 35, falls: "-y", overhang: 0.3 });
 const xy = (fs: readonly Face3d[]): { minX: number; maxX: number; minY: number; maxY: number } => {
   const ps = fs.flatMap((f) => f.points);
   return { minX: Math.min(...ps.map((p) => p.x)), maxX: Math.max(...ps.map((p) => p.x)), minY: Math.min(...ps.map((p) => p.y)), maxY: Math.max(...ps.map((p) => p.y)) };
@@ -46,6 +46,29 @@ describe("the roof slab", () => {
     expect(onRidge).toEqual([]);
   });
 
+  it("at a low eave the slab stops where the slope meets 0.00 and keeps 0.30 past the gable ends (AC-08)", () => {
+    const low = (height: number): Document => roofed({ height, shape: "gable", pitch: 45, falls: "-y", overhang: 0.3 });
+    const extent = (doc: Document): number[] => { const b = xy(roofFaces(doc, STYLE_3D, true)); return [b.minX, b.maxX, b.minY, b.maxY].map((v) => Math.round(v * 1000) / 1000); };
+    expect(extent(low(0))).toEqual([-0.4, 6.4, -0.1, 4.1]);
+    expect(extent(low(0.1))).toEqual([-0.4, 6.4, -0.2, 4.2]);
+    for (const doc of [low(0), low(0.1)]) {
+      const ps = roofFaces(doc, STYLE_3D, true).flatMap((f) => f.points);
+      expect(Math.min(...ps.map((p) => p.z))).toBeCloseTo(0, 6);
+      for (const p of ps) {
+        const under = ceilingAt(doc, p);
+        expect(Math.abs(p.z - under) < 1e-6 || Math.abs(p.z - under - ROOF_THICKNESS) < 1e-6).toBe(true);
+      }
+    }
+  });
+
+  it("nothing below the floor, the 3D frame's bottom: eave 1.00, 60°, overhang 1.00", () => {
+    const doc = roofed({ height: 1, shape: "gable", pitch: 60, falls: "-y", overhang: 1 });
+    const ps = roofFaces(doc, STYLE_3D, true).flatMap((f) => f.points);
+    expect(ps.length).toBeGreaterThan(0);
+    for (const p of ps) expect(p.z).toBeGreaterThanOrEqual(-1e-9);
+    expect(shellBounds(doc)?.bottom).toBeUndefined(); // framed from 0.00
+  });
+
   it("every face is wound from outside: away from the slab's middle", () => {
     for (const doc of [shed(), gable()]) {
       for (const f of roofFaces(doc, STYLE_3D, true)) {
@@ -75,7 +98,7 @@ describe("the Roof switch", () => {
     expect(s.state.undo.past.length).toBe(0); // nothing stored: no edit was sent
   });
 
-  it("under a flat ceiling it is the Outside switch: on hides no wall and draws no roof (inherit step 07, AC-09)", () => {
+  it("under a flat ceiling it is the Outside switch: on hides no wall and draws no roof (AC-09)", () => {
     const s = FakeShell.withDocument(roomDoc());
     s.ui({ type: "toggle3d" });
     expect([s.view().view3d?.roof, s.view().view3d?.outside]).toEqual([false, true]);

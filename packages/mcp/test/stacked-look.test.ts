@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, rectangleRoom, unwrap, type Command, type Document } from "@fm/domain";
+import { emptyDocument, rectangleRoom, type Document } from "@fm/domain";
 import { camera3d, lookScene3d, STYLE_3D, type Angles3d, type Point3 } from "@fm/editor";
 import { look3dPixels } from "../src/look3d-png";
+import { run } from "./harness";
 
-// A window stacked over a door in `look` (sills step 05, AC-10): on a 7 × 2.5 shell under 3.05, the south wall holds a
+// A window stacked over a door in `look` (AC-10): on a 7 × 2.5 shell under 3.05, the south wall holds a
 // door 0–2.10 and a window 2.40–2.90 over it. Seen from the north-east, the south wall's inside faces the camera: the
 // strip between them reads wall, the window's middle glass, the door's middle what lies beyond (no wall).
 
-const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 function stacked(): Document {
   const shell = run(emptyDocument(), ...rectangleRoom({ x: 0, y: 0 }, 7, 2.5, "s"), { type: "setCeiling", height: 3.05 });
   const at = (id: string) => shell.joints[id];
@@ -24,7 +24,7 @@ const WALLS = Object.values(STYLE_3D.wall).map(rgb);
 const GLASS = rgb(STYLE_3D.glass);
 const dist = (a: readonly number[], b: readonly number[]): number => Math.max(...[0, 1, 2].map((c) => Math.abs((a[c] ?? 0) - (b[c] ?? 0))));
 
-describe("a window stacked over a door in look (sills step 05, AC-10)", () => {
+describe("a window stacked over a door in look (AC-10)", () => {
   const view: Angles3d = { yaw: 45, tilt: 20 };
   const scene = lookScene3d(stacked(), "s0", view);
   if ("refused" in scene) throw new Error(scene.refused);

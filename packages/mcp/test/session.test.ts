@@ -171,7 +171,7 @@ describe("EditorSession against the real server app (spec: mcp)", () => {
 });
 
 describe("Claude's presence (levels.14)", () => {
-  it("pointAt and the edits after it leave Claude's hover and tool as they were (cleanup step 10, AC-10)", async () => {
+  it("pointAt and the edits after it leave Claude's hover and tool as they were (AC-10)", async () => {
     const server = new TestServer();
     const { session } = join(server, "Claude");
     await session.createProject("Apartment");

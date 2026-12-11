@@ -4,7 +4,7 @@ import { pendantFaces } from "../../src/view3d/pendant-faces";
 import { STYLE_3D } from "../../src/view3d/style";
 import type { Face3d, PieceItem } from "../../src/view3d/types";
 
-// The Globe and Dome pendants in 3D (lightlook.06; lightlook step 03, AC-05): a sphere and a half-sphere bowl of their own
+// The Globe and Dome pendants in 3D (lightlook.06, AC-05): a sphere and a half-sphere bowl of their own
 // faces over the parts' cord and canopy, as the fan's blades (lights.13). A pendant hung 1.70–2.50 m, centred at the origin.
 
 const FACE_CAP = 150;

@@ -2,15 +2,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { STYLE_3D, finishShades, type Point3 } from "@fm/editor";
 import { clickAt, drawRectRoom } from "./support/canvas";
 import { distance, screenPixel } from "./support/pixels";
-import { screen3d } from "./support/probe3d";
+import { screen3d, panel, ROOM } from "./support/probe3d";
+import { canvasOf } from "./support/app-driver";
 
-// Wall finishes in the browser (surfaces step 05, AC-02, AC-05; inherit step 05): select a wall, customize the side
+// Wall finishes in the browser (AC-02, AC-05): select a wall, customize the side
 // facing the room and pick its finish in Properties, and the WebGL 3D panel shows that face in its colour; the other side keeps the grey; undo clears
 // it. drawRectRoom's 6 × 4 m room runs counter-clockwise, so its north wall's inner face is at y 3.9, facing south.
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
-const panel = (page: Page) => page.getByTestId("view3d-panel");
-const ROOM = { min: { x: -0.1, y: -0.1 }, max: { x: 6.1, y: 4.1 }, top: 2.5 };
 const RED = "#d0302a";
 const SQUARE_TILES = "#e8e4dc"; // square tiles' default colour (the domain's motif table)
 const INNER = { x: 3, y: 3.9, z: 1.2 }; // the north wall's inner face, seen over the south wall from the default camera
@@ -36,13 +34,13 @@ async function roomWithNorthWall(page: Page): Promise<void> {
   await expect(panel(page)).toHaveAttribute("data-size", "split");
 }
 
-/** Customizes the room side (inherit step 05): it then starts as Plain White, its own (inherit.02, .04). */
+/** Customizes the room side: it then starts as Plain White, its own (inherit.02, .04). */
 async function customize(page: Page): Promise<void> {
   const side = page.locator("details.prop-section", { hasText: "Room side" });
   await side.locator('[data-field-id$=".customize"]').click();
   await expect(side.locator('[data-field-id$=".reset"]')).toBeVisible();
 }
-/** Opens the room side's Finish or Lower row (inherit step 04: a finish is one row until opened). */
+/** Opens the room side's Finish or Lower row (a finish is one row until opened). */
 async function openRow(page: Page, which: "finish" | "lower"): Promise<void> {
   const side = page.locator("details.prop-section", { hasText: "Room side" });
   const row = which === "finish" ? side.locator('[data-finish-id$=".finish"]') : side.locator('[data-finish-id$=".lower.motif"]');
@@ -74,7 +72,7 @@ test("a painted side shows in the 3D panel and undo clears it (AC-02, AC-05)", a
   await expect.poll(() => offByAt(page, INNER, greys), { message: "undo leaves the grey" }).toBeLessThanOrEqual(14);
 });
 
-test("square tiles to 1.20 with sage paint above, in the 3D panel (step 08, AC-05)", async ({ page }) => {
+test("square tiles to 1.20 with sage paint above, in the 3D panel (AC-05)", async ({ page }) => {
   await roomWithNorthWall(page);
   const SAGE = "#a8b59a";
   await customize(page);

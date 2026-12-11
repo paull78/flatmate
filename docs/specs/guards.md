@@ -47,7 +47,7 @@ How an older file's rows are filled on load is in [domain.md](domain.md).
 
 ## Open edges and guard runs
 
-`guardRuns(doc)` (`packages/domain/src/queries/guards.ts`) gives every deck's guard as straight runs: `{ deck, kind, a, b, bottom, top, side, hole }`.
+`guardRuns(doc)` (`packages/domain/src/queries/guards.ts`) gives every deck's guard as straight runs: `{ deck, object, state, kind, a, b, bottom, top, side, hole }`. A deck's run has `object` and `state` null and shows in every layout; after the decks come a stair from below's runs, with its object and its placement's layout ([stair-below.md](stair-below.md)).
 
 1. **Edges.** The slab's boundary edges, a hole's sides included (`slabOf` in `packages/domain/src/queries/slab.ts`). Each edge has an `owner`, decided in the deck's frame: the side of the rectangle it lies on, or the hole beyond it. A hole that notches a side leaves two pieces of that side.
 2. **Guard and top.** An edge takes its owner's guard. Its top is the deck's top plus the guard's height, or the lowest ceiling over the edge's two ends if that is lower (`ceilingOver`). An edge with no room under the ceiling has no run.

@@ -2,13 +2,11 @@ import { describe, expect, it } from "vitest";
 import { motifDefaults, type Document } from "@fm/domain";
 import { COLORS } from "../../src/view/colors";
 import { LAYER_ORDER } from "../../src/view/scene";
-import type { LayerName, Primitive, Scene } from "../../src/view/scene-types";
 import { LOFT_ROOM_LOFT, loftRoomDoc, withCommands } from "../builders";
 import { FakeShell } from "../fake-shell";
+import { layer } from "../scene-readers";
 
 // Where the floors layer sits and when it is built (finishes.03, spec "On the plan", "The Finishes switch").
-
-const layer = (scene: Scene, name: LayerName): readonly Primitive[] => scene.layers.find((l) => l.name === name)?.primitives ?? [];
 
 /** The loft room (6 × 4 shell under a loft) labelled and finished in planks. */
 const finishedLoftRoom = (): Document =>

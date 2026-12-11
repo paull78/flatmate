@@ -2,8 +2,10 @@ import { FAMILY_LABELS, OBJECT_KINDS, SIDE_IDS, armsOf, inEveryLayout, canSwitch
 import { turnInPlace } from "../tools/turn";
 import type { Field } from "../view/view-model-types";
 import { field, numberField, parseNumber, type FieldCommand, type Properties } from "./fields";
+import { colourFieldCommand, colourFields } from "./colour";
 import { heightFieldCommand, heightFields } from "./heights";
 import { stairFieldCommand, stairFields } from "./stair";
+import { stairBelowFieldCommand, stairBelowFields } from "./stair-below";
 import { standsOnCommand, standsOnField } from "./stands-on";
 
 /**
@@ -30,11 +32,13 @@ export function objectFields(doc: Document, placementId: string): Properties {
     kind: "object",
     ...(kind.aggregate ? { breakApart: true } : {}),
     fields: [
-      kindField(kind),
+      ...(kind.fromBelow === null ? [kindField(kind)] : []), // a stair from below's Kind is its guard's (atticstair.06)
       ...opensInto(kind),
       field("Object", "name", "Name", object.name, null, false),
       ...optionSwitches(kind, object),
+      ...colourFields(object),
       ...(kind.stair ? stairFields(doc, p, object, kind.stair) : sizeFields(doc, p, object, kind)),
+      ...stairBelowFields(object, p),
       config,
       standsOnField(doc, p),
       numberField("Placement", "angle", "Angle", String(p.rotation), "°", 1),
@@ -52,7 +56,7 @@ function sizeFields(doc: Document, p: Placement, object: LayoutObject, kind: Obj
     numberField("Size", "width", "Width", shown(object.w[p.config] ?? 0), "m", 0.01),
     numberField("Size", "depth", "Depth", shown(object.d[p.config] ?? 0), "m", 0.01),
     ...(arms === null ? [] : [numberField("Size", "backArm", "Back arm", shown(arms.back), "m", 0.01), numberField("Size", "leftArm", "Left arm", shown(arms.left), "m", 0.01)]),
-    ...heightFields(doc, p, object),
+    ...(kind.fromBelow === null ? heightFields(doc, p, object) : []), // a stair from below's height is its guard's, under Guards
   ];
 }
 
@@ -130,6 +134,10 @@ export function objectFieldCommand(doc: Document, placementId: string, fieldId: 
   const rule = kindOf(object.kind)?.stair;
   const stair = rule ? stairFieldCommand(doc, p, object, rule, fieldId, value) : undefined;
   if (stair !== undefined) return stair;
+  const colour = colourFieldCommand(object, fieldId, value);
+  if (colour !== undefined) return colour;
+  const below = stairBelowFieldCommand(object, fieldId, value);
+  if (below !== undefined) return below;
   const n = parseNumber(value);
   switch (fieldId) {
     case "name":

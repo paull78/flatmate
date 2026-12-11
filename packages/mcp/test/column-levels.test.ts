@@ -3,7 +3,7 @@ import { DECK_PRESETS, DECK_THICKNESS, DEFAULT_CEILING } from "@fm/domain";
 import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 
 // Columns and decks in Claude's tools (spec "Vertical range" and "MCP", pillars.15, .23; AC-05, AC-17): add_column's
 // `on` stands a column on a deck up to the ceiling or its top, its `top` takes a deck for a free floor column (up to the
@@ -16,10 +16,7 @@ afterEach(() => {
 });
 
 type Edited = DrawingSummary & { result: { column?: string; deck?: string } };
-function summary(r: Reply): Edited {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Edited => replyJson(r);
 
 const LOFT_TOP = DECK_PRESETS.loft.top; // 2.15
 const round = (v: number): number => Math.round(v * 1000) / 1000;

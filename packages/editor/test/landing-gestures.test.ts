@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, rectangleRoom, validateDocument, type Command, type Document, type Placement } from "@fm/domain";
+import { emptyDocument, rectangleRoom, type Command, type Document, type Placement } from "@fm/domain";
 import type { Point } from "@fm/protocol";
-import type { ObjectGhost } from "../src/tools/types";
 import { COLORS } from "../src/view/colors";
 import { handles } from "../src/view/handles";
-import type { Primitive } from "../src/view/scene-types";
 import { jointAt, wallBetween, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { ghost, overlays } from "./scene-readers";
+import { checkedShell } from "./kit";
 
 // The landing rule in the gestures (spec "The landing rule", decks.11): the Object tool's ghost, dragging one piece and
 // its rotation grip ask which surface the piece lands on, inside their contact and settle searches too, so the ghost,
@@ -51,22 +51,13 @@ const bedOnLoft = (at: Point): Command[] => [
   { type: "movePlacement", placementId: "bed/p0", at, rotation: 0, deck: LOFT },
 ];
 
-function shellOf(doc: Document): FakeShell {
-  expect(validateDocument(doc)).toEqual({ ok: true, value: undefined });
-  const shell = FakeShell.withDocument(doc);
-  shell.ui({ type: "setSnapStep", step: 0.1 });
-  return shell;
-}
-
 /** `shellOf` viewing the loft: a loft's pieces are edited at its level (shown.02). */
 function loftShellOf(doc: Document): FakeShell {
-  const shell = shellOf(doc);
+  const shell = checkedShell(doc);
   shell.ui({ type: "setViewedLevel", deck: LOFT });
   return shell;
 }
 
-const ghost = (shell: FakeShell): ObjectGhost | null => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
-const overlays = (shell: FakeShell): readonly Primitive[] => shell.scene().layers.find((l) => l.name === "overlays")?.primitives ?? [];
 const placed = (shell: FakeShell, kind: string): Placement[] =>
   Object.values(shell.doc().placements).filter((p) => shell.doc().objects[p.object]?.kind === kind);
 const only = (shell: FakeShell, kind: string): Placement => {
@@ -79,7 +70,7 @@ const pin = (p: Placement | undefined) => (p ? { at: p.at, rotation: p.rotation,
 describe("the Object tool lands its ghost (decks.11)", () => {
   it("› a desk dropped under the loft is stored on the floor", () => {
     // On the loft it would fit too (2.15–2.90 under the 3.05 ceiling): the floor comes first.
-    const shell = shellOf(studio());
+    const shell = checkedShell(studio());
     shell.ui({ type: "pickKind", kind: "desk" });
     shell.moveTo({ x: 2.9, y: 1.25 });
     expect(ghost(shell)).toMatchObject({ fits: true, surface: null });
@@ -88,7 +79,7 @@ describe("the Object tool lands its ghost (decks.11)", () => {
   });
 
   it("› a wheel well over the platform stays on the floor, red, and a click places none (knownbugs AC-13)", () => {
-    const shell = shellOf(studio());
+    const shell = checkedShell(studio());
     shell.ui({ type: "pickKind", kind: "wheelWell" });
     shell.moveTo({ x: 5.7, y: 0.9 });
     expect(ghost(shell)).toMatchObject({ fits: false, surface: null });
@@ -97,7 +88,7 @@ describe("the Object tool lands its ghost (decks.11)", () => {
   });
 
   it("› a chair dropped on the platform is stored on the platform, and its ghost was blue there", () => {
-    const shell = shellOf(studio());
+    const shell = checkedShell(studio());
     shell.ui({ type: "pickKind", kind: "chair" });
     shell.moveTo({ x: 5.7, y: 0.9 });
     expect(ghost(shell)).toMatchObject({ fits: true, surface: PLAT });
@@ -109,14 +100,14 @@ describe("the Object tool lands its ghost (decks.11)", () => {
 
   it("a chair whose side crosses the window wall on the platform turns its back to it, flush on the platform", () => {
     // x 6.475–6.925: its right side is across the face at 6.9. Turned, x 6.45–6.9, it fits only on the platform.
-    const shell = shellOf(studio());
+    const shell = checkedShell(studio());
     shell.ui({ type: "pickKind", kind: "chair" });
     shell.click({ x: 6.7, y: 0.8 });
     expect(pin(only(shell, "chair"))).toEqual({ at: { x: 6.9, y: 0.8 }, rotation: 270, deck: PLAT });
   });
 
   it("a footprint drawn on the platform is stored on it", () => {
-    const shell = shellOf(studio());
+    const shell = checkedShell(studio());
     shell.ui({ type: "pickKind", kind: "block" });
     shell.drag({ x: 5, y: 0.4 }, { x: 5.6, y: 1 });
     expect(only(shell, "block")).toMatchObject({ deck: PLAT });
@@ -125,8 +116,8 @@ describe("the Object tool lands its ghost (decks.11)", () => {
   it("a ghost over the partition at the floor level no longer lands on the loft: it meets the partition, refused", () => {
     // A nightstand across the partition (x 1.775–2.225) meets its wall on the floor; the loft (2.15) is the upper
     // level's, no candidate at the floor (levels.08). Before levels it landed on the loft and drew dashed, above the
-    // cut; step 10 lands it there when the loft is viewed.
-    const shell = shellOf(studio());
+    // cut; it lands there when the loft is viewed.
+    const shell = checkedShell(studio());
     shell.ui({ type: "pickKind", kind: "nightstand" });
     shell.moveTo({ x: 2, y: 1.2 });
     expect(ghost(shell)).toMatchObject({ fits: false, surface: null });
@@ -137,7 +128,7 @@ describe("the Object tool lands its ghost (decks.11)", () => {
   it("› with the loft viewed, the ghost over the partition stands on the loft and draws as a piece of that level", () => {
     // On the loft, 2.15–2.75 across the loft's cut at 2.60 (2.15 + half of the 0.90 left under the ceiling): filled with
     // its symbol, as the plan draws it there, not dashed as from the floor (above the floor's cut, levels.37).
-    const shell = shellOf(studio());
+    const shell = checkedShell(studio());
     shell.ui({ type: "setViewedLevel", deck: LOFT });
     shell.ui({ type: "pickKind", kind: "nightstand" });
     shell.moveTo({ x: 2, y: 1.2 });
@@ -153,7 +144,7 @@ describe("dragging one piece lands it (decks.11)", () => {
   it("› a sofa dragged near the platform snaps flush onto it", () => {
     // The sofa on the floor above the platform, x 4.35–6.45, y 1.5–2.4. Dropped with its front 0.10 m off the window
     // wall (y 0.2–1.1), the snap turns its back to the wall and lands it flush, on the platform: only there does it fit.
-    const shell = shellOf(studio(place("sofa", "sofa", { x: 5.4, y: 2.4 }, null)));
+    const shell = checkedShell(studio(place("sofa", "sofa", { x: 5.4, y: 2.4 }, null)));
     shell.drag({ x: 5.4, y: 1.95 }, { x: 5.7, y: 0.65 });
     expect(pin(only(shell, "sofa"))).toEqual({ at: { x: 5.7, y: 0.1 }, rotation: 180, deck: PLAT });
   });
@@ -167,14 +158,14 @@ describe("dragging one piece lands it (decks.11)", () => {
 
   it("› a chair on the platform dragged off it over free floor lands on the floor", () => {
     // From x 5.475–5.925 on the platform to x 3.775–4.225, below y 1.4: the free floor left of the platform.
-    const shell = shellOf(studio(place("c", "chair", { x: 5.7, y: 1.025 }, PLAT)));
+    const shell = checkedShell(studio(place("c", "chair", { x: 5.7, y: 1.025 }, PLAT)));
     shell.drag({ x: 5.7, y: 0.8 }, { x: 4, y: 0.8 });
     expect(pin(shell.doc().placements["c/p0"])).toEqual({ at: { x: 4, y: 1.025 }, rotation: 0, deck: null });
   });
 
   it("› dragged off the platform where the floor is taken it is refused and returns", () => {
     // A nightstand on the floor at x 3.775–4.225, y 0.6–1.0 takes the free floor left of the platform.
-    const shell = shellOf(studio(place("c", "chair", { x: 5.7, y: 1.025 }, PLAT), place("n", "nightstand", { x: 4, y: 1 }, null)));
+    const shell = checkedShell(studio(place("c", "chair", { x: 5.7, y: 1.025 }, PLAT), place("n", "nightstand", { x: 4, y: 1 }, null)));
     shell.moveTo({ x: 5.7, y: 0.8 });
     shell.down({ x: 5.7, y: 0.8 });
     shell.moveTo({ x: 4, y: 0.8 });
@@ -204,7 +195,7 @@ describe("the rotation grip lands its piece (decks.11)", () => {
   }
 
   it("› the rotation grip of a piece on the platform keeps it there", () => {
-    const shell = shellOf(studio(place("c", "chair", { x: 5.7, y: 1.025 }, PLAT)));
+    const shell = checkedShell(studio(place("c", "chair", { x: 5.7, y: 1.025 }, PLAT)));
     quarterTurn(shell, { x: 5.7, y: 0.8 });
     expect(shell.doc().placements["c/p0"]).toMatchObject({ rotation: 90, deck: PLAT });
   });
@@ -221,7 +212,7 @@ describe("the rotation grip lands its piece (decks.11)", () => {
 describe("group drags, nudges and duplicates keep each piece's surface (decks.11)", () => {
   /** Two chairs on the platform, centred on (5.2, 0.8) and (6.2, 0.8), both selected. */
   function twoChairs(): FakeShell {
-    const shell = shellOf(studio(place("a", "chair", { x: 5.2, y: 1.025 }, PLAT), place("b", "chair", { x: 6.2, y: 1.025 }, PLAT)));
+    const shell = checkedShell(studio(place("a", "chair", { x: 5.2, y: 1.025 }, PLAT), place("b", "chair", { x: 6.2, y: 1.025 }, PLAT)));
     shell.click({ x: 5.2, y: 0.8 });
     shell.click({ x: 6.2, y: 0.8 }, { shift: true });
     return shell;

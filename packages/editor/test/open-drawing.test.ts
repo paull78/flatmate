@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, toStored, type Command, type Document } from "@fm/domain";
+import { emptyDocument, toStored, type Document } from "@fm/domain";
 import type { StoredDocument } from "@fm/protocol";
 import { isDirty, visibleDoc } from "../src/document/open-document";
 import { openFailed } from "../src/open-drawing";
@@ -10,16 +10,16 @@ import { buildViewModel } from "../src/view/view-model";
 import { localState, roomDoc, serverState } from "./builders";
 import { FakeHost } from "./fake-shell";
 import { shared } from "./shared-builders";
+import { wallAtY } from "./kit";
+import { metaKey } from "./scene-readers";
 
 // Opening a drawing file (spec: collaboration, local mode): Open… or Cmd+O asks the shell for a file, which comes back as
 // `openDrawing`. It opens named and framed; over unsaved edits the in-app note asks first; a file that can't be read
 // leaves the drawing as it was, with a toast naming the file.
 
 const host = new FakeHost();
-const cmd = (key: string): Event => ({ type: "key", key, mods: { shift: false, ctrl: false, alt: false, meta: true } });
 const ui = (type: "openDrawingFile" | "replaceDrawing" | "keepDrawing"): Event => ({ type: "ui", action: { type } });
-const addWall = (y: number): Command => ({ type: "addWall", opId: `w${y}`, from: { at: { x: 20, y } }, to: { at: { x: 22, y } } });
-const edit = (s: EditorState, y = 0): EditorState => update(s, { type: "command", command: addWall(y) }, host).state;
+const edit = (s: EditorState, y = 0): EditorState => update(s, { type: "command", command: wallAtY(y) }, host).state;
 
 /** The 6 × 4 room moved far from the start camera, so framing has to move the camera to show it. */
 function farRoom(): Document {
@@ -107,10 +107,10 @@ describe("openDrawing", () => {
   it("Open… and Cmd+O ask the shell for a file in local mode, not in server mode", () => {
     const choose = (s: EditorState, e: Event) => update(s, e, host).effects.filter((x) => x.type === "chooseDrawingFile");
     expect(choose(localState(host), ui("openDrawingFile"))).toEqual([{ type: "chooseDrawingFile" }]);
-    expect(choose(localState(host), cmd("o"))).toEqual([{ type: "chooseDrawingFile" }]);
+    expect(choose(localState(host), metaKey("o"))).toEqual([{ type: "chooseDrawingFile" }]);
     const server: EditorState = { ...serverState(host), document: shared() };
     expect(choose(server, ui("openDrawingFile"))).toEqual([]);
-    expect(choose(server, cmd("o"))).toEqual([]);
+    expect(choose(server, metaKey("o"))).toEqual([]);
   });
 
   it("an empty file opens as an empty drawing", () => {

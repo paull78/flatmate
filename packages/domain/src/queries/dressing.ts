@@ -59,7 +59,7 @@ export const dressingOf = (doc: Document, openingId: string): Dressing | null =>
 export const dressings = memo((doc: Document): ReadonlyMap<string, Dressing> => {
   const out = new Map<string, Dressing>();
   for (const [id, o] of Object.entries(doc.openings)) {
-    if (!o || (o.sheer === undefined && o.shutterBox === undefined)) continue;
+    if (!o || o.head === "ceiling" || (o.sheer === undefined && o.shutterBox === undefined)) continue; // I12: a To ceiling window takes none (gablewin.06)
     const f = wallFrame(doc, o.wall);
     const side = roomSideOf(doc, id);
     if (!f || !side) continue;

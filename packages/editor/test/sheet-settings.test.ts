@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cutName, sheetDrawings, sheetsOf, type Command, type Document } from "@fm/domain";
 import { LOFT_ROOM_LOFT, clearRoomDoc, loftRoomDoc, roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { exportOpened, sheetsView } from "./scene-readers";
 
 // The right panel's settings and the framing drag (sheetset.15, .17, .24; AC-04, AC-05, AC-06): each a command through the
 // ordinary history, one undo step, with the note and its shortcuts worked out from the same test as the list's.
@@ -11,18 +12,8 @@ const SECOND = "auto/1";
 const NIGHT = "n/s0";
 const addNight: Command = { type: "addState", opId: "n", name: "Night" };
 
-const opened = (doc: Document): FakeShell => {
-  const shell = FakeShell.withDocument(doc);
-  shell.ui({ type: "openExport" });
-  return shell;
-};
-function sheets(shell: FakeShell) {
-  const v = shell.view().sheetsView;
-  if (!v) throw new Error("the view isn't open");
-  return v;
-}
 function rowOf(shell: FakeShell, id = FIRST) {
-  const row = sheets(shell).sheets.find((s) => s.id === id);
+  const row = sheetsView(shell).sheets.find((s) => s.id === id);
   if (!row) throw new Error(`no row ${id}`);
   return row;
 }
@@ -58,7 +49,7 @@ const sevenMetres = (): Document => clearRoomDoc(6.8, 2.8, "r");
 
 describe("a sheet's settings are commands (AC-03)", () => {
   it("a sheet's layout, level, finishes and scale are commands, each one undo step", () => {
-    const shell = opened(withCommands(loftRoomDoc(), addNight));
+    const shell = exportOpened(withCommands(loftRoomDoc(), addNight));
     expectOneStep(shell, () => shell.ui({ type: "setSheetDrawing", id: FIRST, layout: NIGHT, deck: null }));
     expectOneStep(shell, () => shell.ui({ type: "setSheetDrawing", id: FIRST, layout: firstLayoutId(shell.doc()), deck: LOFT_ROOM_LOFT }));
     expectOneStep(shell, () => shell.ui({ type: "setSheet", id: FIRST, fields: { finishes: false } }));
@@ -68,27 +59,27 @@ describe("a sheet's settings are commands (AC-03)", () => {
   });
 
   it("a row carries what the panel shows", () => {
-    const shell = opened(dayNight());
+    const shell = exportOpened(dayNight());
     expect(rowOf(shell)).toMatchObject({ drawing: { layout: firstLayoutId(shell.doc()), deck: null }, split: "auto", finishes: true, text: "", size: "normal", centred: true });
     shell.ui({ type: "setSheet", id: SECOND, fields: { finishes: false, cx: 0.5 } });
     expect(rowOf(shell, SECOND)).toMatchObject({ drawing: { layout: NIGHT, deck: null }, finishes: false, centred: false });
   });
 
   it("a report has no drawing to choose and no scale to pick", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     shell.ui({ type: "addSheet", kind: "report" });
-    const report = sheets(shell).sheets.find((s) => s.kind === "report");
+    const report = sheetsView(shell).sheets.find((s) => s.kind === "report");
     expect(report).toMatchObject({ drawing: null, scales: [], shortcuts: null, partOfPlan: false });
   });
 
   it("the panel lists every layout, in order", () => {
-    const shell = opened(withCommands(dayNight(), { type: "renameState", stateId: NIGHT, name: "Guests" }));
-    expect(sheets(shell).layouts.map((l) => l.name)).toHaveLength(2);
-    expect(sheets(shell).layouts[1]).toEqual({ id: NIGHT, name: "Guests" });
+    const shell = exportOpened(withCommands(dayNight(), { type: "renameState", stateId: NIGHT, name: "Guests" }));
+    expect(sheetsView(shell).layouts.map((l) => l.name)).toHaveLength(2);
+    expect(sheetsView(shell).layouts[1]).toEqual({ id: NIGHT, name: "Guests" });
   });
 
   it("a title is a rename: one step, and cut to what a name holds", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     expectOneStep(shell, () => shell.ui({ type: "renameSheet", id: FIRST, title: "Bedroom detail" }));
     const long = "x".repeat(5000);
     shell.ui({ type: "renameSheet", id: FIRST, title: long });
@@ -97,7 +88,7 @@ describe("a sheet's settings are commands (AC-03)", () => {
   });
 
   it("a blank title keeps the one it had: a row with no name can't be told from another", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     const before = shell.doc();
     shell.ui({ type: "renameSheet", id: FIRST, title: "   " });
     expect(shell.doc()).toBe(before);
@@ -105,7 +96,7 @@ describe("a sheet's settings are commands (AC-03)", () => {
   });
 
   it("a title that names its drawing follows a change of layout or level; one of the user's own stays", () => {
-    const shell = opened(withCommands(loftRoomDoc(), addNight));
+    const shell = exportOpened(withCommands(loftRoomDoc(), addNight));
     const { title: day } = stored(shell);
     shell.ui({ type: "setSheetDrawing", id: FIRST, layout: NIGHT, deck: null });
     expect(stored(shell).title).toBe("Night");
@@ -123,7 +114,7 @@ describe("a sheet's settings are commands (AC-03)", () => {
 
 describe("General follows the set; an own scale doesn't (AC-04)", () => {
   it("General follows the set; an own scale doesn't: changing the general scale moves only following sheets", () => {
-    const shell = opened(dayNight());
+    const shell = exportOpened(dayNight());
     setScale(shell, 20);
     setGeneral(shell, "100");
     expect(rowOf(shell, FIRST)).toMatchObject({ scale: 20, ownScale: true });
@@ -139,8 +130,8 @@ describe("General follows the set; an own scale doesn't (AC-04)", () => {
 
 describe("Level (AC-05)", () => {
   it("Level lists the floor and every loft", () => {
-    const shell = opened(loftRoomDoc());
-    const [floor, loft, ...rest] = sheets(shell).levels;
+    const shell = exportOpened(loftRoomDoc());
+    const [floor, loft, ...rest] = sheetsView(shell).levels;
     expect(floor).toEqual({ deck: null, label: "Floor" });
     expect(loft?.deck).toBe(LOFT_ROOM_LOFT);
     expect(loft?.label).toMatch(/\+\d\.\d\d$/); // its height, as the level strip shows it
@@ -151,7 +142,7 @@ describe("Level (AC-05)", () => {
   });
 
   it("a house with no loft lists the floor alone", () => {
-    expect(sheets(opened(roomDoc())).levels).toEqual([{ deck: null, label: "Floor" }]);
+    expect(sheetsView(exportOpened(roomDoc())).levels).toEqual([{ deck: null, label: "Floor" }]);
   });
 });
 
@@ -159,21 +150,21 @@ describe("the scale grid (AC-04, AC-06)", () => {
   const dots = (shell: FakeShell): Record<string, boolean> => Object.fromEntries(rowOf(shell).scales.map((c) => [c.label, c.nofit]));
 
   it("the scale grid marks those where the whole plan doesn't fit, and picking one is allowed", () => {
-    const shell = opened(roomDoc()); // 6.2 m on A4: a frame of 207 mm inside its inset, so 1:50 is the first to hold it
+    const shell = exportOpened(roomDoc()); // 6.2 m on A4: a frame of 207 mm inside its inset, so 1:50 is the first to hold it
     expect(rowOf(shell).scales.map((c) => [c.scale, c.label])).toEqual([[null, "General"], [20, "1:20"], [25, "1:25"], [50, "1:50"], [75, "1:75"], [100, "1:100"], [200, "1:200"]]);
     expect(dots(shell)).toEqual({ General: false, "1:20": true, "1:25": true, "1:50": false, "1:75": false, "1:100": false, "1:200": false });
     setScale(shell, 20);
     expect(stored(shell).scale).toBe(20);
     expect(rowOf(shell).partOfPlan).toBe(true);
-    expect(sheets(shell).canSave).toBe(true);
+    expect(sheetsView(shell).canSave).toBe(true);
   });
 
   it("a dot is what picking that scale and centring would show, on any paper", () => {
     for (const paper of ["A4", "A3", "Letter"]) {
-      const shell = opened(sevenMetres());
+      const shell = exportOpened(sevenMetres());
       setPaper(shell, paper);
       for (const { scale, nofit } of rowOf(shell).scales) {
-        const probe = opened(sevenMetres());
+        const probe = exportOpened(sevenMetres());
         setPaper(probe, paper);
         setScale(probe, scale);
         expect(rowOf(probe).partOfPlan, `${paper} 1:${scale}`).toBe(nofit);
@@ -182,14 +173,14 @@ describe("the scale grid (AC-04, AC-06)", () => {
   });
 
   it("a dot is about the scale, not where the sheet is framed", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     const before = dots(shell);
     shell.ui({ type: "setSheet", id: FIRST, fields: { cx: 4 } });
     expect(dots(shell)).toEqual(before);
   });
 
   it("General carries a dot when the general scale doesn't hold it", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     setGeneral(shell, "20");
     expect(dots(shell)["General"]).toBe(true);
   });
@@ -197,7 +188,7 @@ describe("the scale grid (AC-04, AC-06)", () => {
 
 describe("the note and its shortcuts (AC-06)", () => {
   it("the note appears and goes with the test: A4, 1:20 shows it", () => {
-    const shell = opened(sevenMetres());
+    const shell = exportOpened(sevenMetres());
     setPaper(shell, "A3");
     setScale(shell, 25);
     expect(rowOf(shell)).toMatchObject({ partOfPlan: false, shortcuts: null }); // AC-06's plan at 1:25 on A3
@@ -209,7 +200,7 @@ describe("the note and its shortcuts (AC-06)", () => {
   });
 
   it('a framing past the edge shows it, with "Centre it" only when centring fixes it', () => {
-    const shell = opened(sevenMetres());
+    const shell = exportOpened(sevenMetres());
     setPaper(shell, "A3");
     setScale(shell, 25);
     shell.ui({ type: "setSheet", id: FIRST, fields: { cx: 3 } });
@@ -222,7 +213,7 @@ describe("the note and its shortcuts (AC-06)", () => {
   });
 
   it('"Fit the whole plan" sets the sheet\'s scale and centres, one undo step', () => {
-    const shell = opened(sevenMetres());
+    const shell = exportOpened(sevenMetres());
     shell.ui({ type: "setSheet", id: FIRST, fields: { scale: 20, cx: 1, cy: 0.5 } });
     const fit = rowOf(shell).shortcuts?.fit;
     expect(fit).toBe(50);
@@ -232,16 +223,16 @@ describe("the note and its shortcuts (AC-06)", () => {
   });
 
   it('"Use A2" sets the set\'s paper, one undo step', () => {
-    const shell = opened(sevenMetres());
+    const shell = exportOpened(sevenMetres());
     setScale(shell, 20);
     expectOneStep(shell, () => setPaper(shell, "A2"));
     setPaper(shell, "A2");
-    expect(sheets(shell).paper).toBe("A2");
+    expect(sheetsView(shell).paper).toBe("A2");
     expect(rowOf(shell)).toMatchObject({ partOfPlan: false, scale: 20 });
   });
 
   it("offers no scale when none holds it, and no paper past the largest", () => {
-    const shell = opened(clearRoomDoc(60, 40, "r")); // 60 m at 1:200 is 301 mm: too wide for A4, not for A3
+    const shell = exportOpened(clearRoomDoc(60, 40, "r")); // 60 m at 1:200 is 301 mm: too wide for A4, not for A3
     setScale(shell, 200);
     expect(rowOf(shell).shortcuts).toEqual({ centre: false, fit: null, paper: "A3" });
     setPaper(shell, "A1");
@@ -250,21 +241,21 @@ describe("the note and its shortcuts (AC-06)", () => {
   });
 
   it("the next paper up goes by size: A4 is up from a Letter, and a Letter isn't up from an A4", () => {
-    const wide = opened(clearRoomDoc(3.6, 1, "r")); // 4 m at 1:20 is 200 mm: A4's 207 holds it, a Letter's 189 doesn't
+    const wide = exportOpened(clearRoomDoc(3.6, 1, "r")); // 4 m at 1:20 is 200 mm: A4's 207 holds it, a Letter's 189 doesn't
     setPaper(wide, "Letter");
     setScale(wide, 20);
     expect(rowOf(wide).shortcuts?.paper).toBe("A4");
-    const square = opened(clearRoomDoc(3.3, 3.3, "r")); // 185 mm square: a Letter's 189 × 185.9 holds it, A4's 207 × 180 doesn't
+    const square = exportOpened(clearRoomDoc(3.3, 3.3, "r")); // 185 mm square: a Letter's 189 × 185.9 holds it, A4's 207 × 180 doesn't
     setPaper(square, "A4");
     setScale(square, 20);
     expect(rowOf(square).shortcuts?.paper).toBe("A3");
   });
 
   it("Save PDF stays enabled with a note showing", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     setScale(shell, 20);
     expect(rowOf(shell).partOfPlan).toBe(true);
-    expect(sheets(shell)).toMatchObject({ canSave: true, saveReason: null });
+    expect(sheetsView(shell)).toMatchObject({ canSave: true, saveReason: null });
     shell.ui({ type: "download", format: "pdf" });
     expect(shell.effectsOf("saveFile")).toHaveLength(1);
   });
@@ -278,7 +269,7 @@ describe("framing by drag (AC-05)", () => {
   };
 
   it("a drag commits once, on release, in metres, one undo step", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     setScale(shell, 20);
     expectOneStep(shell, () => release(shell, { x: 100, y: 0 }, 1));
     release(shell, { x: 100, y: 0 }, 1);
@@ -291,7 +282,7 @@ describe("framing by drag (AC-05)", () => {
     [100, 5, -5],
   ])("at 1:%i a 50 mm drag is %f m, at every screen zoom", (scale, metres, cx) => {
     for (const zoom of [0.5, 0.75, 1, 1.33, 2]) {
-      const shell = opened(roomDoc());
+      const shell = exportOpened(roomDoc());
       setScale(shell, scale);
       release(shell, { x: 100 * zoom, y: 0 }, zoom); // the same 50 mm of paper is more pixels at a larger zoom
       expect(stored(shell).cx).toBeCloseTo(cx, 6);
@@ -300,21 +291,21 @@ describe("framing by drag (AC-05)", () => {
   });
 
   it("a drag down moves the plan down, so the centre goes up", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     setScale(shell, 100);
     release(shell, { x: 0, y: 20 }, 1);
     expect(stored(shell).cy).toBeCloseTo(1, 6);
   });
 
   it("it goes on from where the sheet was framed", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     shell.ui({ type: "setSheet", id: FIRST, fields: { scale: 100, cx: 0.25 } });
     release(shell, { x: 20, y: 0 }, 1);
     expect(stored(shell).cx).toBeCloseTo(-0.75, 6);
   });
 
   it("a sheet following the general scale measures at that scale", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     setGeneral(shell, "75");
     release(shell, { x: 40, y: 0 }, 1); // 20 mm
     expect(stored(shell).cx).toBeCloseTo(-1.5, 6);
@@ -324,7 +315,7 @@ describe("framing by drag (AC-05)", () => {
   });
 
   it("stores the millimetre, so a screen's fractions don't reach the file", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     setScale(shell, 75);
     release(shell, { x: 1, y: 1 }, 1.33);
     expect(stored(shell).cx * 1000).toBe(Math.round(stored(shell).cx * 1000));
@@ -332,7 +323,7 @@ describe("framing by drag (AC-05)", () => {
   });
 
   it("the framing survives a scale change", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     setScale(shell, 20);
     release(shell, { x: 100, y: 0 }, 1);
     setScale(shell, 100);
@@ -340,7 +331,7 @@ describe("framing by drag (AC-05)", () => {
   });
 
   it("a drag that ends where it began is no edit", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     const before = shell.doc();
     release(shell, { x: 0, y: 0 }, 1);
     expect(shell.doc()).toBe(before);
@@ -348,14 +339,14 @@ describe("framing by drag (AC-05)", () => {
   });
 
   it("a sheet that's gone is no edit and no crash", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     const before = shell.doc();
     shell.ui({ type: "frameSheet", id: "gone", dxMm: 5, dyMm: 5 });
     expect(shell.doc()).toBe(before);
   });
 
   it("Centre resets the framing", () => {
-    const shell = opened(roomDoc());
+    const shell = exportOpened(roomDoc());
     shell.ui({ type: "setSheet", id: FIRST, fields: { cx: 1.5, cy: -0.5 } });
     expect(rowOf(shell)).toMatchObject({ centred: false, partOfPlan: false });
     expectOneStep(shell, () => shell.ui({ type: "setSheet", id: FIRST, fields: { cx: 0, cy: 0 } }));
@@ -365,10 +356,10 @@ describe("framing by drag (AC-05)", () => {
   });
 
   it("selection and zoom aren't stored: selecting isn't undone", () => {
-    const shell = opened(dayNight());
+    const shell = exportOpened(dayNight());
     release(shell, { x: 40, y: 0 }, 1);
     shell.ui({ type: "selectSheet", id: SECOND });
     shell.key("z", { meta: true });
-    expect(sheets(shell).selected).toBe(SECOND);
+    expect(sheetsView(shell).selected).toBe(SECOND);
   });
 });

@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { execute, unwrap, type Command, type Document } from "@fm/domain";
+import type { Command, Document } from "@fm/domain";
 import { DEFAULT_ANGLES } from "../../src/view3d/camera3d";
 import { lookScene3d } from "../../src/view3d/look3d";
-import { roomDoc } from "../builders";
+import { roomDoc, withCommands } from "../builders";
 
-// Each light in look's 3D scene (lights step 03 on, AC-06): drawn, from its bottom to its top, its stem up to what is
+// Each light in look's 3D scene (AC-06): drawn, from its bottom to its top, its stem up to what is
 // over it. roomDoc: 6 × 4, ceiling 2.50. The frozen pictures don't hold the lights (lights.21).
 
-const ok = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const place = (kind: string, preset: string): Command => ({ type: "placeObject", deck: null, opId: "p", state: "s0", object: { kind, preset }, at: { x: 3, y: 2 } });
 const round3 = (z: number): number => Math.round(z * 1000) / 1000;
 
@@ -36,6 +35,6 @@ describe("the lights in look's 3D scene", () => {
     ["floorLamp", "Standard", 0, 1.6],
     ["tripodLamp", "Tripod", 0, 1.55],
   ])("%s %s spans %s–%s", (kind, preset, bottom, top) => {
-    expect(zRange(ok(roomDoc(), place(kind, preset)))).toEqual([bottom, top]);
+    expect(zRange(withCommands(roomDoc(), place(kind, preset)))).toEqual([bottom, top]);
   });
 });

@@ -3,15 +3,13 @@ import { STYLE_3D, type Point3 } from "@fm/editor";
 import { clickAt, drawRectRoom } from "./support/canvas";
 import { pickOpeningKind } from "./support/opening-kind";
 import { distance, screenPixel } from "./support/pixels";
-import { screen3d } from "./support/probe3d";
+import { screen3d, panel, ROOM } from "./support/probe3d";
+import { canvasOf } from "./support/app-driver";
 
 // Doors and windows in 3D (openings3d): frames, leaves and glass in the panel's real pixels, placed through the editor's
 // own camera. drawRectRoom's 6 × 4 m room runs counter-clockwise, so its north wall runs from x 6 to x 0; a door clicked
 // at x 2.4 from the room's side opens south and hinges at x 2.0, the nearer end of the wall's far half.
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
-const panel = (page: Page) => page.getByTestId("view3d-panel");
-const ROOM = { min: { x: -0.1, y: -0.1 }, max: { x: 6.1, y: 4.1 }, top: 2.5 };
 const JOINERY = Object.values(STYLE_3D.joinery);
 
 /** How far the panel's pixel at world point `p` is from the nearest of `colours`. */
@@ -57,7 +55,7 @@ test("a sliding door's leaf is parked beside its doorway, which stays clear", as
 
 test("a window's pane shows in the 3D glass, inside a frame in joinery's white", async ({ page }) => {
   // A window large enough that the rail's top, room side of the pane (y 3.9 to 4.0), is over 3 px tall on screen: at
-  // the default window, in perspective, the far wall draws smaller and the 2 px strip is all outline (camera3d step 04).
+  // the default window, in perspective, the far wall draws smaller and the 2 px strip is all outline.
   await page.setViewportSize({ width: 1600, height: 1200 });
   await roomWith(page, "window", 4);
   await expectAt(page, { x: 4, y: 4, z: 1.5 }, [STYLE_3D.glass], "the pane");

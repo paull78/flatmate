@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Command, Document } from "@fm/domain";
-import type { Point } from "@fm/protocol";
-import { viewedLevel } from "../src/state";
+import type { Document } from "@fm/domain";
 import { hitTest } from "../src/tools/hit-test";
 import { handles } from "../src/view/handles";
 import { helperLabelAt } from "../src/view/helper";
@@ -9,14 +7,15 @@ import { zoneChips } from "../src/view/zone-chips";
 import { roomDoc, underlayDoc, wallBetween, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { viewedHeight } from "./scene-readers";
+import { placeAt } from "./kit";
 
-// Gate M2's gesture findings (levels.40): a gesture started at one level never finishes at another. Moving the view
+// Gestures across levels (levels.40): a gesture started at one level never finishes at another. Moving the view
 // (Page Up, the strip) cancels a drag, a box, a press, the Object tool's ghost and the duplicate's ghost; the strip is
 // ignored while a typed value is open, as Page Up already is.
 
 const LOFT = "loft/k0";
 const SOFA_ID = "sofa/p0";
-const place = (opId: string, kind: string, at: Point): Command => ({ type: "placeObject", deck: null, opId, state: "s0", object: { kind }, at });
 
 /**
  * The studio of select-at-level.test.ts: the 5.8 × 3.8 shell (roomDoc, ceiling 2.50) split at x = 2.5 by a 2.03
@@ -29,7 +28,7 @@ function studio(): Document {
     { type: "addWall", opId: "part", from: { at: { x: 2.5, y: 0 } }, to: { at: { x: 2.5, y: 4 } } },
     { type: "setWallTop", wallId: "part/w0", top: 2.03 },
     { type: "addDeck", opId: "loft", preset: "loft", at: { x: 2.5, y: 2.6 }, w: 2.4, d: 2.4 },
-    place("sofa", "sofa", { x: 4.6, y: 1 }),
+    placeAt("sofa", "sofa", { x: 4.6, y: 1 }),
     { type: "placeObject", deck: null, opId: "bed", state: "s0", object: { kind: "bed", size: { w: 0.9, d: 1.2 } }, at: { x: 3.15, y: 3.7 } },
     { type: "setObjectSize", objectId: "bed/o0", w: 0.9, d: { standard: 1.2 }, h: { standard: 0.3 } },
     { type: "movePlacement", placementId: "bed/p0", at: { x: 3.15, y: 3.7 }, rotation: 0, deck: LOFT },
@@ -38,7 +37,6 @@ function studio(): Document {
 
 const SOFA = { x: 4.6, y: 0.5 };
 const OVER_LOFT = { x: 1.8, y: 2 }; // left of the partition, on the loft's empty top
-const height = (shell: FakeShell): number | undefined => viewedLevel(shell.state)?.height;
 const pieces = (shell: FakeShell): string[] => Object.keys(shell.doc().placements).sort();
 const sent = (r: FakeRemote): number => r.submits().length;
 
@@ -51,7 +49,7 @@ describe("moving the view cancels a gesture started at the floor (levels.40)", (
     expect(shell.state.tool.state.kind).toBe("copying");
     const before = pieces(shell);
     shell.key("PageUp");
-    expect(height(shell)).toBe(2.15);
+    expect(viewedHeight(shell)).toBe(2.15);
     expect(shell.state.tool).toEqual({ name: "select", state: { kind: "idle" } });
     shell.click(OVER_LOFT);
     expect(pieces(shell)).toEqual(before);
@@ -71,7 +69,7 @@ describe("moving the view cancels a gesture started at the floor (levels.40)", (
     const joints = shell.doc().joints;
     shell.ui({ type: "setViewedLevel", deck: LOFT });
     expect(shell.state.viewedDeck).toBeNull(); // ignored: the field stays open at the floor
-    expect(height(shell)).toBe(0);
+    expect(viewedHeight(shell)).toBe(0);
     expect(shell.state.tool.state).toEqual(expect.objectContaining({ kind: "editingHelper", value: "4.5" }));
     shell.key("Escape");
     expect(shell.doc().joints).toBe(joints);
@@ -106,7 +104,7 @@ describe("moving the view cancels a gesture started at the floor (levels.40)", (
     shell.moveTo({ x: 4.6, y: 0.8 });
     expect(shell.state.tool.state.kind).toBe("moving");
     shell.key("PageUp");
-    expect(height(shell)).toBe(2.15);
+    expect(viewedHeight(shell)).toBe(2.15);
     expect(shell.state.tool).toEqual({ name: "select", state: { kind: "idle" } });
     shell.moveTo({ x: 4.6, y: 1.2 });
     shell.up({ x: 4.6, y: 1.2 });

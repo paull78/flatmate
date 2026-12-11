@@ -25,7 +25,7 @@ import { properties } from "../properties/view";
 import { hasUnderlay } from "../tools/scale-tool";
 import { SECTION_PROMPTS } from "../tools/section-tool";
 import { sizeFieldsView, sizePickerView } from "../tools/armed-size";
-import { ROOF_WINDOW_CHOICE, armedOpening } from "../armed-opening";
+import { BALCONY_ROOF_WINDOW_CHOICE, DORMER_CHOICE, ROOF_WINDOW_CHOICE, armedOpening, roofWindowChoice, type ArmedOpening } from "../armed-opening";
 import { TOOLS, toolEntry } from "../tools/tool-table";
 import { logoSection } from "../logo";
 import { underlaySection } from "../underlay";
@@ -51,11 +51,12 @@ const SHORTCUTS: ViewModel["shortcuts"] = [
 // The opening kinds in the order the domain's table gives them: the floating bar's choices and Properties' kind field.
 
 // The Deck tool's presets in the domain's table order: the floating bar's Platform | Loft (decks.06).
-/** The kinds, then the roof window in the Windows group, after the wall windows (roofwin.17). */
+/** The kinds, then the roof windows in the Windows group, after the wall windows (roofwin.17, balconywin AC-06). */
 const WITH_ROOF_WINDOW: readonly OpeningChoice[] = ((): OpeningChoice[] => {
-  const roof: OpeningChoice = { kind: ROOF_WINDOW_CHOICE, label: "Roof window", group: OPENING_GROUP_LABELS.windows };
-  const last = OPENING_CHOICES.map((c) => c.group).lastIndexOf(roof.group);
-  return [...OPENING_CHOICES.slice(0, last + 1), roof, ...OPENING_CHOICES.slice(last + 1)];
+  const group = OPENING_GROUP_LABELS.windows;
+  const roofs: OpeningChoice[] = [{ kind: ROOF_WINDOW_CHOICE, label: "Roof window", group }, { kind: BALCONY_ROOF_WINDOW_CHOICE, label: "Balcony roof window", group }, { kind: DORMER_CHOICE, label: "Dormer", group }];
+  const last = OPENING_CHOICES.map((c) => c.group).lastIndexOf(group);
+  return [...OPENING_CHOICES.slice(0, last + 1), ...roofs, ...OPENING_CHOICES.slice(last + 1)];
 })();
 const DECK_CHOICES: ViewModel["deckPresets"] = Object.keys(DECK_PRESETS).filter(isDeckPreset).map((preset) => ({ preset, label: DECK_PRESETS[preset].name }));
 
@@ -159,6 +160,12 @@ export function steppedValue(f: Field, direction: 1 | -1): string {
 /** The hint line's prompt and typed value; its chips are the stair's fixes (stairdraw.13). */
 type Line = Omit<ViewModel["commandBar"], "chips">;
 
+/** Where the armed choice goes (roofwin.17, dormers.10): over the roof, over a slope, or on a wall. */
+function openingPrompt(armed: ArmedOpening): string {
+  if (armed === DORMER_CHOICE) return "Click over a slope to place";
+  return roofWindowChoice(armed) !== null ? "Click over the roof to place" : "Click on a wall to place";
+}
+
 function commandLine(state: EditorState): Line {
   const tool = state.tool;
   switch (tool.name) {
@@ -187,7 +194,7 @@ function commandLine(state: EditorState): Line {
       if (tool.state.pressing?.corner && tool.state.ghost?.drawn) return { prompt: "Release to place · R to turn", value: "", unit: null }; // sizing.07
       return { prompt: stairHint(state, tool.state) ?? "Click inside a room to place, or drag to draw its footprint", value: "", unit: null };
     case "opening": // a roof window goes over the roof, not on a wall (roofwin.17)
-      return { prompt: armedOpening(state.document ? visibleDoc(state.document) : null, state.openingKind) === ROOF_WINDOW_CHOICE ? "Click over the roof to place" : "Click on a wall to place", value: "", unit: null };
+      return { prompt: openingPrompt(armedOpening(state.document ? visibleDoc(state.document) : null, state.openingKind)), value: "", unit: null };
     case "dimension":
       return { prompt: dimensionPrompt(tool.state), value: "", unit: null };
     case "column":

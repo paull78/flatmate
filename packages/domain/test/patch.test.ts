@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sameGuards } from "../src/model";
 import { applyPatch, changesTopology, diffPatch, entityValue, invertPatch } from "../src/patch";
-import { docOf } from "./helpers";
+import { docOf, wallRow } from "./helpers";
 
 const before = docOf({
   joints: [["A", 0, 0], ["B", 4, 0], ["C", 4, 3]],
@@ -27,7 +27,7 @@ describe("diffPatch", () => {
       { table: "joints", id: "B", value: { id: "B", x: 4, y: 0 } },
       { table: "joints", id: "C", value: { id: "C", x: 4, y: 3 } },
       { table: "joints", id: "D", value: null },
-      { table: "walls", id: "W2", value: { id: "W2", a: "B", b: "C", thickness: 0.2, top: "ceiling", base: "floor", column: false } },
+      { table: "walls", id: "W2", value: wallRow("W2", "B", "C") },
       { table: "zoneLabels", id: "L1", value: { id: "L1", at: { x: 1, y: 1 }, name: "Hall", finish: null } },
     ]);
     expect(p.dependencies).toEqual([{ table: "walls", id: "W1" }]);
@@ -56,7 +56,7 @@ describe("applyPatch and invertPatch", () => {
   });
 
   it("reads entity values by key", () => {
-    expect(entityValue(before, { table: "walls", id: "W2" })).toEqual({ id: "W2", a: "B", b: "C", thickness: 0.2, top: "ceiling", base: "floor", column: false });
+    expect(entityValue(before, { table: "walls", id: "W2" })).toEqual(wallRow("W2", "B", "C"));
     expect(entityValue(before, { table: "walls", id: "nope" })).toBeNull();
   });
 });
@@ -70,7 +70,7 @@ describe("changesTopology", () => {
   it("is true for created or deleted joints and walls, and changed endpoints", () => {
     expect(changesTopology(before, { puts: [{ table: "joints", entity: { id: "N", x: 9, y: 0 } }], deletes: [] })).toBe(true);
     expect(changesTopology(before, { puts: [], deletes: [{ table: "walls", id: "W2" }] })).toBe(true);
-    expect(changesTopology(before, { puts: [{ table: "walls", entity: { id: "W2", a: "B", b: "A", thickness: 0.2, top: "ceiling", base: "floor", column: false } }], deletes: [] })).toBe(true);
+    expect(changesTopology(before, { puts: [{ table: "walls", entity: wallRow("W2", "B", "A") }], deletes: [] })).toBe(true);
   });
 });
 

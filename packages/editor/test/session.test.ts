@@ -281,7 +281,7 @@ describe("session: an open shared drawing", () => {
     expect(r.shell.effectsOf("workspace").at(-2)?.op.type).toBe("close");
   });
 
-  it("Cmd+Z on a paused wall chain waits for the segment and keeps the chain (carried over from phase 3)", () => {
+  it("Cmd+Z on a paused wall chain waits for the segment and keeps the chain", () => {
     const r = FakeRemote.open();
     r.shell.key("w");
     r.shell.click({ x: 0, y: 0 });

@@ -35,11 +35,11 @@ const NO_HEIGHT_MAP_READ = {
 };
 
 // The domain alone reads the deck rows (decks.16) and the roof windows' (roofwin.15): everything else goes through
-// deckViews / deckView and roofWindowViews / roofWindowView. Narrowed to a document's table, so a picture's or a
+// deckViews / deckView, roofWindowViews / roofWindowView and dormerViews / dormerView. Narrowed to a document's table, so a picture's or a
 // count's `decks` field passes.
 const NO_DECK_TABLE = {
-  selector: "MemberExpression[property.name=/^(decks|deckHoles|roofWindows)$/]:matches([object.name=/^(doc|document)$/], [object.property.name=/^(doc|document)$/])",
-  message: "Read decks, their holes and roof windows through deckViews / deckView and roofWindowViews / roofWindowView in @fm/domain (decks.16, stairwell.15, roofwin.15).",
+  selector: "MemberExpression[property.name=/^(decks|deckHoles|roofWindows|dormers)$/]:matches([object.name=/^(doc|document)$/], [object.property.name=/^(doc|document)$/])",
+  message: "Read decks, their holes and roof windows through deckViews / deckView , roofWindowViews / roofWindowView and dormerViews / dormerView in @fm/domain (decks.16, stairwell.15, roofwin.15, dormers.05).",
 };
 
 // The domain alone reads the sheet rows (sheetset.02): no rows means the automatic list, which only sheetsOf knows.
@@ -61,6 +61,12 @@ const NO_CUT_HEIGHT = {
 const NO_OPENING_HEIGHTS = {
   selector: "Identifier[name=/^(DOOR_HEAD|WINDOW_SILL|WINDOW_HEAD)$/]",
   message: "Opening heights live in @fm/domain's queries/vertical.ts: read them through openingRange or defaultOpeningHeights (levels.05, sills.01).",
+};
+
+// The roof's parts have one owner (attic.20): the editor reads the planes through roofParts, never roofPlanes.
+const NO_ROOF_PLANES = {
+  selector: "CallExpression[callee.name='roofPlanes']",
+  message: "Read the roof's planes through roofParts in @fm/domain: one owner of the parts (attic.20).",
 };
 
 export default [
@@ -101,8 +107,9 @@ export default [
   },
   {
     // A module that outgrows this is collecting concerns (arch-review R-12 split queries/layout.ts; the editor since
-    // tidy C2 split view/scene.ts and tools/drag.ts).
-    files: ["packages/{domain,editor,render}/src/**/*.ts"],
+    // tidy C2 split view/scene.ts and tools/drag.ts; the MCP package joined it in toolsreview.08, splitting server.ts,
+    // schemas.ts, drawing.ts, object-tools.ts and shell-tools.ts).
+    files: ["packages/{domain,editor,render,mcp}/src/**/*.ts"],
     rules: { "max-lines": ["error", { max: 250, skipBlankLines: true, skipComments: true }] },
   },
   {
@@ -124,10 +131,10 @@ export default [
   },
   {
     // Refusals are data: the editor builds texts from violations and commands, never by parsing a message (arch-review R-09);
-    // the cut comes from the plan view or the viewed level, never cutHeight (levels.16).
+    // the cut comes from the plan view or the viewed level, never cutHeight (levels.16); the roof's planes from its parts (attic.20).
     files: ["packages/editor/src/**/*.ts"],
     rules: {
-      "no-restricted-syntax": ["error", NO_KIND_CONFIGS, NO_KIND_LITERALS, NO_MESSAGE_PARSING, NO_CEILING_ROW, NO_HEIGHT_MAP_READ, NO_DECK_TABLE, NO_SHEET_TABLE, NO_OPENING_HEIGHTS, NO_CUT_HEIGHT],
+      "no-restricted-syntax": ["error", NO_KIND_CONFIGS, NO_KIND_LITERALS, NO_MESSAGE_PARSING, NO_CEILING_ROW, NO_HEIGHT_MAP_READ, NO_DECK_TABLE, NO_SHEET_TABLE, NO_OPENING_HEIGHTS, NO_CUT_HEIGHT, NO_ROOF_PLANES],
     },
   },
   {

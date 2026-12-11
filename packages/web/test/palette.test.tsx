@@ -73,7 +73,7 @@ describe("Palette: the cards (library.04, .12)", () => {
     expect(cards(groups(shell.view(), "Sit and eat")).filter((p) => p["aria-pressed"] === true).map(cardKey)).toEqual(["seatedDining/4 seats"]);
   });
 
-  it("no preset card is pressed while a typed size makes the list read Custom (sizing step 02)", () => {
+  it("no preset card is pressed while a typed size makes the list read Custom", () => {
     const shell = FakeShell.local();
     const pressed = () => cards(groups(shell.view(), "Sit and eat")).filter((p) => p["aria-pressed"] === true).map(cardKey);
     shell.ui({ type: "pickKind", kind: "sofa" });

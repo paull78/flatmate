@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { execute, validateDocument, type Command, type Document } from "@fm/domain";
 import { unwrap, type Point } from "@fm/protocol";
 import { REST_TIMER } from "../src/plate";
-import type { ObjectGhost } from "../src/tools/types";
 import { clearRoomDoc, roomDoc } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { ghost } from "./scene-readers";
 
-// The red ghost's plate says what to do (sizing step 08; spec "Finding the drag", sizing.09, .15, .21 a): a second line,
+// The red ghost's plate says what to do (spec "Finding the drag", sizing.09, .15, .21 a): a second line,
 // "Drag to draw it to size" for a plan reason, "Type a lower height" for a height reason on a kind with a Height field.
 // roomDoc is 6 × 4 (inner faces x 0.1–5.9, y 0.1–3.9); the narrow room is 1.20 × 2.60 (inner x 0.1–1.3, y 0.1–2.7).
 
@@ -28,7 +28,6 @@ function withChecked(doc: Document, ...cmds: Command[]): Document {
 const hollowOver = (underside: number): Command => ({ type: "addDeck", opId: "loft", preset: "loft", at: { x: 1.6, y: 2 }, w: 3, d: 3.8, top: underside + 0.12, solid: false });
 const place = (opId: string, kind: string, at: Point): Command => ({ type: "placeObject", opId, state: "s0", object: { kind }, at, rotation: 0, deck: null });
 
-const ghost = (shell: FakeShell): ObjectGhost | null => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
 const texts = (shell: FakeShell): string[] => (shell.scene().layers.find((l) => l.name === "presence")?.primitives ?? []).flatMap((p) => (p.kind === "text" ? [p.text] : []));
 
 /** Arms `kind` (or a set), moves to `at`, checks the ghost is red, and rests. */
@@ -41,7 +40,7 @@ function restOver(doc: Document, kind: string, at: Point, set = false): FakeShel
   return shell;
 }
 
-describe("the advice line (sizing step 08)", () => {
+describe("the advice line", () => {
   it("AC-09: a bed in a 1.20 m room: the reason and `Drag to draw it to size`; a set there: the reason only", () => {
     const bed = restOver(clearRoomDoc(1.2, 2.6, "nb"), "bed", { x: 0.7, y: 1.4 });
     expect(bed.state.plate?.advice).toBe(DRAW);

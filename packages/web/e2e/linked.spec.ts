@@ -3,11 +3,11 @@ import { COLORS } from "@fm/editor";
 import { clickAt, dragFromTo, drawRectRoom, moveTo } from "./support/canvas";
 import { distance, expectPixel, pixelAt } from "./support/pixels";
 import { pickCard } from "./support/palette";
+import { canvasOf } from "./support/app-driver";
 
 // Layouts linked by default (review.05, .07, AC-01, AC-06): a chair placed by Day is there at Night; switched off at
 // Night and moved, it moves at Night only.
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 const AWAY = { x: 7, y: -1 };
 
 async function nameLayout(page: Page, name: string): Promise<void> {

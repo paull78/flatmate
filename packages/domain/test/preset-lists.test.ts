@@ -123,14 +123,6 @@ describe("the spec's preset lists (AC-06)", () => {
       expect(new Set(kind.presets.map((p) => p.id)).size, kind.id).toBe(kind.presets.length);
     }
   });
-
-  it("every kind with presets has its default size among them; the new kinds' defaults are the spec's", () => {
-    for (const kind of OBJECT_KINDS.filter((k) => k.presets.length > 0)) {
-      expect(presetOf({ kind: kind.id, ...(defaultSize(kind.id) ?? { w: {}, d: {} }) }), kind.id).not.toBeNull();
-    }
-    const defaultOf = (kind: string) => presetOf({ kind, ...(defaultSize(kind) ?? { w: {}, d: {} }) })?.id;
-    expect(["coffeeTable", "hobUnit", "fridge", "shelf", "toilet"].map(defaultOf)).toEqual(["100 × 50", "4 burners", "Tall", "Standard", "Wall-hung"]);
-  });
 });
 
 describe("presetOf with heights and elevations (catalog.47)", () => {

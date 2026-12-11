@@ -1,18 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, execute, outsideDoors, rectangleRoom, type Command, type Document } from "../src";
+import { outsideDoors, rectangleRoom, type Command, type Document } from "../src";
+import { build } from "./helpers";
 
 // The doors that open to the outside (trailer.06, .15; AC-05): a door-type opening on a floor wall with no room on one
 // side, its span on that side's face and the normal pointing out. The editor draws steps from these.
 
-const build = (...cmds: Command[]): Document => {
-  let doc = emptyDocument();
-  for (const c of cmds) {
-    const r = execute(doc, c);
-    if (!r.ok) throw new Error(`${c.type}: ${r.error.message}`);
-    doc = r.value.doc;
-  }
-  return doc;
-};
 /** A 7 × 2.5 room of 0.20 m walls on centrelines; c-1/w0 runs along y = 0 from x 0 to 7, the room above it. */
 const room = (...more: Command[]): Document => build(...rectangleRoom({ x: 0, y: 0 }, 7, 2.5, "c"), ...more);
 const door = (kind: "swing" | "window" | "curtain" | "passage" | "slidingGlass", wall = "c-1/w0", offset = 3): Command => ({ type: "addOpening", opId: "d", wall, kind, offset, ...(kind === "slidingGlass" ? {} : { width: 0.8 }) });

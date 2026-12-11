@@ -4,11 +4,11 @@ import { clickAt, drawSampleRoom, drawRectRoom, moveTo, type WorldPoint } from "
 import { distance, expectPixel, pixelAt } from "./support/pixels";
 import { showGroup } from "./support/palette";
 import { SERVER } from "./support/server";
+import { canvasOf } from "./support/app-driver";
 
 // Floor finishes in the browser (finishes.08, .09, .19; AC-07, AC-11): a Floors tile arms the Zone tool's Floor mode,
 // a click lays the motif in the room, Esc disarms the tile, and the Finishes switch is this viewer's only.
 
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 const AWAY = { x: 8, y: -1 }; // outside the room: no hover tint, and the presence cursor stays off the probes
 const ROOM_CLICK = { x: 4.5, y: 3.1 }; // where the Floor click lands, and so the new label's tag: far from the probe
 // Near the 6 × 4 room's centre, off the 0.2 m grid and off every plank joint at the defaults (rows every 0.20 m; row

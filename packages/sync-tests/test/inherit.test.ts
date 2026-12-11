@@ -1,22 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { motifDefaults, outsideOf, roomWallsOf, sidesOf, type Document } from "@fm/domain";
-import { Net, sharedRoom } from "./net";
+import { motifDefaults, outsideOf, roomWallsOf, sidesOf } from "@fm/domain";
+import { Net, sharedRoom, sage, bottomWall } from "./net";
 
-// Inherited wall finishes through the real server (inherit step 01, AC-11): a room's walls default on its label, the
+// Inherited wall finishes through the real server (AC-11): a room's walls default on its label, the
 // house's outside default on the ceiling row and a custom side on its wall each travel as one edit, never conflicting
 // with each other, and the server accepts every row (inherit.01, .07).
 
 const CONFLICT = "Someone else changed this first";
-const sage = { ...motifDefaults("plain"), colour: "#a8b59a" };
 const navy = { ...motifDefaults("plain"), colour: "#2f3e57" };
 const subway = motifDefaults("subwayTiles");
 const planks = motifDefaults("widePlanks");
-
-const bottomWall = (doc: Document): string => {
-  const id = Object.values(doc.walls).find((w) => doc.joints[w.a]?.y === 0 && doc.joints[w.b]?.y === 0)?.id;
-  if (!id) throw new Error("no bottom wall");
-  return id;
-};
 
 describe("inherited wall finishes with two editors (AC-11)", () => {
   it("a room's default, the outside default and a custom side all reach the other editor", async () => {

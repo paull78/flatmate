@@ -41,7 +41,9 @@ function duplicateOnce(doc: Document, cmd: CommandOf<"duplicatePlacements">, lin
     const rotation = normaliseRotation(c.rotation);
     if (rotation === null) return err(domainError("invalidInput", "Invalid rotation"));
     const sized: LayoutObject = { id: `${cmd.opId}/o${i}`, kind: object.kind, name: object.name, w: { ...object.w }, d: { ...object.d }, h: { ...object.h }, z: { ...object.z }, ...(object.arms ? { arms: { ...object.arms } } : {}) };
-    const optioned: LayoutObject = object.options ? { ...sized, options: { ...object.options } } : sized; // library.10
+    const tinted: LayoutObject = object.colour === undefined ? sized : { ...sized, colour: object.colour }; // colours.05
+    const coloured: LayoutObject = object.belowGuard === undefined ? tinted : { ...tinted, belowGuard: { ...object.belowGuard } }; // atticstair.03
+    const optioned: LayoutObject = object.options ? { ...coloured, options: { ...object.options } } : coloured; // library.10
     const targeted: LayoutObject = object.riser === undefined ? optioned : { ...optioned, riser: object.riser }; // riser.11
     const railed: LayoutObject = object.handrail === undefined ? targeted : { ...targeted, handrail: object.handrail }; // guards.28
     const base: LayoutObject = object.handrails === undefined ? railed : { ...railed, handrails: { ...object.handrails } }; // edges.06

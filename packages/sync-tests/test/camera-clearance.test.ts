@@ -4,7 +4,7 @@ import { camera3d, frameSphere, lowestTilt, lookScene3d, maxZoom, type Point3 } 
 import { unwrap } from "@fm/protocol";
 import { createInMemoryRepository, SAMPLES, seedProject } from "@fm/server";
 
-// The inner stop clears the real faces (camera3d.09, .18, step 08, AC-03): on every sample house, with no surroundings
+// The inner stop clears the real faces (camera3d.09, .18, AC-03): on every sample house, with no surroundings
 // and each of the four, Roof off and on, every drawn point lies at least 0.30 m in front of the eye at the closest zoom,
 // over yaws every 15°, tilts from the lowest to 90° and pivots at the box's corners, edge middles and centre. And the
 // frame's sphere, which the stop is built on, holds every drawn point. The samples come from the server's seed scripts,

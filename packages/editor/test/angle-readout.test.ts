@@ -5,7 +5,7 @@ import { roomDoc, wallBetween } from "./builders";
 import { FakeShell } from "./fake-shell";
 import { kinkedHouseDoc } from "./fixtures/kinked-house";
 
-// Step 21 (straight.11): a wall off both axes by more than 0 and at most 1° shows its angle in Properties, read-only.
+// straight.11: a wall off both axes by more than 0 and at most 1° shows its angle in Properties, read-only.
 
 const angleOf = (fields: ReturnType<typeof wallFields>) => ("fields" in fields ? fields.fields.find((f) => f.id === "angle") : undefined);
 

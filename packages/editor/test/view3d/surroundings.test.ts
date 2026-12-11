@@ -85,7 +85,7 @@ describe("the ground's fade (surroundings.03)", () => {
   });
 });
 
-describe("Interior's plate: the shell's box grown with round corners (step 06)", () => {
+describe("Interior's plate: the shell's box grown with round corners", () => {
   it("the plate covers the shell's bounding box and has rounded corners", () => {
     const row = SURROUNDINGS.interior;
     for (const shell of houses) {
@@ -190,7 +190,7 @@ describe("Interior's plate: the shell's box grown with round corners (step 06)",
   });
 });
 
-describe("Grid's plate: round, with 1 m lines that fade with it and stop at the shell's box (step 07, surroundings.16)", () => {
+describe("Grid's plate: round, with 1 m lines that fade with it and stop at the shell's box (surroundings.16)", () => {
   const bytes = (hex: string): number[] => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
   const at = (l: Line3d, t: number): { x: number; y: number } => ({ x: l.a.x + (l.b.x - l.a.x) * t, y: l.a.y + (l.b.y - l.a.y) * t });
 
@@ -312,7 +312,7 @@ describe("the ground in the frame (surroundings.13, .14, AC-02)", () => {
   });
 });
 
-describe("On wheels' ground: the grass 0.75 m down, the house where it is (step 09, surroundings.12, .14, AC-02, AC-03, AC-08)", () => {
+describe("On wheels' ground: the grass 0.75 m down, the house where it is (surroundings.12, .14, AC-02, AC-03, AC-08)", () => {
   const set = (doc: Document, value: string): Document => withCommands(doc, { type: "setProjectField", key: "surroundings", value });
   /** The studio, a long narrow house and a small tall one: walls 0.20 m thick round 7 × 0.5 m and 1 × 1 m under 2.50. */
   const wheeled: Bounds3[] = [
@@ -400,7 +400,7 @@ describe("On wheels' ground: the grass 0.75 m down, the house where it is (step 
   });
 });
 
-describe("the trailer under a house on wheels (step 10, surroundings.08, .16, AC-08)", () => {
+describe("the trailer under a house on wheels (surroundings.08, .16, AC-08)", () => {
   const set = (doc: Document, value: string): Document => withCommands(doc, { type: "setProjectField", key: "surroundings", value });
   /** The same house turned a quarter: its long side along y. */
   const deep = (b: Bounds3): Bounds3 => ({ min: { x: b.min.y, y: b.min.x }, max: { x: b.max.y, y: b.max.x }, top: b.top });
@@ -653,7 +653,7 @@ describe("the trailer under a house on wheels (step 10, surroundings.08, .16, AC
     }
   });
 
-  describe("the drawbar and its jack (step 11, surroundings.16, AC-08)", () => {
+  describe("the drawbar and its jack (surroundings.16, AC-08)", () => {
     const longThin: Bounds3 = { min: { x: 0, y: 0 }, max: { x: 7, y: 0.5 }, top: 2.5 }; // a 7 × 0.5 m house
     /** The drawbar's length past the deck's end, along the long axis `u`. */
     const barLength = (shell: Bounds3, u: "x" | "y"): number => range(parts(trailerOf(shell)).get("trailer/drawbar") ?? [], u)[1] - shell.max[u];

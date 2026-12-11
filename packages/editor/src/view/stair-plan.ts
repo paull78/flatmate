@@ -1,5 +1,6 @@
-import { deckViews, flightHandrails, hasOption, reachesLevel, spiralRails, stairBase, stairGeometry, stairRuleOf, type Document, type Handrail, type Placement, type Range, type StairGeometry, type StairRule } from "@fm/domain";
+import { deckViews, flightHandrails, fromBelowOf, hasOption, reachesLevel, spiralRails, stairBase, stairGeometry, stairRuleOf, type Document, type Handrail, type Placement, type Range, type StairGeometry, type StairRule } from "@fm/domain";
 import { assertNever } from "@fm/protocol";
+import { BREAK_SLANT, breakLine } from "./break-line";
 import { clipAllOutside } from "./clip";
 import { placeSymbol } from "./furniture";
 import { railStroke, spiralParts, spiralRailLines } from "./spiral-plan";
@@ -17,9 +18,6 @@ import { stairLines, type StairLines } from "./stair-lines";
 const DOT_INSET = 0.09; // m: the dot on the first tread's nosing, just inside the front edge
 const ARROW = 0.13; // m: the arrowhead's length along the run
 const ARROW_HALF = 0.42; // its half width, as a share of its length
-const BREAK_SLANT = 0.07; // m: the break line leans this much either way along the run
-const BREAK_OVER = 0.08; // m: and reaches this far past the sides
-const BREAK_ZIG = 0.07; // m: the zigzag in its middle
 const LABEL_GAP = 0.18; // m: the label's centre beside the flight, off its long side
 
 type P = { x: number; y: number };
@@ -47,6 +45,14 @@ export function stairPlan(doc: Document, p: Placement, view: PlanView, range: Ra
   const placed = placeSymbol([...parts(rule, w, d, g, kc, view.cut - base, color, fill, style, flightHandrails(doc).get(object.id) ?? [], left, hooks), ...rails, text], p.at, p.rotation);
   // From above, what runs on under the level's slab doesn't show (riser.05); from below, the break line says it all.
   return fromTop ? clipAllOutside(placed, deckViews(doc).filter((deck) => view.level.deckIds.includes(deck.id)).flatMap((deck) => deck.cells)) : placed;
+}
+
+/** A stair from below's "DN" (atticstair.04): beside it, read along its run, where a stair writes "UP". */
+export function stairBelowLabel(doc: Document, p: Placement, style: PlanStyle): Primitive[] {
+  const object = doc.objects[p.object];
+  const [w, d] = [object?.w[p.config], object?.d[p.config]];
+  if (!object || fromBelowOf(object.kind) === null || w === undefined || d === undefined) return [];
+  return placeSymbol([{ kind: "text", text: "DN", ...labelPlace(w, d, p.rotation), size: style.stairLabel, color: style.tag.text, align: "center", font: style.font }], p.at, p.rotation);
 }
 
 /**
@@ -178,9 +184,3 @@ function railLines(rails: readonly Handrail[], d: number, solidTo: number, color
   });
 }
 
-/** The break line across the flight at `yb`: leaning along the run, past both sides, with a zigzag in the middle. */
-function breakLine(w: number, yb: number, seg: (a: P, b: P) => Primitive): Primitive[] {
-  const at = (t: number, zig = 0): P => ({ x: -w / 2 - BREAK_OVER + t * (w + 2 * BREAK_OVER), y: yb - BREAK_SLANT + t * 2 * BREAK_SLANT + zig });
-  const points = [at(0), at(0.42), at(0.47, BREAK_ZIG), at(0.53, -BREAK_ZIG), at(0.58), at(1)];
-  return points.slice(1).map((b, i) => seg(points[i] ?? b, b));
-}

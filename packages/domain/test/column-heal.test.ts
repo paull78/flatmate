@@ -1,26 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
-import type { DomainError } from "../src/errors";
 import type { Document } from "../src/model";
-import { faceAt, zones } from "../src/queries/zones";
 import { validateDocument } from "../src/validate";
-import { docOf, rectDoc, withOpening } from "./helpers";
+import { docOf, rectDoc, withOpening, run, refused, areaAt, wallRow } from "./helpers";
 
 // Deleting a column in a wall's line heals the wall (pillars.13, .25; AC-15): the halves merge when thickness, top and
 // base match, else a segment like the thinner half joins them; openings keep their place in the world.
 
 type P = { x: number; y: number };
-const run = (doc: Document, cmd: Command): Document => {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-};
-const refused = (doc: Document, cmd: Command): DomainError => {
-  const r = execute(doc, cmd);
-  if (r.ok) throw new Error("expected a refusal");
-  return r.error;
-};
 const del = (...ids: string[]): Command => ({ type: "deleteEntities", ids: ids.map((id) => ({ table: "walls", id })) });
 /** An opening's two ends in the world, sorted by x then y (the same physical opening whichever way its wall runs). */
 function span(doc: Document, id: string): [P, P] {
@@ -38,12 +25,6 @@ function sameSpan(before: Document, after: Document, id: string): void {
   const [[p0, q0], [p1, q1]] = [span(before, id), span(after, id)];
   expect(Math.hypot(p0.x - p1.x, p0.y - p1.y)).toBeLessThan(1e-9);
   expect(Math.hypot(q0.x - q1.x, q0.y - q1.y)).toBeLessThan(1e-9);
-}
-function areaAt(doc: Document, x: number, y: number): number {
-  const key = faceAt(doc, { x, y })?.key;
-  const z = zones(doc).find((r) => r.face.key === key);
-  if (!z || z.area === null) throw new Error(`no room with an area at (${x}, ${y})`);
-  return z.area;
 }
 
 /** A 6 × 4 m room of 0.20 walls W1..W4 (W1 along y = 0 from J1 (0, 0) to J2 (6, 0)). */
@@ -121,7 +102,7 @@ describe("deleting a column between halves that differ", () => {
     const before = withOpening(split(["J1", "Ka"], ["Kb", "J2"], [0.2, 0.1], 0.2), { id: "D", wall: "W1b", offset: 1 });
     expect(validateDocument(before).ok).toBe(true);
     const doc = run(before, del("K"));
-    expect(doc.walls.K).toEqual({ id: "K", a: "Ka", b: "Kb", thickness: 0.1, top: "ceiling", base: "floor", column: false });
+    expect(doc.walls.K).toEqual(wallRow("K", "Ka", "Kb", 0.1));
     expect(doc.walls.W1a).toEqual(before.walls.W1a);
     expect(doc.walls.W1b).toEqual(before.walls.W1b);
     expect(doc.joints).toEqual(before.joints);

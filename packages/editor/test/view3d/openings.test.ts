@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { execute, unwrap, type Command, type Document } from "@fm/domain";
+import { execute, type Document } from "@fm/domain";
 import type { Face3d } from "../../src/view3d/faces";
 import { view3dItems } from "../../src/view3d/items";
 import { STYLE_3D } from "../../src/view3d/style";
 import type { Point3, WallItem } from "../../src/view3d/types";
 import { wallFaces } from "../../src/view3d/wall-faces";
-import { roomDoc } from "../builders";
+import { roomDoc, withCommands } from "../builders";
 import { turnAngles, visible } from "./visible";
+import { near } from "../numbers";
+import { withHeads, northWall, northItem } from "./kit";
 
 /** `doc` with every opening's head at `head`: a head no longer follows a lowered wall, it's stored (sills.01, .02). */
-const withHeads = (doc: Document, head: number): Document => ({ ...doc, openings: Object.fromEntries(Object.entries(doc.openings).map(([id, o]) => [id, { ...o, head }])) });
 
 // Doors and windows in the 3D view (heights.69, AC-21): fixed view-only heights; the wall stays one solid whose long
 // faces get a notch per door and a hole per window, with the jambs, the sill and the threshold inside. What stands in
@@ -17,15 +18,7 @@ const withHeads = (doc: Document, head: number): Document => ({ ...doc, openings
 
 const faces3d = (item: WallItem): Face3d[] => wallFaces(`wall/${item.wall}`, item, STYLE_3D);
 
-const ok = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
-const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 const has = (ring: readonly Point3[], p: Point3) => ring.some((q) => near(q.x, p.x) && near(q.y, p.y) && near(q.z, p.z));
-
-function northWall(doc: Document): string {
-  const id = Object.values(doc.walls).find((w) => doc.joints[w.a]?.y === 4 && doc.joints[w.b]?.y === 4)?.id;
-  if (id === undefined) throw new Error("no north wall");
-  return id;
-}
 
 /** The 6 × 4 room with a door at x 2.0–2.8 and a window at x 3.5–4.5 on its north wall (y = 4, faces at 3.9 and 4.1). */
 function studio(): Document {
@@ -33,14 +26,8 @@ function studio(): Document {
   const wall = doc.walls[northWall(doc)];
   const ax = wall ? (doc.joints[wall.a]?.x ?? 0) : 0;
   const offset = (x0: number, x1: number) => (ax === 0 ? x0 : ax - x1);
-  return ok(doc, { type: "addOpening", opId: "door", wall: northWall(doc), kind: "swing", offset: offset(2, 2.8), width: 0.8 },
+  return withCommands(doc, { type: "addOpening", opId: "door", wall: northWall(doc), kind: "swing", offset: offset(2, 2.8), width: 0.8 },
     { type: "addOpening", opId: "win", wall: northWall(doc), kind: "window", offset: offset(3.5, 4.5), width: 1 });
-}
-
-function northItem(doc: Document): WallItem {
-  const item = view3dItems(doc, "s0", null, new Set(), false).find((i): i is WallItem => i.item === "wall" && i.wall === northWall(doc));
-  if (!item) throw new Error("no north wall item");
-  return item;
 }
 
 const facesAt = (turn: number, doc = studio()): Face3d[] => visible(faces3d(northItem(doc)), turnAngles(turn));
@@ -64,7 +51,7 @@ describe("openings in the 3D view", () => {
   });
 
   it("a door in a 2.03 m half wall has its head at 1.93, 0.10 under the top, and so has the window (decks.17)", () => {
-    const low = ok(withHeads(studio(), 1.93), { type: "setWallTop", wallId: northWall(studio()), top: 2.03 });
+    const low = withCommands(withHeads(studio(), 1.93), { type: "setWallTop", wallId: northWall(studio()), top: 2.03 });
     const item = northItem(low);
     expect([item.top, item.full, item.openings.map((o) => [o.bottom, o.top]).sort((p, q) => (p[0] ?? 0) - (q[0] ?? 0))]).toEqual([2.03, false, [[0, 1.93], [0.9, 1.93]]]);
     const inner = facesAt(0, low).find((f) => flatAt(f, "y", 3.9));
@@ -110,14 +97,14 @@ describe("openings in the 3D view", () => {
 
 /** A free-standing wall inside the room, from `a` to `b`, with the given openings (offsets from `a`). */
 function freeWall(a: { x: number; y: number }, b: { x: number; y: number }, ...openings: [string, number, number][]): Document {
-  let doc = ok(roomDoc(), { type: "addWall", opId: "free", from: { at: a }, to: { at: b } });
+  let doc = withCommands(roomDoc(), { type: "addWall", opId: "free", from: { at: a }, to: { at: b } });
   openings.forEach(([kind, offset, width], n) => {
-    doc = ok(doc, { type: "addOpening", opId: `f${n}`, wall: "free/w0", kind: kind === "window" ? "window" : "swing", offset, width });
+    doc = withCommands(doc, { type: "addOpening", opId: `f${n}`, wall: "free/w0", kind: kind === "window" ? "window" : "swing", offset, width });
   });
   return doc;
 }
 const wallItem = (doc: Document, wall: string): WallItem => {
-  const item = view3dItems(doc, "s0", null, new Set(), false).find((i): i is WallItem => i.item === "wall" && i.wall === wall);
+  const item = view3dItems(doc, "s0").find((i): i is WallItem => i.item === "wall" && i.wall === wall);
   if (!item) throw new Error(`no wall ${wall}`);
   return item;
 };
@@ -162,7 +149,7 @@ describe("openings in the 3D view: the hard cases", () => {
     const wall = doc.walls[northWall(doc)];
     const ax = wall ? (doc.joints[wall.a]?.x ?? 0) : 0;
     const offset = (x0: number, x1: number) => (ax === 0 ? x0 : ax - x1);
-    const both = ok(doc, { type: "addOpening", opId: "door", wall: northWall(doc), kind: "swing", offset: offset(2, 2.8), width: 0.8 },
+    const both = withCommands(doc, { type: "addOpening", opId: "door", wall: northWall(doc), kind: "swing", offset: offset(2, 2.8), width: 0.8 },
       { type: "addOpening", opId: "win", wall: northWall(doc), kind: "window", offset: offset(2.8, 3.8), width: 1 });
     let seenBetween = 0;
     for (const turn of TURNS) {
@@ -184,7 +171,7 @@ describe("openings in the 3D view: the hard cases", () => {
     const east = Object.values(doc.walls).find((w) => doc.joints[w.a]?.x === 6 && doc.joints[w.b]?.x === 6);
     if (!east) throw new Error("no east wall");
     const offset = doc.joints[east.a]?.y === 0 ? 0 : 4 - 0.8;
-    const withDoor = ok(doc, { type: "addOpening", opId: "d", wall: east.id, kind: "swing", offset, width: 0.8 });
+    const withDoor = withCommands(doc, { type: "addOpening", opId: "d", wall: east.id, kind: "swing", offset, width: 0.8 });
     let turnsShowingRoom = 0;
     for (const turn of TURNS) {
       const fs = visible(faces3d(wallItem(withDoor, east.id)), turnAngles(turn));
@@ -226,7 +213,7 @@ describe("openings in the 3D view: the hard cases", () => {
   });
 
   it("a thicker wall: its openings take the wall's thickness", () => {
-    const doc = ok(studio(), { type: "setWallThickness", wallId: northWall(studio()), thickness: 0.3 });
+    const doc = withCommands(studio(), { type: "setWallThickness", wallId: northWall(studio()), thickness: 0.3 });
     expect(northItem(doc).openings.length).toBeGreaterThan(0);
     expect(northItem(doc).openings.every((o) => o.thickness === 0.3)).toBe(true);
     const threshold = facesAt(0, doc).filter((f) => f.color === STYLE_3D.floor);
@@ -280,9 +267,9 @@ describe("openings in the 3D view: the hard cases", () => {
 
 describe("a door's threshold in 3D takes its span's floor (thresholds.01, AC-06)", () => {
   // The studio's room labelled in planks: the north door is an entrance, so its span shows the room's planks.
-  const planks = (): Document => ok(studio(), { type: "labelZone", id: "R", at: { x: 1, y: 1 }, name: "Room", finish: { motif: "planks", colour: "#c8a27a", strength: 45, size: 0.2, angle: 90 } });
+  const planks = (): Document => withCommands(studio(), { type: "labelZone", id: "R", at: { x: 1, y: 1 }, name: "Room", finish: { motif: "planks", colour: "#c8a27a", strength: 45, size: 0.2, angle: 90 } });
   const itemWith = (doc: Document, finishes: boolean): WallItem => {
-    const item = view3dItems(doc, "s0", null, new Set(), finishes).find((i): i is WallItem => i.item === "wall" && i.wall === northWall(doc));
+    const item = view3dItems(doc, "s0", { finishes }).find((i): i is WallItem => i.item === "wall" && i.wall === northWall(doc));
     if (!item) throw new Error("no north wall item");
     return item;
   };

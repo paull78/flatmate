@@ -1,22 +1,17 @@
 import { describe, expect, it } from "vitest";
-import type { Command, Document, EntityRef } from "@fm/domain";
+import type { Command } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import type { EditorState } from "../src/state";
 import { idleTool } from "../src/tools/types";
 import { handles } from "../src/view/handles";
-import { jointAt, localState, roomDoc, sofaBed200, wallBetween, withCommands } from "./builders";
-import { FakeHost } from "./fake-shell";
+import { jointAt, roomDoc, sofaBed200, wallBetween, withCommands } from "./builders";
+import { nearPoint } from "./numbers";
+import { piece, selecting } from "./kit";
 
-const near = (x: number, y: number) => ({ x: expect.closeTo(x, 9), y: expect.closeTo(y, 9) });
 const at = (p: Point | undefined) => (p ? { x: +p.x.toFixed(9), y: +p.y.toFixed(9) } : null);
 
 /** The Select tool, idle, at `zoom` with `selection` on `doc`. */
-function selecting(doc: Document, selection: EntityRef[], zoom = 80): EditorState {
-  const s = localState(new FakeHost(), doc);
-  return { ...s, selection, camera: { ...s.camera, zoom } };
-}
 
-const piece = (id: string): EntityRef => ({ table: "placements", id });
 const sofa: Command = { type: "placeObject", linked: false, deck: null, opId: "sofa", state: "s0", object: { kind: "sofaBed" }, at: { x: 2, y: 3 } };
 const chair: Command = { type: "placeObject", linked: false, deck: null, opId: "chair", state: "s0", object: { kind: "chair" }, at: { x: 3, y: 2.25 } };
 
@@ -54,16 +49,16 @@ describe("handles", () => {
   it("one selected placement in the Select tool: four side grips on the side midpoints, a rotation grip 24 px beyond the front edge, then its zone handles", () => {
     const d = withCommands(doc, sofa, sofaBed200("sofa/o0")); // x 1–3, y 2.1–3
     expect(handles(selecting(d, [piece("sofa/p0")]), d)).toEqual([
-      { kind: "side", placementId: "sofa/p0", side: "right", at: near(3, 2.55), normal: near(1, 0), hittable: true },
-      { kind: "side", placementId: "sofa/p0", side: "left", at: near(1, 2.55), normal: near(-1, 0), hittable: true },
-      { kind: "side", placementId: "sofa/p0", side: "front", at: near(2, 2.1), normal: near(0, -1), hittable: true },
-      { kind: "side", placementId: "sofa/p0", side: "back", at: near(2, 3), normal: near(0, 1), hittable: true },
-      { kind: "rotate", placementId: "sofa/p0", at: near(2, 1.8), hittable: true },
+      { kind: "side", placementId: "sofa/p0", side: "right", at: nearPoint(3, 2.55), normal: nearPoint(1, 0), hittable: true },
+      { kind: "side", placementId: "sofa/p0", side: "left", at: nearPoint(1, 2.55), normal: nearPoint(-1, 0), hittable: true },
+      { kind: "side", placementId: "sofa/p0", side: "front", at: nearPoint(2, 2.1), normal: nearPoint(0, -1), hittable: true },
+      { kind: "side", placementId: "sofa/p0", side: "back", at: nearPoint(2, 3), normal: nearPoint(0, 1), hittable: true },
+      { kind: "rotate", placementId: "sofa/p0", at: nearPoint(2, 1.8), hittable: true },
       // The front zone, 0.5 m = 40 px deep and 160 px long: its depth handle 40 px out, 16 px from the rotation grip;
       // its end handles halfway across, 20 px out, 80 px along from the grip.
-      { kind: "zoneDepth", placementId: "sofa/p0", side: "front", at: near(2, 1.6), normal: near(0, -1), hittable: true },
-      { kind: "zoneEnd", placementId: "sofa/p0", side: "front", end: "start", at: near(1, 1.85), along: near(1, 0), hittable: true },
-      { kind: "zoneEnd", placementId: "sofa/p0", side: "front", end: "end", at: near(3, 1.85), along: near(1, 0), hittable: true },
+      { kind: "zoneDepth", placementId: "sofa/p0", side: "front", at: nearPoint(2, 1.6), normal: nearPoint(0, -1), hittable: true },
+      { kind: "zoneEnd", placementId: "sofa/p0", side: "front", end: "start", at: nearPoint(1, 1.85), along: nearPoint(1, 0), hittable: true },
+      { kind: "zoneEnd", placementId: "sofa/p0", side: "front", end: "end", at: nearPoint(3, 1.85), along: nearPoint(1, 0), hittable: true },
     ]);
   });
 

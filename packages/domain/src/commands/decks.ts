@@ -2,7 +2,7 @@ import { deepEqual, err, ok } from "@fm/protocol";
 import { relinkStairs, stairDeps } from "./stairs";
 import type { EntityKey } from "@fm/protocol";
 import { MESSAGES, domainError } from "../errors";
-import { CEILING_ID, DECK_SIDES, guardFor, isGuard, isGuardHeight, sameGuards, sideField, type Deck, type DeckGuardField, type Document, type GuardValue } from "../model";
+import { CEILING_ID, DECK_SIDES, GUARD_HEIGHT_TEXT, guardFor, isGuard, isGuardHeight, sameGuards, sideField, type Deck, type DeckGuardField, type Document, type GuardValue } from "../model";
 import { diffPatch } from "../patch";
 import { DECK_PRESETS, DEFAULT_DECK_SIZE, isDeckPreset } from "../presets";
 import { rotateAbout } from "../geometry";
@@ -21,7 +21,6 @@ type DeckFields = Partial<Omit<Deck, "id" | DeckGuardField>>;
 type DeckGuards = Pick<Deck, DeckGuardField>;
 
 export const GUARD_KIND_TEXT = "Invalid guard: railing, glass or none";
-export const GUARD_HEIGHT_TEXT = "Guard height must be 0.30 to 1.10 m";
 
 /** A guard with `patch` applied (its kind, its height to the millimetre, the rest kept), or the refusal's text. */
 export function patchedGuard(value: GuardValue, patch: unknown): GuardValue | string {

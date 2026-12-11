@@ -1,17 +1,17 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { COLORS } from "@fm/editor";
 import { clickAt, drawRectRoom } from "./support/canvas";
-import { openProject } from "./support/app-driver";
+import { openProject, canvasOf } from "./support/app-driver";
 import { angles3d, drag3d, meanY3d, panelPixels } from "./support/probe3d";
 import { SERVER } from "./support/server";
 import { deleteProjects } from "./support/stored";
 import { pickCard } from "./support/palette";
 
+const NOT_SENT_MS = 300; // six presence ticks (PRESENCE_INTERVAL_MS 50, adapters/ws-server.ts): long enough for a message to reach Bob
+
 // Orbiting the 3D view (real3d.04, .26, AC-01 to AC-04): a primary-button drag in the panel turns it, 0.4° a pixel,
 // right lowering the yaw so the model's near side follows the hand, down raising the tilt within 10°…90°; [ and ] and
 // the header turn 90°; a double-click resets. Drags are many small moves, as a hand makes them (stairdraw lesson).
-
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 
 let projects: string[] = [];
 let contexts: BrowserContext[] = [];
@@ -137,7 +137,7 @@ test("orbiting in one window leaves the other's view and the drawing alone (AC-0
   const bobBefore = await meanY3d(bob, "#4a4a4a");
   await drag3d(alice, 80, 30);
   expect((await angles3d(alice)).yaw).not.toBe(225);
-  await alice.waitForTimeout(300);
+  await alice.waitForTimeout(NOT_SENT_MS); // time is the check: a camera that were shared would have reached Bob
   expect(await angles3d(bob)).toEqual({ yaw: 225, tilt: 35 });
   expect(await meanY3d(bob, "#4a4a4a")).toBe(bobBefore);
 });

@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
-import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer } from "./harness";
+import { createTools, type DrawingTools } from "../src/tools";
+import { TestServer, ok, listing } from "./harness";
 
-// A group move (mcp-fixes step 05, AC-01 to AC-04): move_object with objects moves and turns pieces of one layout as
+// A group move (AC-01 to AC-04): move_object with objects moves and turns pieces of one layout as
 // one edit, all or none, as the canvas's group drag and R do (mcp-fixes.02).
 
 const sessions: EditorSession[] = [];
@@ -14,12 +13,6 @@ afterEach(() => {
 
 type XY = [number, number];
 type Place = { centre: XY; rotation: number };
-
-function ok(r: Reply): string {
-  expect(r.isError, r.text).toBe(false);
-  return r.text;
-}
-const listing = async (tools: DrawingTools): Promise<DrawingSummary> => JSON.parse(ok(await tools.getDrawing({})));
 
 /** Where each piece stands in `layout`: its one placement, or its own in that layout. */
 async function places(tools: DrawingTools, layout: string, ids: readonly string[]): Promise<Place[]> {
@@ -112,7 +105,7 @@ describe("what a group move refuses (AC-04)", () => {
 describe("a group of shared pieces and exceptions", () => {
   it("moves the shared piece in every layout and the exception in this one only", async () => {
     const { tools, day, set } = await lounge();
-    const night = (JSON.parse(ok(await tools.copyLayout({ from: day, name: "Night" }))) as { result: { layout: { id: string } } }).result.layout.id;
+    const night = (JSON.parse(ok(await tools.copyLayout({ layout: day, name: "Night" }))) as { result: { layout: string } }).result.layout;
     const [rug, sofa] = [set[0] ?? "", set[1] ?? ""];
     const s = await listing(tools);
     expect(s.objects.find((o) => o.id === sofa)?.placement).toBeDefined(); // shared: one placement

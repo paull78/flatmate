@@ -5,9 +5,9 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createMcpServer } from "../src/server";
 import type { EditorSession } from "../src/session";
 import { createTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson } from "./harness";
 
-// Lights and fans over MCP (lights step 04, 07; AC-09): place_object takes a light's kind and preset, and get_drawing
+// Lights and fans over MCP (07; AC-09): place_object takes a light's kind and preset, and get_drawing
 // lists it with its sizes and its "ceiling" elevation.
 
 const sessions: EditorSession[] = [];
@@ -15,10 +15,7 @@ afterEach(() => {
   for (const s of sessions.splice(0)) s.close();
 });
 type Placed = DrawingSummary & { result: { object?: string } };
-const parsed = (r: Reply): Placed => {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-};
+const parsed = (r: Reply): Placed => replyJson(r);
 
 describe("a ceiling light through place_object", () => {
   it("a Flush light is placed and listed at 0.35 × 0.35, 0.12 high, hung from the ceiling", async () => {
@@ -36,7 +33,7 @@ describe("a ceiling light through place_object", () => {
   });
 });
 
-describe("a linear pendant through place_object (lightlook step 01, AC-02)", () => {
+describe("a linear pendant through place_object (AC-02)", () => {
   it("takes 150 × 10 for the 1.50 m one", async () => {
     const server = new TestServer();
     const claude = server.join("Claude").session;

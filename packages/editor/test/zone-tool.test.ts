@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { faceAt, motifDefaults, zoneOfLabel, zones, type Document, type EntityRef } from "@fm/domain";
+import { faceAt, motifDefaults, zoneOfLabel, zones, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { dividedRoomDoc, donutDoc, labelledDoc, roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { zone } from "./kit";
 
-const zone = (id: string): EntityRef => ({ table: "zoneLabels", id });
 const labels = (shell: FakeShell) => Object.values(shell.doc().zoneLabels);
 
 function zoneTool(shell: FakeShell) {

@@ -7,7 +7,7 @@ import { EPS, MIN_EDGE, type Document, type Wall, emptyDocument } from "../src/m
 import { boundedFaces, bridges } from "../src/queries/faces";
 import { faceAt, zones } from "../src/queries/zones";
 import { validateDocument } from "../src/validate";
-import { grid, place, rng } from "./helpers";
+import { grid, place, rng, wallRow } from "./helpers";
 import { PERF } from "./perf-switch";
 
 declare const console: { log(message: string): void };
@@ -36,7 +36,7 @@ function randomDoc(seed: number): Document {
   const wallCount = 2 + Math.floor(r() * 12);
   for (let i = 0; i < wallCount; i++) {
     const id = `w${i}`;
-    doc.walls[id] = { id, a: pick(ids), b: r() < 0.05 ? "missing" : pick(ids), thickness: 0.2, top: "ceiling", base: "floor", column: false };
+    doc.walls[id] = wallRow(id, pick(ids), r() < 0.05 ? "missing" : pick(ids));
   }
   return doc;
 }
@@ -139,7 +139,7 @@ function withSquare(doc: Document, name: string, x: number, y: number, side: num
   const walls = { ...doc.walls };
   corners.forEach((c, i) => {
     joints[`${name}${i}`] = { id: `${name}${i}`, ...c };
-    walls[`${name}w${i}`] = { id: `${name}w${i}`, a: `${name}${i}`, b: `${name}${(i + 1) % 4}`, thickness: 0.2, top: "ceiling", base: "floor", column: false };
+    walls[`${name}w${i}`] = wallRow(`${name}w${i}`, `${name}${i}`, `${name}${(i + 1) % 4}`);
   });
   return { ...doc, joints, walls };
 }
@@ -239,7 +239,7 @@ describe.skipIf(!PERF)("large drawings: speed (spec: rendering), with FM_PERF=1"
     expect(ms).toBeLessThan(250); // all-pairs: about 1.5 s
   });
 
-  it("moves a joint in a 50 × 50 grid with 200 chairs in 3 states within the step-06 budget (layout-states plan notes)", () => {
+  it("moves a joint in a 50 × 50 grid with 200 chairs in 3 states within the layout states budget", () => {
     let doc = grid(50);
     const states = ["s0", "day", "night"];
     for (let i = 0; i < 200; i++) {

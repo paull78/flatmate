@@ -33,22 +33,23 @@ type OpeningKindInfo = {
   pocket: boolean; // reaches one width past its hinge end inside the wall (openkinds.16)
   walkThrough: boolean; // people walk through it: on an outside wall on wheels it gets steps (trailer.06)
   dressings: boolean; // takes a sheer curtain and a shutter box on its room side (hangings.04)
+  toCeiling: boolean; // may follow the ceiling, its head "ceiling" (gablewin.02, .12): the fixed window only
   width: { min: number; max: number; default: number }; // metres
 };
 
 /** One row per kind: every per-kind fact lives here (arch-review R-01). */
 export const OPENING_KINDS: Readonly<Record<OpeningKind, OpeningKindInfo>> = {
-  swing: { label: "Swing door", noun: "Door", group: "doors", sideLabel: "Side", hingeLabel: "Hinge", glass: "glazed", clearance: "square", fromFloor: true, tool: "add_door", framed: true, hingeAt: "near", pocket: false, walkThrough: true, dressings: false, width: { min: 0.5, max: 2, default: 0.8 } },
-  double: { label: "Double door", noun: "Door", group: "doors", sideLabel: "Side", hingeLabel: null, glass: "glazed", clearance: "twoSquares", fromFloor: true, tool: "add_door", framed: true, hingeAt: "near", pocket: false, walkThrough: true, dressings: false, width: { min: 0.8, max: 2.4, default: 1.2 } },
-  sliding: { label: "Sliding door", noun: "Door", group: "doors", sideLabel: "Side", hingeLabel: "Parks at", glass: "glazed", clearance: "none", fromFloor: true, tool: "add_door", framed: true, hingeAt: "far", pocket: false, walkThrough: true, dressings: false, width: { min: 0.5, max: 2, default: 0.8 } },
-  pocket: { label: "Pocket door", noun: "Door", group: "doors", sideLabel: null, hingeLabel: "Pocket at", glass: "never", clearance: "none", fromFloor: true, tool: "add_door", framed: true, hingeAt: "far", pocket: true, walkThrough: true, dressings: false, width: { min: 0.5, max: 1.2, default: 0.8 } },
-  folding: { label: "Folding door", noun: "Door", group: "doors", sideLabel: "Side", hingeLabel: "Stacks at", glass: "never", clearance: "strip", fromFloor: true, tool: "add_door", framed: true, hingeAt: "near", pocket: false, walkThrough: true, dressings: false, width: { min: 0.5, max: 3, default: 0.9 } },
-  slidingGlass: { label: "Sliding glass door", noun: "Door", group: "doors", sideLabel: null, hingeLabel: null, glass: "always", clearance: "none", fromFloor: true, tool: "add_door", framed: true, hingeAt: "near", pocket: false, walkThrough: true, dressings: false, width: { min: 1, max: 4, default: 2.4 } },
-  window: { label: "Fixed window", noun: "Window", group: "windows", sideLabel: null, hingeLabel: null, glass: "always", clearance: "none", fromFloor: false, tool: "add_window", framed: true, hingeAt: "near", pocket: false, walkThrough: false, dressings: true, width: { min: 0.3, max: 3, default: 1 } },
-  casement: { label: "Casement window", noun: "Window", group: "windows", sideLabel: "Side", hingeLabel: "Hinge", glass: "always", clearance: "none", fromFloor: false, tool: "add_window", framed: true, hingeAt: "near", pocket: false, walkThrough: false, dressings: true, width: { min: 0.3, max: 1.2, default: 0.6 } },
-  twoLeaf: { label: "Two-leaf window", noun: "Window", group: "windows", sideLabel: "Side", hingeLabel: null, glass: "always", clearance: "none", fromFloor: false, tool: "add_window", framed: true, hingeAt: "near", pocket: false, walkThrough: false, dressings: true, width: { min: 0.6, max: 2.4, default: 1.2 } },
-  passage: { label: "Open passage", noun: "Opening", group: "doorways", sideLabel: null, hingeLabel: null, glass: "never", clearance: "none", fromFloor: true, tool: "add_door", framed: false, hingeAt: "near", pocket: false, walkThrough: true, dressings: false, width: { min: 0.5, max: 3, default: 0.9 } },
-  curtain: { label: "Curtain", noun: "Opening", group: "doorways", sideLabel: "Hangs on", hingeLabel: null, glass: "never", clearance: "none", fromFloor: true, tool: "add_door", framed: false, hingeAt: "near", pocket: false, walkThrough: false, dressings: false, width: { min: 0.5, max: 3, default: 0.8 } },
+  swing: { label: "Swing door", noun: "Door", group: "doors", sideLabel: "Side", hingeLabel: "Hinge", glass: "glazed", clearance: "square", fromFloor: true, tool: "add_door", framed: true, hingeAt: "near", pocket: false, walkThrough: true, dressings: false, toCeiling: false, width: { min: 0.5, max: 2, default: 0.8 } },
+  double: { label: "Double door", noun: "Door", group: "doors", sideLabel: "Side", hingeLabel: null, glass: "glazed", clearance: "twoSquares", fromFloor: true, tool: "add_door", framed: true, hingeAt: "near", pocket: false, walkThrough: true, dressings: false, toCeiling: false, width: { min: 0.8, max: 2.4, default: 1.2 } },
+  sliding: { label: "Sliding door", noun: "Door", group: "doors", sideLabel: "Side", hingeLabel: "Parks at", glass: "glazed", clearance: "none", fromFloor: true, tool: "add_door", framed: true, hingeAt: "far", pocket: false, walkThrough: true, dressings: false, toCeiling: false, width: { min: 0.5, max: 2, default: 0.8 } },
+  pocket: { label: "Pocket door", noun: "Door", group: "doors", sideLabel: null, hingeLabel: "Pocket at", glass: "never", clearance: "none", fromFloor: true, tool: "add_door", framed: true, hingeAt: "far", pocket: true, walkThrough: true, dressings: false, toCeiling: false, width: { min: 0.5, max: 1.2, default: 0.8 } },
+  folding: { label: "Folding door", noun: "Door", group: "doors", sideLabel: "Side", hingeLabel: "Stacks at", glass: "never", clearance: "strip", fromFloor: true, tool: "add_door", framed: true, hingeAt: "near", pocket: false, walkThrough: true, dressings: false, toCeiling: false, width: { min: 0.5, max: 3, default: 0.9 } },
+  slidingGlass: { label: "Sliding glass door", noun: "Door", group: "doors", sideLabel: null, hingeLabel: null, glass: "always", clearance: "none", fromFloor: true, tool: "add_door", framed: true, hingeAt: "near", pocket: false, walkThrough: true, dressings: false, toCeiling: false, width: { min: 1, max: 4, default: 2.4 } },
+  window: { label: "Fixed window", noun: "Window", group: "windows", sideLabel: null, hingeLabel: null, glass: "always", clearance: "none", fromFloor: false, tool: "add_window", framed: true, hingeAt: "near", pocket: false, walkThrough: false, dressings: true, toCeiling: true, width: { min: 0.3, max: 4, default: 1 } },
+  casement: { label: "Casement window", noun: "Window", group: "windows", sideLabel: "Side", hingeLabel: "Hinge", glass: "always", clearance: "none", fromFloor: false, tool: "add_window", framed: true, hingeAt: "near", pocket: false, walkThrough: false, dressings: true, toCeiling: false, width: { min: 0.3, max: 1.2, default: 0.6 } },
+  twoLeaf: { label: "Two-leaf window", noun: "Window", group: "windows", sideLabel: "Side", hingeLabel: null, glass: "always", clearance: "none", fromFloor: false, tool: "add_window", framed: true, hingeAt: "near", pocket: false, walkThrough: false, dressings: true, toCeiling: false, width: { min: 0.6, max: 2.4, default: 1.2 } },
+  passage: { label: "Open passage", noun: "Opening", group: "doorways", sideLabel: null, hingeLabel: null, glass: "never", clearance: "none", fromFloor: true, tool: "add_door", framed: false, hingeAt: "near", pocket: false, walkThrough: true, dressings: false, toCeiling: false, width: { min: 0.5, max: 3, default: 0.9 } },
+  curtain: { label: "Curtain", noun: "Opening", group: "doorways", sideLabel: "Hangs on", hingeLabel: null, glass: "never", clearance: "none", fromFloor: true, tool: "add_door", framed: false, hingeAt: "near", pocket: false, walkThrough: false, dressings: false, toCeiling: false, width: { min: 0.5, max: 3, default: 0.8 } },
 };
 
 export const DEFAULT_OPENING_KIND: OpeningKind = "swing";
@@ -72,6 +73,19 @@ export function hasGlass(o: { kind: OpeningKind; glazed: boolean }): boolean {
 export const SHUTTER_BOX = { height: 0.25, depth: 0.12 } as const;
 /** A sheer curtain's rail above the head (or at the box's top) and its distance off the face (or the box's front). */
 export const SHEER = { rail: 0.05, off: 0.06 } as const;
+
+/** "A casement window can't follow the ceiling": only a kind with `toCeiling` may (gablewin.02, .12). */
+export const toCeilingRefusal = (kind: OpeningKind): string => {
+  const label = OPENING_KINDS[kind].label.toLowerCase();
+  return `${/^[aeiou]/.test(label) ? "An" : "A"} ${label} can't follow the ceiling`;
+};
+/** A To ceiling window stands on a full wall only (gablewin.03): Properties' reason and I12's plain sentence. */
+export const TO_CEILING_FULL_WALL = "A window follows the ceiling only on a full wall";
+/** A To ceiling window takes no dressing (gablewin.06): Properties' reason, the command's and I12's sentence. */
+export const TO_CEILING_DRESSING = "A window that follows the ceiling takes no sheer curtain or shutter box";
+
+/** A height typed on a To ceiling window (gablewin.12): refused unless the same edit switches it off. */
+export const HEIGHT_WHILE_CEILING = "A window that follows the ceiling has no height to type; turn To ceiling off first";
 
 /** "A door takes no sheer curtain or shutter box": only a kind with `dressings` takes them (hangings.04). */
 export const dressingRefusal = (kind: OpeningKind): string =>

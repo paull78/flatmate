@@ -3,8 +3,9 @@ import type { Command, Document } from "@fm/domain";
 import type { Primitive } from "../src/view/scene-types";
 import { roomDoc, wallBetween, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { segments } from "./scene-readers";
 
-// A window's dressing on the plan (hangings step 05, AC-08): the curtain a wavy line and the box a dashed outline, both
+// A window's dressing on the plan (AC-08): the curtain a wavy line and the box a dashed outline, both
 // on the room side. The room is 6 × 4 with its bottom wall along y 0, its inner face at y 0.1.
 
 const withWindow = (extra: Partial<Extract<Command, { type: "addOpening" }>> = {}): Document => {
@@ -12,13 +13,12 @@ const withWindow = (extra: Partial<Extract<Command, { type: "addOpening" }>> = {
   return withCommands(doc, { type: "addOpening", opId: "w", wall: wallBetween(doc, { x: 0, y: 0 }, { x: 6, y: 0 }), kind: "window", offset: 2.5, width: 1, ...extra });
 };
 const openings = (doc: Document): readonly Primitive[] => FakeShell.withDocument(doc).scene().layers.find((l) => l.name === "openings")?.primitives ?? [];
-const segments = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
 const extra = (doc: Document) => {
   const plain = openings(withWindow()).length;
   return segments(openings(doc).slice(plain));
 };
 
-describe("a window's dressing on the plan (step 05, AC-08)", () => {
+describe("a window's dressing on the plan (AC-08)", () => {
   it("a sheer draws a solid wave on the room side, within the window's width", () => {
     const wave = extra(withWindow({ sheer: "floor" }));
     expect(wave.length).toBeGreaterThan(8);

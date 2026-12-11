@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { execute, unwrap, type Command, type Document, type ObjectOptions } from "@fm/domain";
+import type { Document, ObjectOptions } from "@fm/domain";
 import { view3dItems } from "../../src/view3d/items";
 import { lookScene3d } from "../../src/view3d/look3d";
 import { appearanceOf } from "../../src/view3d/parts";
@@ -7,7 +7,7 @@ import { partSolids } from "../../src/view3d/parts/solids";
 import type { Part } from "../../src/view3d/parts/types";
 import { STYLE_3D } from "../../src/view3d/style";
 import type { PieceItem } from "../../src/view3d/types";
-import { roomDoc } from "../builders";
+import { roomDoc, withCommands } from "../builders";
 
 // "With computer" in 3D (AC-09, seating.12): a monitor panel about 0.35 m tall on a foot, a keyboard 0.02 m thick and
 // a mouse, standing on the desk's top in the dark and metal slots, where the plan draws them. The local frame runs y
@@ -28,9 +28,8 @@ function gearOf(kind: string, w: number, d: number, h: number): Part[] {
   return on.filter((p) => !own.has(key(p)));
 }
 
-const ok = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const pieceIn = (doc: Document, placement: string): PieceItem | undefined =>
-  view3dItems(doc, "s0", null, new Set(), false).find((i): i is PieceItem => i.item === "piece" && i.placement === placement);
+  view3dItems(doc, "s0").find((i): i is PieceItem => i.item === "piece" && i.placement === placement);
 
 describe("the computer in 3D (AC-09, seating.12)", () => {
   it("3D parts add a monitor, keyboard, mouse when on, on the desk's top in the dark and metal slots", () => {
@@ -76,8 +75,8 @@ describe("the computer in 3D (AC-09, seating.12)", () => {
   });
 
   it("the computer still draws through options: the piece item carries the object's options, and its solids add the gear", () => {
-    const off = ok(roomDoc(), { type: "placeObject", deck: null, opId: "t", state: "s0", object: { kind: "desk" }, at: { x: 3, y: 3.9 } });
-    const on = ok(off, { type: "setOption", objectId: "t/o0", option: "computer", on: true });
+    const off = withCommands(roomDoc(), { type: "placeObject", deck: null, opId: "t", state: "s0", object: { kind: "desk" }, at: { x: 3, y: 3.9 } });
+    const on = withCommands(off, { type: "setOption", objectId: "t/o0", option: "computer", on: true });
     const [a, b] = [pieceIn(off, "t/p0"), pieceIn(on, "t/p0")];
     if (!a || !b) throw new Error("the desk is in the scene");
     expect(a.options).toBeUndefined();

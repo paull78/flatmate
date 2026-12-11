@@ -8,7 +8,7 @@ A `Range` is `{ bottom, top }` in metres above the floor. `packages/domain/src/q
 
 | Thing | Range | Query |
 |---|---|---|
-| Wall or column, top "ceiling" | its base to the highest ceiling along it | `wallRange` |
+| Wall or column, top "ceiling" | its base to the highest ceiling along it, at least 2 mm | `wallRange` |
 | Wall or column, numeric top | its base to the base plus that height | `wallRange` |
 | Free column topped by a deck | its base to that deck's underside | `wallRange` |
 | Piece, numeric elevation | its surface's top plus the elevation, then its height | `rangeOf`, `placementRange` |
@@ -18,7 +18,7 @@ A `Range` is `{ bottom, top }` in metres above the floor. `packages/domain/src/q
 
 - A base is the floor (0) or a deck's top. `surfaceTop(doc, deck)` gives the top a piece stands on: 0 for the floor.
 - `solids(doc)` lists walls, deck cells and the pieces' convex parts as boxes with a range.
-- An opening's range is `openingRange` ([openings.md](openings.md)), and lowering a wall under its head is refused.
+- An opening's range is `openingRange` ([openings.md](openings.md)), its top a To ceiling window's highest point, and lowering a wall under its head, or under a To ceiling window's limits, is refused.
 
 ## The collision rule
 
@@ -30,9 +30,9 @@ Three tests in `packages/domain/src/queries/fit.ts` apply it: `solidsCollide` fo
 - a piece and a wall or column (I10): a free-standing half wall, a column, a wall on another surface;
 - a piece and a deck (I10, see "Pieces and decks");
 - a deck and a wall or column (I18);
-- a piece and the ceiling (I17): its top stays under the lowest ceiling over it (`ceilingOver`).
+- a piece and the ceiling (I17): its top stays under the lowest ceiling over it (`ceilingOver`). A piece on the floor hung from the ceiling may not reach below 0.00 either (the fit reason `belowFloor`): "Globe pendant would hang below the floor here". On a platform or a loft the same piece collides with the deck it stands on (see "Pieces and decks").
 
-Kinds that bend the rule: [seating.md](seating.md), [furniture.md](furniture.md) (rugs), [stairs.md](stairs.md), [surroundings.md](surroundings.md) (wheel wells), [roofs.md](roofs.md) (beams).
+Kinds that bend the rule: [seating.md](seating.md), [furniture.md](furniture.md) (rugs), [stairs.md](stairs.md), [surroundings.md](surroundings.md) (wheel wells), [stair-below.md](stair-below.md) (floor only, its height its guard's), [roofs.md](roofs.md) (beams).
 
 No command checks heights itself: `validateDocument` does, in the editor and on the server. Refusals name the ranges or the ceiling (`collisionMessage` in `packages/domain/src/errors.ts`), in the toast and in Claude's reply: "Loft bed (1.45–1.80) and Wardrobe (0.00–2.05) overlap in Day".
 
@@ -41,14 +41,14 @@ No command checks heights itself: `validateDocument` does, in the editor and on 
 A wall's `top` is "ceiling", a number, or a deck's ID. "ceiling" is a full wall: it follows the ceiling. A number is a half wall: its height above its base, not above the floor. A deck's ID is a free column's only ([walls-rooms.md](walls-rooms.md)).
 
 - `setWallTop { wallId, top }` (`packages/domain/src/commands/heights.ts`) takes "ceiling" or a number, kept to the millimetre. It refuses a column row and a deck's ID ("Only a free column on the floor reaches up to a deck").
-- I17 (`packages/domain/src/ceiling.ts`): every wall and column is at least 0.10 m tall (`MIN_WALL_TOP`), and a fixed top reaches at most the lowest ceiling along the wall (`ceilingAlong`): "A wall can't be taller than the 2.20 m ceiling".
-- Properties shows "To ceiling" (a switch) and "Top", the height above the base, read-only while the wall follows the ceiling. Switching "To ceiling" off stores a fixed top: the wall's present height above its base, or under a shed or gable the lowest ceiling along it (`ceilingAlong`), which is as high as a fixed top may go (I17). So the wall's top becomes level at the low end of its slope.
+- I17 (`packages/domain/src/ceiling.ts`) checks every wall and column that does not rise to the ceiling: it is at least 0.10 m tall from its base (`MIN_WALL_TOP`), "A half wall must be at least 0.10 m high", and its top reaches at most the lowest ceiling along it (`ceilingAlong`), "A wall can't be taller than the 2.20 m ceiling". Those two texts are a floor wall's. A wall on a deck or a column is named by its ID ("… is 0.05 m tall; a column is at least 0.10 m tall"), and people read the plain "A column is at least 0.10 m tall". A wall or column up to the ceiling is exempt from both, however low the ceiling over it, so under a low eave it can be a few centimetres tall ([roofs.md](roofs.md)). Its range is at least 2 mm tall, so the crossing and fit tests still see it.
+- Properties shows "To ceiling" (a switch) and "Top", the height above the base, read-only while the wall follows the ceiling. Switching "To ceiling" off stores a fixed top: the wall's present height above its base, or under a shed or gable the lowest ceiling along it (`ceilingAlong`), which is as high as a fixed top may go (I17). So the wall's top becomes level at the low end of its slope. Where that top would be under 0.10 m, as along a low eave, the switch is disabled, the wall's own refusal shows under it ("A half wall must be at least 0.10 m high", on a deck "A wall is at least 0.10 m tall"), and the wall stays full.
 
 ## The ceiling as a height
 
-The table `ceilings` holds at most one row, with the ID `ceiling`. With no row the ceiling is flat at 2.50 m (`DEFAULT_CEILING`). Its `height` is the flat ceiling, or a slope's low side; shapes, pitch and overhang are in [roofs.md](roofs.md).
+The table `ceilings` holds at most one row, with the ID `ceiling`. With no row the ceiling is flat at 2.50 m (`DEFAULT_CEILING`). Its `height` is the flat ceiling, or a slope's eave (a shed's low side); shapes, pitch, ends and overhang are in [roofs.md](roofs.md).
 
-- I17: the height is 1 to 10 m (`MIN_CEILING`, `MAX_CEILING`).
+- I17: a flat ceiling is 1 to 10 m (`MIN_CEILING`, `MAX_CEILING`); a slope's eave is 0 to 10 m and its high side at most 10 m (`MAX_HIGH_SIDE`). The ridge's 1.00 m (`MIN_RIDGE`) is not part of I17: it refuses a roof edit ([roofs.md](roofs.md)).
 - `ceilingHeight(doc)` is the stored height. `ceilingOver(doc, ring)` is the lowest ceiling over a shape: under a slope, the lowest of the shape's corners.
 - `setCeiling { height }` keeps the height to the millimetre and writes the one row. Every wall, piece and deck is checked again, so a ceiling lowered onto a piece, a deck, a half wall or an opening's head is refused with the values.
 
@@ -71,8 +71,8 @@ An object carries two maps beside its widths and depths, one entry per configura
 The plan is a horizontal cut. Walls ending under the cut draw as thin outlines, and walls and pieces wholly above it as dashed outlines with no fill or symbol, by the table in [levels.md](levels.md).
 
 - **Stacking.** Pieces draw in `stackOrder`: lowest bottom first, then by ID, with places of their own for rugs, seats and stairs. Dashed pieces draw last.
-- **Decks** draw in three layers (`decks-layer.ts`): `decks` under the pieces, `overheads` over the pieces and under the walls (the dashed outlines of decks wholly above the cut), and `deckLabels` after the openings.
-- **Height texts.** A deck is labelled with its name and absolute top, "Loft +2.15" (`deckTitle`). The other height text on the canvas is the cut's chip ([levels.md](levels.md)); a wall's and a piece's heights read in Properties.
+- **Decks** draw in three layers (`decks-layer.ts`): `decks` under the pieces, `overheads` over the pieces and under the walls (the dashed outlines of decks wholly above the cut), and `deckLabels` after the headroom layer (the 1.50 m and 2.00 m lines, [roofs.md](roofs.md)), which follows the openings.
+- **Height texts.** A deck is labelled with its name and absolute top, "Loft +2.15" (`deckTitle`). The other height texts on the canvas are the cut's chip ([levels.md](levels.md)) and the headroom lines' "1.50" and "2.00" ([roofs.md](roofs.md)); a wall's and a piece's heights read in Properties.
 - **The flip.** `flipPoses` tweens each piece's bottom and top too, so a lift bed rises and falls ([layouts.md](layouts.md)).
 
 ## Decks
@@ -227,7 +227,7 @@ A point is on a deck when it is in the rectangle and strictly inside no hole (`o
 ## At levels
 
 - **Ranges and collisions.** Every range is absolute, so the one collision rule holds for a thing on the floor, on a platform and on a loft alike. A piece's numeric elevation is measured from its platform's or loft's top. A half wall on a loft is measured from the loft's top.
-- **Hanging.** A piece set to "ceiling" hangs from the lowest ceiling over it, or from the underside of a hollow loft whose slab overlaps it, on the floor, on a platform and on a loft alike. The deck it stands on never counts.
+- **Hanging.** A piece set to "ceiling" hangs from the lowest ceiling over it, or from the underside of a hollow loft whose slab overlaps it, on the floor, on a platform and on a loft alike. The deck it stands on never counts. On the floor a hung piece whose bottom would pass below 0.00 is refused; on a platform or a loft the same piece collides with the deck it stands on.
 - **Standing.** On a platform (top at most 0.76 m) a piece may overhang by 0.30 m. On a raised floor and on a loft it lies wholly inside the slab.
 - **The deck lock** concerns lofts only: a wall or column can take as base or top only a deck that is a level.
 - Landing, the Deck and Hole tools and drawing at a level follow [levels.md](levels.md).

@@ -12,15 +12,14 @@ import { parseLayoutObject } from "../src/shape";
 import { validateDocument } from "../src/validate";
 import { place, rectDoc } from "./helpers";
 
-// One mechanism for per-object options (spec "Round chairs", AC-05; library.10): the kinds column lists the options a
+// One mechanism for per-object options (spec "Round chairs", AC-05; library.10; the computer, seating.12): the kinds column lists the options a
 // kind takes, the object stores the ones that are on as `true` keys, and `setOption` turns one on or off. The room: 4 × 4 m
 // (inner faces 0.1–3.9); the piece stands against the top wall.
 
 const room = (): Document => rectDoc(0, 0, 4, 4);
 const withPiece = (kind: string, object = "o"): Document => place(room(), { object, kind, at: [2, 3.9] });
-const run = (doc: Document, cmd: Command) => execute(doc, cmd);
 const ok = (doc: Document, cmd: Command): Document => {
-  const r = unwrap(run(doc, cmd));
+  const r = unwrap(execute(doc, cmd));
   expect(validateDocument(r.doc).ok).toBe(true);
   return r.doc;
 };
@@ -31,7 +30,7 @@ const objectOf = (doc: Document, id = "o"): LayoutObject => {
   return o;
 };
 const errorOf = (doc: Document, cmd: Command): string => {
-  const r = run(doc, cmd);
+  const r = execute(doc, cmd);
   if (r.ok) throw new Error("expected a refusal");
   return r.error.message;
 };
@@ -61,7 +60,7 @@ describe("setOption (AC-05)", () => {
     const set = withPiece("deskSet"); // takes both
     const both = ok(ok(set, setOption("roundChairs", true)), setOption("computer", true));
     expect(objectOf(both).options).toEqual({ computer: true, roundChairs: true });
-    const again = unwrap(run(both, setOption("roundChairs", true)));
+    const again = unwrap(execute(both, setOption("roundChairs", true)));
     expect(again.doc).toBe(both);
     expect(again.patch.puts).toEqual([]);
     const one = ok(both, setOption("computer", false));
@@ -70,9 +69,9 @@ describe("setOption (AC-05)", () => {
   });
 
   it("is one object put, and turning off an option that is off changes nothing", () => {
-    const r = unwrap(run(withPiece("seatedRound"), setOption("roundChairs", true)));
+    const r = unwrap(execute(withPiece("seatedRound"), setOption("roundChairs", true)));
     expect(r.patch.puts.map((p) => [p.table, p.entity.id])).toEqual([["objects", "o"]]);
-    const offAgain = unwrap(run(withPiece("seatedRound"), setOption("roundChairs", false)));
+    const offAgain = unwrap(execute(withPiece("seatedRound"), setOption("roundChairs", false)));
     expect(offAgain.patch.puts).toEqual([]);
   });
 
@@ -80,6 +79,7 @@ describe("setOption (AC-05)", () => {
     expect(errorOf(withPiece("desk"), setOption("roundChairs", true))).toBe("Only a chair, or a table or desk with chairs, takes round chairs");
     expect(errorOf(withPiece("seatedDining"), setOption("computer", true))).toBe("Only a desk takes a computer");
     expect(errorOf(withPiece("chair"), setOption("computer", true))).toBe("Only a desk takes a computer");
+    expect(errorOf(withPiece("builtInDesk"), setOption("computer", true))).toBe("Only a desk takes a computer");
     expect(errorOf(withPiece("sofa"), setOption("roundChairs", true))).toBe("Only a chair, or a table or desk with chairs, takes round chairs");
     expect(errorOf(withPiece("sofa"), setOption("roundChairs", false))).toBe("Only a chair, or a table or desk with chairs, takes round chairs");
   });
@@ -105,6 +105,12 @@ describe("options through other commands", () => {
     expect(objectOf(setOn()).options).toEqual({ computer: true, roundChairs: true });
   });
 
+  it("a kind switch drops them (a desk with its computer → a coffee table)", () => {
+    const table = ok(ok(withPiece("desk"), setOption("computer", true)), { type: "setObjectKind", objectId: "o", kind: "coffeeTable" });
+    expect(objectOf(table).kind).toBe("coffeeTable");
+    expect(Object.hasOwn(objectOf(table), "options")).toBe(false);
+  });
+
   it("duplicate copies them", () => {
     const doc = ok(setOn(), { type: "duplicatePlacements", opId: "d", copies: [{ placementId: "o/s0", at: { x: 2, y: 2 }, rotation: 0 }] });
     expect(objectOf(doc, "d/o0").options).toEqual({ computer: true, roundChairs: true });
@@ -122,6 +128,14 @@ describe("options through other commands", () => {
     expect(fitViolations(on)).toEqual(fitViolations(off));
     expect(freeFloor(on, "s0")).toEqual(freeFloor(off, "s0"));
   });
+
+  it("the computer changes neither the tuck, the fit nor the free floor of a chair 0.20 under its desk", () => {
+    const tucked = (doc: Document): Document => place(doc, { object: "chair", kind: "chair", at: [2, 3.05], rotation: 180 });
+    const off = tucked(withPiece("desk"));
+    const on = tucked(ok(withPiece("desk"), setOption("computer", true)));
+    expect(fitViolations(on)).toEqual(fitViolations(off));
+    expect(freeFloor(on, "s0")).toEqual(freeFloor(off, "s0"));
+  });
 });
 
 describe("parseLayoutObject: the options key", () => {
@@ -136,6 +150,7 @@ describe("parseLayoutObject: the options key", () => {
   it("parse refuses an unlisted option, an empty record, a value other than true, the old computer key", () => {
     expect(parseLayoutObject(row("desk", { options: { roundChairs: true } }))).toBeNull();
     expect(parseLayoutObject(row("sofa", { options: { computer: true } }))).toBeNull();
+    expect(parseLayoutObject(row("builtInDesk", { options: { computer: true } }))).toBeNull();
     expect(parseLayoutObject(row("seatedDining", { options: { wheels: true } }))).toBeNull();
     expect(parseLayoutObject(row("deskSet", { options: { computer: true, wheels: true } }))).toBeNull();
     expect(parseLayoutObject(row("seatedDining", { options: {} }))).toBeNull();
@@ -145,6 +160,7 @@ describe("parseLayoutObject: the options key", () => {
     expect(parseLayoutObject(row("seatedDining", { options: "roundChairs" }))).toBeNull();
     expect(parseLayoutObject(row("seatedDining", { options: null }))).toBeNull();
     expect(parseLayoutObject(row("desk", { computer: true }))).toBeNull();
+    expect(parseLayoutObject(row("desk", { computer: false }))).toBeNull();
   });
 
   it("an absent key still parses", () => {

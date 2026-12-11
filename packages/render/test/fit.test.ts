@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Bounds3 } from "@fm/editor";
 import { fitView3d, VIEW3D_UNIFORM, view3dUniform } from "../src/index";
 
-// The picture fills the panel (camera3d.49, step 11): the uniform's clip x and y rows scaled by the shorter side over
+// The picture fills the panel (camera3d.49): the uniform's clip x and y rows scaled by the shorter side over
 // each side, so the square's units hold at the centre and a wide or tall panel shows more beside them.
 
 const studio: Bounds3 = { min: { x: -0.1, y: -0.1 }, max: { x: 7.1, y: 2.6 }, top: 3.05 };

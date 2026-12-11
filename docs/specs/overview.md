@@ -25,11 +25,11 @@ Every part of a home is a shape on the plan with a height range, in metres above
 - A wall is its footprint from its base to the ceiling, or to a lower top for a half wall.
 - A piece of furniture stores a height `h` and an elevation `z` for each configuration (`LayoutObject` in `packages/domain/src/model.ts`).
 - A deck is a rectangle with a `top`: solid down to the floor, or a 0.12 m slab with room below (`DECK_THICKNESS` in `packages/domain/src/presets.ts`).
-- The ceiling is one row: flat at 2.50 m by default (`DEFAULT_CEILING` in `packages/domain/src/model.ts`), or a shed or gable roof whose `height` is its low side.
+- The ceiling is one row: flat at 2.50 m by default (`DEFAULT_CEILING` in `packages/domain/src/model.ts`), or a shed or gable roof whose `height` is its eave, from 0 up (a shed's low side); a gable may be hipped at either end or both.
 
 Two things collide only when their plan shapes overlap and their height ranges overlap (`solidsCollide` in `packages/domain/src/queries/fit.ts`). Ranges that only touch do not overlap. The desk above ends at 0.75 m and the loft bed starts at 1.45 m, so the desk fits under it. [heights-decks.md](heights-decks.md) owns the rule.
 
-The plan edits and the 3D view shows. Every tool works on the plan, which is drawn as a horizontal cut 1.20 m above the viewed level (`PLAN_CUT` in `packages/domain/src/queries/vertical.ts`), lower under a low ceiling. The 3D view is built from the same shapes and ranges. Its controls change only how it is seen: they turn and tilt an orthographic camera, size the panel and hide the roof. Nothing is selected or changed there. See [view3d.md](view3d.md) and [levels.md](levels.md).
+The plan edits and the 3D view shows. Every tool works on the plan, which is drawn as a horizontal cut 1.20 m above the viewed level (`PLAN_CUT` in `packages/domain/src/queries/vertical.ts`), lower under a low ceiling. The 3D view is built from the same shapes and ranges. Its controls change only how it is seen: they turn, tilt, zoom and pan a perspective camera, size the panel and hide the roof. Nothing is selected or changed there. See [view3d.md](view3d.md) and [levels.md](levels.md).
 
 ## What is in
 
@@ -41,7 +41,7 @@ The plan edits and the 3D view shows. Every tool works on the plan, which is dra
 | Layouts | layout states: the shell is shared, each state arranges the furniture | [layouts.md](layouts.md) |
 | Heights | the ceiling, half walls, decks (platforms and lofts), levels | [heights-decks.md](heights-decks.md), [levels.md](levels.md) |
 | Stairs | flights, spirals, storage steps and ladders, guards and handrails | [stairs.md](stairs.md), [guards.md](guards.md) |
-| Roof | flat, shed or gable, with beams | [roofs.md](roofs.md) |
+| Roof | flat, shed or gable, a gable hipped at either end or both, with beams | [roofs.md](roofs.md) |
 | Finishes | floors, wall sides, the roof's covering | [finishes.md](finishes.md) |
 | Surroundings | the ground, the trailer, wheel wells, door steps | [surroundings.md](surroundings.md) |
 | Editing | tools with single-key shortcuts, typed values, snapping, refusals and warnings | [tools.md](tools.md), [typed-input.md](typed-input.md), [warnings.md](warnings.md) |

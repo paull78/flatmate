@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
 import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer, withListings } from "./harness";
+import { TestServer, withListings, replyJson, listed } from "./harness";
 
-// set_desk (AC-09, seating.12): Claude turns "With computer" on or off for a desk or a desk with chair by its object
+// set_options (toolsreview AC-01, in place of set_desk: AC-09, seating.12): Claude turns "With computer" on or off for a desk or a desk with chair by its object
 // id, in every layout; get_drawing lists `options: ["computer"]` on an object that has it and nothing otherwise
 // (library.10). Another kind is refused with the domain's reason. A 4 × 5 room with a desk against its top wall and a chair in the middle.
 
@@ -14,10 +14,7 @@ afterEach(() => {
 });
 
 type Edited = DrawingSummary & { result: { object?: string } };
-function summary(r: Reply): Edited {
-  expect(r.isError, r.text).toBe(false);
-  return JSON.parse(r.text);
-}
+const summary = (r: Reply): Edited => replyJson(r);
 
 async function room(): Promise<{ tools: DrawingTools; alice: EditorSession; desk: string; chair: string }> {
   const server = new TestServer();
@@ -33,31 +30,29 @@ async function room(): Promise<{ tools: DrawingTools; alice: EditorSession; desk
   return { tools, alice, desk, chair };
 }
 
-const listed = (s: DrawingSummary, id: string) => s.objects.find((o) => o.id === id);
-
-describe("set_desk (AC-09)", () => {
-  it("set_desk unchanged for Claude: it turns the computer on and get_drawing lists it in options", async () => {
+describe("set_options: a computer (AC-09)", () => {
+  it("set_options turns the computer on and get_drawing lists it in options", async () => {
     const { tools, alice, desk } = await room();
     expect(listed(summary(await tools.getDrawing()), desk)).not.toHaveProperty("options");
-    const on = summary(await tools.setDesk({ object: desk, computer: true }));
+    const on = summary(await tools.setOptions({ object: desk, computer: true }));
     expect(on.result).toEqual({ object: desk });
     expect(listed(on, desk)).toMatchObject({ options: ["computer"] });
     expect(listed(summary(await tools.getDrawing()), desk)).toMatchObject({ options: ["computer"] });
     expect(listed(on, desk)).not.toHaveProperty("computer"); // the seating cycle's key is gone
     await expect.poll(() => alice.drawing()?.objects[desk]?.options).toEqual({ computer: true }); // the other client sees it
-    const off = summary(await tools.setDesk({ object: desk, computer: false }));
+    const off = summary(await tools.setOptions({ object: desk, computer: false }));
     expect(listed(off, desk)).not.toHaveProperty("options");
   });
 
-  it("set_desk on a chair is refused with the domain's reason", async () => {
+  it("set_options on a chair is refused with the domain's reason", async () => {
     const { tools, chair } = await room();
-    const r = await tools.setDesk({ object: chair, computer: true });
+    const r = await tools.setOptions({ object: chair, computer: true });
     expect(r).toEqual({ isError: true, text: "Only a desk takes a computer" });
   });
 
-  it("set_desk on an unknown object names the id", async () => {
+  it("set_options on an unknown object names the id", async () => {
     const { tools } = await room();
-    const r = await tools.setDesk({ object: "nope", computer: true });
+    const r = await tools.setOptions({ object: "nope", computer: true });
     expect(r).toEqual({ isError: true, text: "No object has the id nope" });
   });
 });

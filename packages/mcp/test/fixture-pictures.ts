@@ -25,21 +25,21 @@ export function drawing(name: string): Document {
 /** The faces a picture shows, as look draws them (finishes on): its drawing's items in its state, less the hidden walls. */
 export function fixtureFaces(p: Picture, style: Style3d = STYLE_3D): Face3d[] {
   const doc = drawing(p.drawing);
-  return sceneFaces({ items: view3dItems(doc, p.state, null, new Set(), true), hidden: hiddenWalls(doc, yawOf(p.turn)) }, style);
+  return sceneFaces({ items: view3dItems(doc, p.state, { finishes: true }), hidden: hiddenWalls(doc, yawOf(p.turn)) }, style);
 }
 
 /** The joint caps' faces a picture shows (studio.10): those of the walls not hidden at its yaw. */
 export function fixtureCapFaces(p: Picture): Face3d[] {
   const doc = drawing(p.drawing);
   const hidden = hiddenWalls(doc, yawOf(p.turn));
-  return view3dItems(doc, p.state, null, new Set(), true).flatMap((i) => (i.item === "wall" && !hidden.has(i.wall) ? capFaces(`wall/${i.wall}`, i) : []));
+  return view3dItems(doc, p.state, { finishes: true }).flatMap((i) => (i.item === "wall" && !hidden.has(i.wall) ? capFaces(`wall/${i.wall}`, i) : []));
 }
 
 /** What stands in the openings a picture shows (openings3d): those of the walls not hidden at its yaw. */
 export function fixtureOpeningFaces(p: Picture): Face3d[] {
   const doc = drawing(p.drawing);
   const hidden = hiddenWalls(doc, yawOf(p.turn));
-  return view3dItems(doc, p.state, null, new Set(), true).flatMap((i) => (i.item === "wall" && !hidden.has(i.wall) ? openingFaces(`wall/${i.wall}`, i, STYLE_3D) : []));
+  return view3dItems(doc, p.state, { finishes: true }).flatMap((i) => (i.item === "wall" && !hidden.has(i.wall) ? openingFaces(`wall/${i.wall}`, i, STYLE_3D) : []));
 }
 
 /**
@@ -47,7 +47,7 @@ export function fixtureOpeningFaces(p: Picture): Face3d[] {
  * the box covers both its old look and its new one, including the air where the old look stood.
  */
 export function fixturePieceBoxes(p: Picture, kinds: readonly string[]): Face3d[] {
-  const items = view3dItems(drawing(p.drawing), p.state, null, new Set(), true).flatMap((i) => (i.item === "piece" && kinds.includes(i.objectKind) ? [{ ...i, objectKind: "block" }] : []));
+  const items = view3dItems(drawing(p.drawing), p.state, { finishes: true }).flatMap((i) => (i.item === "piece" && kinds.includes(i.objectKind) ? [{ ...i, objectKind: "block" }] : []));
   return sceneFaces({ items, hidden: new Set() });
 }
 

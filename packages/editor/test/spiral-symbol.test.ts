@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { emptyDocument, levels, rectangleRoom, type Command, type Document, type Level } from "@fm/domain";
+import { emptyDocument, rectangleRoom, type Command, type Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { objectsLayer } from "../src/view/objects-layer";
 import { CANVAS_STYLE } from "../src/view/plan-style";
-import { floorView, viewAt } from "../src/view/plan-view";
+import { floorView } from "../src/view/plan-view";
 import type { Primitive } from "../src/view/scene-types";
 import { withCommands } from "./builders";
+import { segments, texts } from "./scene-readers";
+import { close } from "./numbers";
+import { atLoft } from "./kit";
 
 // A spiral on the plan (stairs.02, .21, AC-09): radial treads, the column, an arc walking line from a dot on the first
 // tread to an arrow at the back edge; at the floor a radial break at the first tread above the cut and the treads past it
@@ -32,18 +35,9 @@ function studio(...more: Command[]): Document {
     ...more,
   );
 }
-const loftLevel = (doc: Document): Level => {
-  const level = levels(doc).find((l) => l.deckIds.includes("loft/k0"));
-  if (!level) throw new Error("no loft level");
-  return level;
-};
 const atFloor = (doc: Document) => objectsLayer(doc, floorView(doc, "s0"), CANVAS_STYLE, "", 80);
-const atLoft = (doc: Document) => objectsLayer(doc, viewAt("s0", loftLevel(doc)), CANVAS_STYLE, "", 80);
 
-const segments = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
 const arcs = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "arc" ? [p] : []));
-const texts = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "text" ? [p.text] : []));
-const near = (a: number, b: number, tol = 1e-6): boolean => Math.abs(a - b) <= tol;
 const dist = (p: Point, q: Point = C): number => Math.hypot(p.x - q.x, p.y - q.y);
 /** A world angle in degrees, 0 to 360. */
 const angleOf = (p: Point, q: Point = C): number => ((Math.atan2(p.y - q.y, p.x - q.x) * 180) / Math.PI + 360) % 360;
@@ -52,14 +46,14 @@ const deg = (rad: number): number => ((rad * 180) / Math.PI + 3600) % 360;
 const radials = (ps: readonly Primitive[], c: Point = C) =>
   segments(ps).filter((s) => {
     const [ra, rb] = [dist(s.a, c), dist(s.b, c)];
-    return near(Math.min(ra, rb), RC) && near(Math.max(ra, rb), R) && near(angleOf(s.a, c), angleOf(s.b, c), 1e-6);
+    return close(Math.min(ra, rb), RC) && close(Math.max(ra, rb), R) && close(angleOf(s.a, c), angleOf(s.b, c), 1e-6);
   });
 /** The tread arcs on the circle (not the whole thin circle), as [from, to] world degrees. */
-const outerArcs = (ps: readonly Primitive[]) => arcs(ps).filter((a) => near(dist(a.center), 0) && near(a.radius, R) && a.to - a.from < Math.PI);
+const outerArcs = (ps: readonly Primitive[]) => arcs(ps).filter((a) => close(dist(a.center), 0) && close(a.radius, R) && a.to - a.from < Math.PI);
 /** Whether one arc at the circle spans tread k (world [lo, lo + 30]) whole. */
 const wholeTread = (ps: readonly Primitive[], k: number): boolean => {
   const lo = (180 + (9 - k) * 30) % 360;
-  return outerArcs(ps).some((a) => near(deg(a.from), lo, 1e-6) && near(a.to - a.from, Math.PI / 6, 1e-9));
+  return outerArcs(ps).some((a) => close(deg(a.from), lo, 1e-6) && close(a.to - a.from, Math.PI / 6, 1e-9));
 };
 
 describe("a spiral at the floor", () => {
@@ -91,16 +85,16 @@ describe("a spiral at the floor", () => {
   it("breaks with a radial zigzag at tread 6's front (world 300°), reaching past the circle", () => {
     const along = (p: Point) => (p.x - C.x) * Math.cos((300 * Math.PI) / 180) + (p.y - C.y) * Math.sin((300 * Math.PI) / 180);
     const off = (p: Point) => -(p.x - C.x) * Math.sin((300 * Math.PI) / 180) + (p.y - C.y) * Math.cos((300 * Math.PI) / 180);
-    const zig = segments(layer).filter((s) => s.dash === undefined && [s.a, s.b].every((p) => along(p) > 0 && Math.abs(off(p)) < 0.1) && !near(off(s.a), off(s.b), 1e-6));
+    const zig = segments(layer).filter((s) => s.dash === undefined && [s.a, s.b].every((p) => along(p) > 0 && Math.abs(off(p)) < 0.1) && !close(off(s.a), off(s.b), 1e-6));
     expect(zig.length).toBeGreaterThanOrEqual(2);
     expect(Math.max(...segments(layer).filter((s) => [s.a, s.b].every((p) => Math.abs(off(p)) < 0.1 && along(p) > 0)).flatMap((s) => [along(s.a), along(s.b)]))).toBeGreaterThan(R);
   });
 
   it("draws the column as a disc, and the walking line from a dot on the first tread to an arrow at the back edge", () => {
-    expect(layer.some((p) => p.kind === "disc" && near(dist(p.center), 0) && "m" in p.radius && near(p.radius.m, RC))).toBe(true);
+    expect(layer.some((p) => p.kind === "disc" && close(dist(p.center), 0) && "m" in p.radius && close(p.radius.m, RC))).toBe(true);
     const dot = layer.find((p) => p.kind === "disc" && "px" in p.radius);
     expect(dot?.kind === "disc" ? [dist(dot.center), angleOf(dot.center)] : null).toEqual([expect.closeTo(RM, 6), expect.closeTo(75, 6)]); // the first tread's middle
-    const walking = arcs(layer).filter((a) => near(dist(a.center), 0) && near(a.radius, RM));
+    const walking = arcs(layer).filter((a) => close(dist(a.center), 0) && close(a.radius, RM));
     expect(walking.length).toBeGreaterThan(1); // solid to the break, dashed past it
     expect(Math.max(...walking.map((a) => a.to - a.from))).toBeGreaterThan(Math.PI / 2);
     // The arrowhead's tip on the walking line at the back edge's direction (world 180°), pointing clockwise (toward +y).
@@ -127,10 +121,10 @@ describe("a spiral's rotation", () => {
     // Turned 0, back edge's middle at (6, 2.4): x 5.2–6.8, y 0.8–2.4, centre (6, 1.6).
     const doc = studio({ type: "placeObject", opId: "f", state: "s0", object: { kind: "spiralStair" }, at: { x: 6, y: 2.4 }, rotation: 0, deck: null });
     const c = { x: 6, y: 1.6 };
-    const dots = atFloor(doc).filter((p) => p.kind === "disc" && "px" in p.radius && near(dist(p.center, c), RM, 1e-6));
+    const dots = atFloor(doc).filter((p) => p.kind === "disc" && "px" in p.radius && close(dist(p.center, c), RM, 1e-6));
     expect(dots.map((p) => (p.kind === "disc" ? angleOf(p.center, c) : null))).toEqual([expect.closeTo(345, 6)]);
     // Its walking line ends at 90°, toward its back edge.
-    const arrow = atFloor(doc).find((p) => p.kind === "polygon" && p.points.length === 3 && near(dist(p.points[0] ?? c, c), RM, 1e-6));
+    const arrow = atFloor(doc).find((p) => p.kind === "polygon" && p.points.length === 3 && close(dist(p.points[0] ?? c, c), RM, 1e-6));
     expect(arrow?.kind === "polygon" ? arrow.points[0] : null).toEqual({ x: expect.closeTo(6, 6), y: expect.closeTo(1.6 + RM, 6) });
   });
 });
@@ -140,7 +134,7 @@ describe("a spiral's rotation", () => {
 // the loft's edge. Dashed at the floor (the stair's top is above the cut), solid at the loft.
 describe("the spiral's landing (AC-05)", () => {
   const corners: Point[] = [{ x: 4.4, y: 1.25 }, { x: 4.4, y: 2.05 }, { x: 3.6, y: 2.05 }, { x: 3.6, y: 1.25 }];
-  const onCorner = (p: Point): boolean => corners.some((c) => near(p.x, c.x) && near(p.y, c.y));
+  const onCorner = (p: Point): boolean => corners.some((c) => close(p.x, c.x) && close(p.y, c.y));
   /** The square's four sides among the layer's segments, each once, with whether it is dashed. */
   const sides = (ps: readonly Primitive[]) =>
     corners.map((a, i) => {

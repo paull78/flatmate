@@ -10,6 +10,7 @@ import { stairRuleOf } from "../src/kinds";
 import { deserialize, serialize } from "../src/serialize";
 import { validateDocument } from "../src/validate";
 import { L_ROOM, LOFT, PLACED_L, PLATFORM, flight2, startingAtPlatform } from "./the-l";
+import { refusal } from "./helpers";
 
 // A stair starts at a deck (stairs.49, AC-07): its steps begin at that deck's top (`startsAt`); its box and stored height
 // stay from its surface to its top. Only the gesture's L sets it, or deleting the deck clears it (stairdraw.08); a front
@@ -17,10 +18,6 @@ import { L_ROOM, LOFT, PLACED_L, PLATFORM, flight2, startingAtPlatform } from ".
 // directly (`startingAtPlatform`); the invariant and loading use the L placeStair makes (PLACED_L).
 
 const run = (doc: Document, ...cmds: readonly Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 const F2 = "f2/o0";
 const P2 = "f2/p0";
 const stair = (doc: Document, id = F2): LayoutObject => {

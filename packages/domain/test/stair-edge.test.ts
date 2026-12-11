@@ -3,18 +3,16 @@ import { describe, expect, it } from "vitest";
 import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import { applyPatch, invertPatch } from "../src/patch";
-import { emptyDocument, type Document, type Placement } from "../src/model";
+import { emptyDocument, type Document } from "../src/model";
 import { stairEdges, stairOnEdge, type StairEdge, type StairRequest } from "../src/queries/stair-edge";
 import { recommendedRun, stairGeometry } from "../src/queries/stairs";
 import { rectangleRoom } from "../src/scripts";
 import { STAIR_RULES } from "../src/stairs";
 import { validateDocument } from "../src/validate";
-import { deepFreeze, place } from "./helpers";
+import { deepFreeze, place, runAll, copiesOf } from "./helpers";
 
 // A stair on a deck's edge (stairdraw.18, .20, AC-03, AC-04, AC-13): which edges a stair can go up to, the straight
 // flight hanging off a point on one, and placeStair placing it in every layout.
-
-const run = (doc: Document, cmds: readonly Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 
 /**
  * The sample room, off the grid: inner faces x 0.47–5.47, y 0.31–5.31, under a 3.20 ceiling, with a hollow loft at
@@ -22,7 +20,7 @@ const run = (doc: Document, cmds: readonly Command[]): Document => cmds.reduce((
  */
 const LOFT = "loft/k0";
 const room = (): Document =>
-  run(emptyDocument(), [
+  runAll(emptyDocument(), [
     ...rectangleRoom({ x: 0.37, y: 0.21 }, 5.2, 5.2, "r"),
     { type: "setCeiling", height: 3.2 },
     { type: "addDeck", opId: "loft", preset: "loft", at: { x: 4.42, y: 4.51 }, w: 2.1, d: 1.6, name: "Loft" },
@@ -32,7 +30,7 @@ const room = (): Document =>
 /** The room with a 2.00 × 1.40 platform at +0.45, x 0.60–2.60, y 0.80–2.20. */
 const PLATFORM = "plat/k0";
 const withPlatform = (doc: Document, rotation = 0, at = { x: 1.6, y: 1.5 }): Document =>
-  run(doc, [{ type: "addDeck", opId: "plat", preset: "platform", at, w: 2, d: 1.4, rotation, name: "Platform" }]);
+  runAll(doc, [{ type: "addDeck", opId: "plat", preset: "platform", at, w: 2, d: 1.4, rotation, name: "Platform" }]);
 
 const near = (p: { x: number; y: number }, x: number, y: number): boolean => Math.abs(p.x - x) < 1e-9 && Math.abs(p.y - y) < 1e-9;
 const shape = (e: StairEdge) => ({ deck: e.deck, a: [round(e.a.x), round(e.a.y)], b: [round(e.b.x), round(e.b.y)], normal: [round(e.normal.x), round(e.normal.y)] });
@@ -41,7 +39,6 @@ const round = (v: number): number => Math.round(v * 1e6) / 1e6 + 0;
 type Asked = Partial<Omit<StairRequest, "at">>;
 const straight = (at: { x: number; y: number }, extra: Asked = {}): StairRequest => ({ state: "s0", kind: "stair", deck: LOFT, at, shape: "straight", surface: null, ...extra });
 const placeCmd = (opId: string, at: { x: number; y: number }, extra: Asked = {}): Command => ({ type: "placeStair", opId, ...straight(at, extra) });
-const copies = (doc: Document, object: string): Placement[] => Object.values(doc.placements).filter((p) => p.object === object).sort((a, b) => (a.state < b.state ? -1 : 1));
 
 describe("stairEdges (AC-03)", () => {
   it("stairEdges lists the loft's free edges and leaves out the one flush on a wall", () => {
@@ -132,7 +129,7 @@ describe("placeStair (AC-04)", () => {
     const [f] = unwrap(stairOnEdge(doc, straight({ x: 4.237, y: 3.71 }))).flights;
     const next = unwrap(execute(doc, placeCmd("ps", { x: 4.237, y: 3.71 }))).doc;
     expect(next.objects["ps/s0/o0"]).toMatchObject({ kind: "stair", w: { standard: f?.w }, d: { standard: f?.d }, h: { standard: 2.15 }, reaches: LOFT, startsAt: null });
-    expect(copies(next, "ps/s0/o0").map((p) => ({ state: p.state, at: p.at, rotation: p.rotation, deck: p.deck }))).toEqual([
+    expect(copiesOf(next, "ps/s0/o0").map((p) => ({ state: p.state, at: p.at, rotation: p.rotation, deck: p.deck }))).toEqual([
       { state: "n/s0", at: f?.at, rotation: f?.rotation, deck: null },
       { state: "s0", at: f?.at, rotation: f?.rotation, deck: null },
     ]);
@@ -146,7 +143,7 @@ describe("placeStair (AC-04)", () => {
     const mid = { x: (edge.a.x + edge.b.x) / 2, y: (edge.a.y + edge.b.y) / 2 };
     const [f] = unwrap(stairOnEdge(turned, straight(mid, { deck: PLATFORM }))).flights;
     const next = unwrap(execute(turned, placeCmd("ps", mid, { deck: PLATFORM }))).doc;
-    expect(copies(next, "ps/s0/o0")[0]).toMatchObject({ at: f?.at, rotation: 120 });
+    expect(copiesOf(next, "ps/s0/o0")[0]).toMatchObject({ at: f?.at, rotation: 120 });
     expect(next.objects["ps/s0/o0"]).toMatchObject({ reaches: PLATFORM, h: { standard: 0.45 } });
   });
 

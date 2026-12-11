@@ -2,16 +2,11 @@ import { describe, expect, it } from "vitest";
 import { PROJECT_FIELDS, emptyDocument, rectangleRoom, type Command, type Document } from "@fm/domain";
 import { sheetPages, type SheetPage } from "../src/export/sheet";
 import { withCommands } from "./builders";
-import { FakeHost, FakeShell } from "./fake-shell";
+import { FakeShell } from "./fake-shell";
+import { datedHost } from "./kit";
 
 // A column too full for its page (sheetset.21; AC-09, AC-07): the notes shorten to 2 lines first; when it still doesn't
 // fit, the rooms table goes and a note names the papers that hold it all. It never blocks a save.
-
-function host(): FakeHost {
-  const h = new FakeHost();
-  h.today = () => "2026-10-13";
-  return h;
-}
 
 const NOTES = "Notes about the flat, its furniture and what to check on site before ordering anything. ".repeat(6).slice(0, 500);
 
@@ -24,7 +19,7 @@ function fullDoc(rooms: number): Document {
   return withCommands(doc, ...fields);
 }
 
-const sheet = (doc: Document, paper: "A4" | "A3" = "A4") => sheetPages(doc, { projectName: "Flat Rossi", paper, scale: "fit", host: host(), finishes: true });
+const sheet = (doc: Document, paper: "A4" | "A3" = "A4") => sheetPages(doc, { projectName: "Flat Rossi", paper, scale: "fit", host: datedHost(), finishes: true });
 const noteLines = (page: SheetPage): string[] =>
   page.primitives.flatMap((p) => (p.kind === "text" && p.size === 2.3 ? [p.text] : []));
 

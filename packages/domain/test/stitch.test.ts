@@ -4,24 +4,15 @@ import type { Command } from "../src/commands/types";
 import { motifDefaults } from "../src/finishes";
 import type { Document, EntityRef } from "../src/model";
 import { openingGeometry } from "../src/queries/openings";
-import { docOf, rectDoc, withOpening } from "./helpers";
+import { docOf, rectDoc, withOpening, refusal, run } from "./helpers";
 import { kinkedHouseDoc } from "./fixtures/kinked-house";
+import { navy } from "./finishes-kit";
 
 // Stitching (straight.05, .17): deleting a wall that cut another stitches the pieces it leaves, when they are now in
 // line and alike; Delete on a straight joint joins it, or refuses naming the difference; a near-straight joint refuses.
 
-const navy = { ...motifDefaults("plain"), colour: "#2f3e57" };
 const white = { ...motifDefaults("plain"), colour: "#ffffff" };
 
-function run(doc: Document, cmd: Command): Document {
-  const r = execute(doc, cmd);
-  if (!r.ok) throw new Error(r.error.message);
-  return r.value.doc;
-}
-const refusal = (doc: Document, cmd: Command): string => {
-  const r = execute(doc, cmd);
-  return r.ok ? "accepted" : r.error.message;
-};
 const del = (ids: EntityRef[]): Command => ({ type: "deleteEntities", ids });
 const joint = (id: string): EntityRef => ({ table: "joints", id });
 const wallRef = (id: string): EntityRef => ({ table: "walls", id });

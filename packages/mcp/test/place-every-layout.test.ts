@@ -1,22 +1,15 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { DrawingSummary } from "../src/drawing";
 import type { EditorSession } from "../src/session";
-import { createTools, type DrawingTools, type Reply } from "../src/tools";
-import { TestServer } from "./harness";
+import { createTools, type DrawingTools } from "../src/tools";
+import { TestServer, ok, listing } from "./harness";
 
-// place_object's everyLayout (mcp-fixes step 04, AC-12, AC-13): false places an exception in one layout, true every
+// place_object's everyLayout (AC-12, AC-13): false places an exception in one layout, true every
 // layout or nothing, omitted every layout where it fits, else one with a note (mcp-fixes.05).
 
 const sessions: EditorSession[] = [];
 afterEach(() => {
   for (const s of sessions.splice(0)) s.close();
 });
-
-function ok(r: Reply): string {
-  expect(r.isError, r.text).toBe(false);
-  return r.text;
-}
-const listing = async (tools: DrawingTools): Promise<DrawingSummary> => JSON.parse(ok(await tools.getDrawing({})));
 
 /** A 6 × 2.4 m room in two layouts, Day (s0) and Night. */
 async function flat(): Promise<{ tools: DrawingTools; day: string; night: string }> {
@@ -28,7 +21,7 @@ async function flat(): Promise<{ tools: DrawingTools; day: string; night: string
   ok(await tools.drawRoom({ corner: { x: 0, y: 0 }, width: 6, depth: 2.4 }));
   const day = (await listing(tools)).layouts[0]?.id ?? "";
   ok(await tools.rename({ id: day, name: "Day" }));
-  const night = (JSON.parse(ok(await tools.addLayout({ name: "Night" }))) as { result: { layout: { id: string } } }).result.layout.id;
+  const night = (JSON.parse(ok(await tools.addLayout({ name: "Night" }))) as { result: { layout: string } }).result.layout;
   return { tools, day, night };
 }
 

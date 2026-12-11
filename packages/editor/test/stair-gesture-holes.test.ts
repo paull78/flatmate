@@ -9,13 +9,13 @@ import { labelBox } from "../src/view/labels";
 import { CANVAS_STYLE } from "../src/view/plan-style";
 import { ON_FLOOR, cabinDoc, notchedCabinDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { prompt } from "./scene-readers";
 
 // The stair gesture on a hole's side (stairwell.17, .22; AC-07): the notch's west side (x 1.40, y 2.25–2.90) catches a
 // ship's ladder hanging east into the notch; the loft's east side stops at the notch, so nothing catches across it.
 
 const LOFT = "loft/k0";
 const LADDER = { state: "s0", kind: "shipsLadder", surface: null };
-const prompt = (shell: FakeShell): string => shell.view().commandBar.prompt;
 function shellOf(doc: Document, kind: string): FakeShell {
   const shell = FakeShell.withDocument(doc);
   shell.ui({ type: "setSnapStep", step: 0.1 });

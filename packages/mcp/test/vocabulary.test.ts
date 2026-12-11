@@ -5,7 +5,7 @@ import { createMcpServer } from "../src/server";
 import { createTools } from "../src/tools";
 import { TestServer } from "./harness";
 
-// One vocabulary on the MCP surface (mcp steps 04 and 05): "layout", never "state" (AC-09, mcp.04).
+// One vocabulary on the MCP surface : "layout", never "state" (AC-09, mcp.04).
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -75,7 +75,7 @@ describe('"layout", never "state" (AC-09)', () => {
     await call(client, "create_project", { name: "Words" });
     await call(client, "draw_room", { corner: { x: 0, y: 0 }, width: 6, depth: 4 });
     const added = JSON.parse((await call(client, "add_layout", { name: "Night" })).text);
-    expect(added.result.layout).toMatchObject({ name: "Night" });
+    expect(typeof added.result.layout).toBe("string"); // the bare id (toolsreview AC-02)
     const placed = await call(client, "place_object", { layout: "s0", kind: "bed", centre: { x: 2, y: 2 } });
     expect(placed.isError, placed.text).toBe(false);
     for (const k of keysOf(JSON.parse(placed.text))) expect(k).not.toMatch(/state/i);

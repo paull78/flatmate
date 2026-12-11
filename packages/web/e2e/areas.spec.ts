@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { COLORS } from "@fm/editor";
 import { dragFromTo, drawRectRoom, moveTo, toScreen, type WorldPoint } from "./support/canvas";
 
-// Named areas in the browser (areas step 08; AC-02, AC-05, AC-06), Canvas2D only (headless has no WebGL2, direct.30):
+// Named areas in the browser (AC-02, AC-05, AC-06), Canvas2D only (headless has no WebGL2, direct.30):
 // Z and a drag draw "Area 1", selected; typing in Properties renames it; its tag draws inside its rectangle, and its
 // outline only while selected. Room 6 × 4 (faces x 0.1–5.9, y 0.1–3.9); the area 1–3 × 1–3.
 

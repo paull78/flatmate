@@ -5,6 +5,7 @@ import { countPixels, expectPixel } from "./support/pixels";
 import { SERVER } from "./support/server";
 import { deleteProjects } from "./support/stored";
 import { copyStudio } from "./support/studio-copy";
+import { canvasOf } from "./support/app-driver";
 
 // The strip under the plan (spec "The strip", AC-09). The studio's copy has two sections: A along it, B across it.
 //
@@ -18,7 +19,6 @@ const SECTIONS = {
   B: { id: "B", a: { x: 5.75, y: -0.5 }, b: { x: 5.75, y: 3 }, side: 1, depth: null },
 };
 
-const canvasOf = (page: Page): Locator => page.getByTestId("canvas");
 const stripOf = (page: Page): Locator => page.getByTestId("section-strip");
 const drawing = (page: Page): Locator => page.getByTestId("section-strip-canvas");
 const letter = (page: Page, section: string): Locator => stripOf(page).locator(`button[data-section="${section}"]`);

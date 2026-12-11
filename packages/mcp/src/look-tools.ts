@@ -37,8 +37,8 @@ export function lookTools({ session, edit }: ToolKit): LookTools {
       if (doc === null) return fail(NO_DRAWING);
       if (view !== "plan" && region) return fail("A region applies to the plan view only");
       if (view === "plan" && (yaw !== undefined || tilt !== undefined)) return fail("A yaw and a tilt apply to the 3D view only");
-      if (view !== "3d" && roof !== undefined) return fail("roof applies to the 3D view only");
-      if (view !== "3d" && (centre !== undefined || zoom !== undefined || lofts !== undefined)) return fail("centre, zoom and lofts apply to the 3D view only");
+      if (view !== "3d" && roof !== undefined) return fail("A roof applies to the 3D view only");
+      if (view !== "3d" && (centre !== undefined || zoom !== undefined || lofts !== undefined)) return fail("A centre, a zoom and lofts apply to the 3D view only");
       if (view === "section" && (yaw !== undefined || tilt !== undefined)) return fail("A yaw and a tilt apply to the 3D view only");
       if (view !== "section" && section !== undefined) return fail('A section applies to view "section" only');
       if (region && !(region.min.x < region.max.x && region.min.y < region.max.y)) return fail(FLAT_REGION);

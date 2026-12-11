@@ -61,7 +61,7 @@ export const MAX_UNDERLAY_DATA_CHARS = MAX_MESSAGE_BYTES - 8_000;
 /** The studio logo's longest side in pixels, and its base64 data in chars: it prints a few centimetres wide at most (sheetset.21). */
 export const LOGO_LONG_SIDE = 600;
 export const MAX_LOGO_DATA_CHARS = 200_000;
-/** Names: projects, people, and the drawing's labels, rooms and layouts (the domain uses it too, cleanup step 11). */
+/** Names: projects, people, and the drawing's labels, rooms and layouts (the domain uses it too). */
 export const MAX_NAME_CHARS = 200;
 
 /** The wire's id pattern, which the domain's isValidId uses through isWireId. Project IDs are UUIDs; entity IDs look like "<uuid>/j0". */

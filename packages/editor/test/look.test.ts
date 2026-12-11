@@ -7,9 +7,10 @@ import type { Primitive } from "../src/view/scene-types";
 import { roomDoc, wallBetween, withCommands } from "./builders";
 import { floorView } from "../src/view/plan-view";
 import { CHROME_FONT, textWidth } from "../src/view/fonts";
+import { rng } from "./numbers";
 
 // Claude's look picture (import.12, AC-08, AC-14): what it holds, as plain data. One SVG unit is one look pixel, so
-// px sizes are look pixels; the PNG and its pixel checks are the MCP shell's (step 08).
+// px sizes are look pixels; the PNG and its pixel checks are the MCP shell's.
 
 /** A 900 × 1400 px picture at 0.01 m/px (9 × 14 m), top-left at (−1.37, 5.21): rect x −1.37..7.63, y −8.79..5.21. */
 const UNDER = withCommands(roomDoc(), { type: "placeUnderlay", pictureId: "p1", data: "QUFB/+/=", width: 900, height: 1400, at: { x: -1.37, y: 5.21 } });
@@ -96,16 +97,6 @@ function rulerProblems(p: LookPicture): string[] {
 }
 
 /** mulberry32, as packages/domain/test/helpers.ts `rng`: a failure reproduces from its seed. */
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 describe("lookPicture: framing (import.12, AC-08)", () => {
   it("frames a region taller than wide on its height: long side 1100", () => {
@@ -366,7 +357,8 @@ describe("lookPicture: the plan in LOOK_STYLE", () => {
     expect(furniture.size).toBeGreaterThan(0);
     const drawn = new Set(p.primitives.map((q) => JSON.stringify(q)));
     for (const q of furniture) expect(drawn.has(q)).toBe(true);
-    const ruler = new Set<string>([LOOK_RULER.ink, LOOK_RULER.band, LOOK_RULER.grid]);
+    // Blocked zones and their marks in the app's amber (toolsreview AC-07).
+    const ruler = new Set<string>([LOOK_RULER.ink, LOOK_RULER.band, LOOK_RULER.grid, COLORS.warning, COLORS.warningLine, COLORS.warningMark, COLORS.warningGlyph]);
     const rest = [...p.primitives.slice(0, start), ...p.primitives.slice(start + plan.length)].filter((q) => !furniture.has(JSON.stringify(q)));
     for (const q of rest) expect(ruler.has(q.color), `${q.kind} ${q.color}`).toBe(true);
     const texts = plan.flatMap((q) => (q.kind === "text" ? [q] : []));

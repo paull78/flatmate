@@ -65,7 +65,7 @@ Positions are world metres; `unit` 0 is metres scaled by zoom, 1 is CSS pixels; 
 
 ## Layers and draw order
 
-The 18 layers paint back to front: grid, ghosts, finishes, zoneFills, deckFloors, decks, objects, overheads, warnings, walls, openings, deckLabels, tags, dimensions, marks, annotations, overlays, presence (`LAYER_ORDER`, [editor.md](editor.md)).
+The 19 layers paint back to front: grid, ghosts, finishes, zoneFills, deckFloors, decks, objects, overheads, warnings, walls, openings, headroom, deckLabels, tags, dimensions, marks, annotations, overlays, presence (`LAYER_ORDER`, [editor.md](editor.md)).
 
 Canvas2D paints in scene order. The GPU renderers paint layer by layer and, within a layer, polygons, then segments, arcs and discs, with all text after all geometry. So a layer must not rely on paint order where shapes of different kinds overlap: the shapes avoid each other (a dimension line stops at its label plate), or the clip rule cuts them.
 

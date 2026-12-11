@@ -53,6 +53,7 @@ export function selectableAt(doc: Document, layout: string | null, ref: EntityRe
     case "ceilings":
     case "sheets":
       return false;
+    case "dormers": // at every level, as the roof draws at every level (dormers.12)
     case "roofWindows": // at every level, as the roof draws at every level (roofwin.09)
       return true;
     case "sections": // a section cuts every level, and its mark draws at every level (section.55)

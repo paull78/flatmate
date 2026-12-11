@@ -1634,7 +1634,8 @@
     "d": 2.3
    }
   },
-  "roofWindows": {}
+  "roofWindows": {},
+  "dormers": {}
  },
  "versions": {
   "joints": {
@@ -1741,7 +1742,8 @@
    "studio-kitchen/a0": "studio-55",
    "studio-living/a0": "studio-56"
   },
-  "roofWindows": {}
+  "roofWindows": {},
+  "dormers": {}
  },
  "receipts": {
   "studio-0": {

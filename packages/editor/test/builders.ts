@@ -37,7 +37,7 @@ export function clearRoomDoc(w: number, h: number, prefix: string): Document {
   return doc;
 }
 
-/** The sample room with the step 3 divider from (3,0) to (3,4). */
+/** The sample room with Try it step 3's divider from (3,0) to (3,4). */
 export function dividedRoomDoc(): Document {
   return unwrap(execute(roomDoc(), { type: "addWall", opId: "div", from: { at: { x: 3, y: 0 } }, to: { at: { x: 3, y: 4 } } })).doc;
 }

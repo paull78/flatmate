@@ -4,7 +4,7 @@ import { createTools, type Reply } from "../src/tools";
 import { TestServer, withListings } from "./harness";
 import { pngSize } from "./pictures";
 
-// look's centre, zoom and lofts through the tool (camera3d.11, .50, step 09, AC-08): passed to the editor's lookScene3d,
+// look's centre, zoom and lofts through the tool (camera3d.11, .50, AC-08): passed to the editor's lookScene3d,
 // its refusals and caption returned as they are; 3D only.
 
 const sessions: EditorSession[] = [];
@@ -47,7 +47,7 @@ describe("look in 3D with centre, zoom and lofts (AC-08)", () => {
   it("refuses centre, zoom and lofts outside the 3D view", async () => {
     const tools = await room();
     for (const extra of [{ centre: { x: 1, y: 1 } }, { zoom: 2 }, { lofts: false }]) {
-      expect(await tools.look({ view: "plan", ...extra })).toEqual({ text: "centre, zoom and lofts apply to the 3D view only", isError: true });
+      expect(await tools.look({ view: "plan", ...extra })).toEqual({ text: "A centre, a zoom and lofts apply to the 3D view only", isError: true });
     }
   });
 });

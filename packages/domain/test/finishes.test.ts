@@ -104,7 +104,7 @@ describe("firstLabelId, roomFinish and nextRoomName", () => {
   });
 });
 
-describe("the surfaces a motif suits (surfaces.03, step 01)", () => {
+describe("the surfaces a motif suits (surfaces.03)", () => {
   it("every motif suits at least one surface", () => {
     for (const id of MOTIF_IDS) expect(MOTIFS[id].surfaces.length).toBeGreaterThan(0);
   });

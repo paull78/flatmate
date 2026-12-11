@@ -14,7 +14,7 @@ import { MAX_OP_ID_LENGTH, opIdUsed } from "./op-ids";
 import { splitWallAt } from "./split-at";
 import type { CommandOf, CommandResult } from "./types";
 
-// splitWall (straight step 12, spec M2 "Split"): a wall cut in two at a distance along its room-side face from the
+// splitWall (spec M2 "Split"): a wall cut in two at a distance along its room-side face from the
 // face's start, as the Split gesture's typed value and Claude's split_wall give it. Both pieces copy the row; openings
 // move to their piece at their world places; a split inside an opening or leaving a piece under 1 cm refuses.
 

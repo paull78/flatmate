@@ -4,13 +4,12 @@ import type { InvariantId } from "../src/errors";
 import type { Document } from "../src/model";
 import { parseWall } from "../src/shape";
 import { validateDocument } from "../src/validate";
-import { loops, rectLoop, wallRow, type Spec } from "./helpers";
+import { loops, rectLoop, wallRow, type Spec, mm } from "./helpers";
 
 // Columns as wall rows (pillars.01, .04, .18, .21): sizes by role, ends free or in a wall's line, free bodies clear.
 
 /** An 8 × 6 m room of 0.20 walls R1..R4 (R1 along y = 0, inner faces at 0.1, 7.9 and 5.9). */
 const ROOM = rectLoop("R", 0, 0, 8, 6);
-const mm = (v: number): number => Math.round(v * 1000) / 1000;
 
 /** A column K centred at (cx, cy), w along its centreline turned `rotation` degrees, d deep; joints Ka and Kb. */
 function column(cx: number, cy: number, w: number, d: number, rotation = 0, round = false): Spec {

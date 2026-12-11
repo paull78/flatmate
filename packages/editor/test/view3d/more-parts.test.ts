@@ -8,6 +8,7 @@ import type { Box3, Part } from "../../src/view3d/parts/types";
 import { STYLE_3D } from "../../src/view3d/style";
 import { roomDoc, withCommands } from "../builders";
 import { PARTS_KINDS, kind, namedSizes, pieceOf } from "./parts-fixtures";
+import { near } from "../numbers";
 
 // The plant, cot, radiator and towel rail in 3D (catalog.08, .14, .23; AC-08): each draws convex parts in its box, by
 // the rules every kind meets (parts-properties.test.ts, through PARTS_KINDS: inside the shape and range, filling the
@@ -15,7 +16,6 @@ import { PARTS_KINDS, kind, namedSizes, pieceOf } from "./parts-fixtures";
 
 const KINDS = ["plant", "cot", "radiator", "towelRail"] as const;
 const FACE_CAP = 150;
-const near = (u: number, v: number) => Math.abs(u - v) < 1e-9;
 const partsOf = (id: string, w: number, d: number, h: number): readonly Part[] => appearanceOf(id)("standard", w, d, h);
 const boxes = (parts: readonly Part[]): Box3[] => parts.flatMap((p) => (p.shape === "box" ? [p.at] : []));
 const cylinders = (parts: readonly Part[]): Box3[] => parts.flatMap((p) => (p.shape === "cylinder" ? [p.at] : []));
@@ -98,7 +98,7 @@ describe("a rug in 3D: one thin slab of its drawn shape (spec \"New kinds\")", (
       const room = withCommands(roomDoc(),
         { type: "placeObject", deck: null, opId: "r", state: "s0", object: { kind: id }, at: { x: 3, y: 3 } },
         { type: "placeObject", deck: null, opId: "s", state: "s0", object: { kind: "armchair" }, at: { x: 3, y: 2.6 } });
-      const pieces = view3dItems(room, "s0", null, new Set(), false).flatMap((i) => (i.item === "piece" ? [i] : []));
+      const pieces = view3dItems(room, "s0").flatMap((i) => (i.item === "piece" ? [i] : []));
       const rug = pieces.find((p) => p.objectKind === id);
       expect(rug?.bottom).toBe(0);
       expect(rug?.top).toBeCloseTo(0.01, 9);
@@ -117,7 +117,7 @@ describe("the radiator and towel rail stand at their elevation in the 3D view", 
 
   for (const [id, top] of [["radiator", 0.75], ["towelRail", 1.35]] as const) {
     it(`${id}: every part's faces lie in 0.15–${top}`, () => {
-      const item = view3dItems(placed(id), "s0", null, new Set(), false).find((i) => i.item === "piece");
+      const item = view3dItems(placed(id), "s0").find((i) => i.item === "piece");
       if (item?.item !== "piece") throw new Error("no piece");
       expect(item.bottom).toBe(0.15);
       expect(item.top).toBeCloseTo(top, 9);

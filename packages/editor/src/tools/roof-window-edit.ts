@@ -1,4 +1,4 @@
-import { ROOF_WINDOW_SIZES, add, dot, roofBox, roofWindowView, roofWindowViews, roundMm, scale, type Document, type ResizeSide, type RoofWindowView } from "@fm/domain";
+import { ROOF_WINDOW_SIZES, add, dot, floorWallBodies, roofBox, roofWindowType, roofWindowCandidate, roofWindowView, roofWindowViews, roundMm, scale, type Document, type ResizeSide, type RoofWindowView, type Falls } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { sideOf, widthSide } from "../snapping/resize";
 import { pullToLine } from "./pull-line";
@@ -28,13 +28,43 @@ function lines(doc: Document, skip: string | null): { xs: number[]; ys: number[]
 }
 
 /**
- * A roof window's centre `at` with plan half-sizes `half`, moved on each axis so that the side nearer a line, within
+ * A roof window's centre `at`, its plan half-sizes from `v`, moved on each axis so that the side nearer a line, within
  * `tol` metres, lies on it; `at` as given when nothing is near, or with `tol` 0 (Ctrl). `skip`: the window being moved.
+ * A balcony window's low side then leaves any wall body it ends on (`offWalls`).
  */
-export function snapRoofWindowAt(doc: Document, skip: string | null, at: Point, half: Point, tol: number): Point {
+export function snapRoofWindowAt(doc: Document, skip: string | null, at: Point, v: Pick<RoofWindowView, "rect" | "slope" | "type">, tol: number): Point {
   if (tol <= 0) return at;
+  const half = halfOf(v);
   const { xs, ys } = lines(doc, skip);
-  return { x: roundMm(pullToLine(at.x, half.x, xs, tol)), y: roundMm(pullToLine(at.y, half.y, ys, tol)) };
+  const snapped = { x: roundMm(pullToLine(at.x, half.x, xs, tol)), y: roundMm(pullToLine(at.y, half.y, ys, tol)) };
+  return roofWindowType(v) === "balcony" ? offWalls(doc, snapped, half, v.slope) : snapped;
+}
+
+/** Below this a side touches a face rather than lying inside the body; within EDGE past the outer face it is on it, as I28 reads a side less than 1 mm past an edge. */
+const TOUCH = 1e-6;
+const EDGE = 0.001;
+
+/**
+ * A balcony window's centre moved so its low side lies on no floor wall's body that crosses its fall under its width
+ * (balconywin.28, AC-13): such a side moves to the body's face on the window's high side, the room side, rounded to
+ * the millimetre away from the wall, so its clear zone never starts in a wall. Repeated for walls side by side.
+ */
+function offWalls(doc: Document, at: Point, half: Point, slope: Falls): Point {
+  const axis = slope === "-y" || slope === "+y" ? "y" : "x";
+  const other = axis === "y" ? "x" : "y";
+  const up = slope === "-y" || slope === "-x" ? 1 : -1; // uphill along the axis
+  const bodies = [...floorWallBodies(doc).values()].map((q) => ({
+    lo: Math.min(...q.map((p) => p[axis])), hi: Math.max(...q.map((p) => p[axis])),
+    from: Math.min(...q.map((p) => p[other])), to: Math.max(...q.map((p) => p[other])),
+  })).filter((b) => b.to - b.from > b.hi - b.lo && b.from < at[other] + half[other] - TOUCH && b.to > at[other] - half[other] + TOUCH);
+  let centre = at[axis];
+  for (let moved = true; moved;) {
+    const low = centre - up * half[axis];
+    const on = bodies.find((b) => (up > 0 ? low >= b.lo - EDGE && low < b.hi - TOUCH : low <= b.hi + EDGE && low > b.lo + TOUCH));
+    moved = on !== undefined;
+    if (on) centre = up > 0 ? Math.ceil((on.hi + half[axis]) * 1000 - TOUCH) / 1000 : Math.floor((on.lo - half[axis]) * 1000 + TOUCH) / 1000;
+  }
+  return axis === "y" ? { x: at.x, y: centre } : { x: centre, y: at.y };
 }
 
 /** A view's plan half-sizes. */
@@ -69,12 +99,17 @@ export function roofWindowResize(doc: Document, v: RoofWindowView, side: ResizeS
   return along ? { at: centre, w: v.w, l: size } : { at: centre, w: size, l: v.l };
 }
 
-/** A drag of a selected roof window by `delta` (already stepped): its new centre, snapped; null for a gone window. */
+/**
+ * A drag of a selected roof window by `delta` (already stepped): its new centre, snapped with the sizes of the slope
+ * under it there, the one the move stores (attic.30); null for a gone window.
+ */
 export function roofWindowMoveTry(doc: Document, id: string, delta: Point, tol: number): DragTry | null {
   const v = roofWindowView(doc, id);
   if (!v) return null;
   const moved = add(v.at, delta);
-  return { kind: "roofWindowMove", at: snapRoofWindowAt(doc, id, { x: roundMm(moved.x), y: roundMm(moved.y) }, halfOf(v), tol) };
+  const at = { x: roundMm(moved.x), y: roundMm(moved.y) };
+  const there = roofWindowCandidate(doc, { id, at, w: v.w, l: v.l, ...(v.type ? { type: v.type } : {}) }) ?? v; // no falls: the slope at the new centre
+  return { kind: "roofWindowMove", at: snapRoofWindowAt(doc, id, at, there, tol) };
 }
 
 /** A side grip's drag: the window's new centre and sizes; null for a gone window. */

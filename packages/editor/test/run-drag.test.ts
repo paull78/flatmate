@@ -6,7 +6,7 @@ import { dividedRoomDoc, jointAt, pointOf, roomDoc, wallBetween, wallDoc, withCo
 import { FakeShell } from "./fake-shell";
 import { kinkedHouseDoc } from "./fixtures/kinked-house";
 
-// Step 05 (straight.02, .03, .04): a wall drag moves the wall's straight run; a connected run only across itself;
+// straight.02, .03, .04: a wall drag moves the wall's straight run; a connected run only across itself;
 // a free run like an object; Ctrl keeps the axis and rounds to the millimetre. The grid is 0.2 m at 80 px/m.
 
 describe("a wall drag moves its run, across only", () => {

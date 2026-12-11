@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { validateDocument, type Command, type Document, type Placement } from "@fm/domain";
+import { type Command, type Document, type Placement } from "@fm/domain";
 import type { Point } from "@fm/protocol";
-import type { ObjectGhost } from "../../src/tools/types";
-import type { Primitive } from "../../src/view/scene-types";
 import { roomDoc, withCommands } from "../builders";
 import { FakeShell } from "../fake-shell";
+import { ghost, texts } from "../scene-readers";
+import { checked } from "../kit";
 
 // The fix offer (stairdraw.48): before click 1 a red ghost's prompt and chips are live, worked out from the ghost
 // under the cursor. Click 1 on a red straight flight pins that point's chips; while the top is fixed no pointer move
@@ -26,10 +26,6 @@ const box = (opId: string, at: Point, h = 1): Command[] => [
   { type: "placeObject", linked: false, opId, state: "s0", object: { kind: "block", size: { w: 0.6, d: 0.6 } }, at, rotation: 0, deck: null },
   ...(h === 1 ? [] : [{ type: "setObjectSize", objectId: `${opId}/o0`, w: 0.6, d: { standard: 0.6 }, h: { standard: h }, z: { standard: 0 } } satisfies Command]),
 ];
-function checked(doc: Document): Document {
-  expect(validateDocument(doc)).toEqual({ ok: true, value: undefined });
-  return doc;
-}
 const short = (): Document => checked(withCommands(roomDoc(), ...base, ...box("b", { x: 4.5, y: 2.3 })));
 /** `short`, plus a 2.00 tall box under the left L's lower flight (x 3.0–3.6, y 0.8–1.4): from (1.9, 2) the left L is red, the right one fits. */
 const leftBlocked = (): Document => checked(withCommands(short(), ...box("l", { x: 3.3, y: 1.4 }, 2)));
@@ -41,7 +37,6 @@ function shellOf(doc: Document): FakeShell {
   return shell;
 }
 const TOP: Point = { x: 2.6, y: 2.03 };
-const ghost = (shell: FakeShell): ObjectGhost | null => (shell.state.tool.name === "object" ? shell.state.tool.state.ghost : null);
 const phase = (shell: FakeShell): string | null => (shell.state.tool.name === "object" ? (shell.state.tool.state.stair?.phase ?? null) : null);
 // The text before the ghost's numbers (AC-09), which have their own test.
 const prompt = (shell: FakeShell): string => shell.view().commandBar.prompt.replace(/ · \d+ (risers|rungs) × .*$/, "");
@@ -51,7 +46,6 @@ const chipId = (shell: FakeShell, label: string): string => {
   if (!chip) throw new Error(`no chip ${label}: ${JSON.stringify(shell.view().commandBar.chips)}`);
   return chip.id;
 };
-const texts = (ps: readonly Primitive[]): string[] => ps.flatMap((p) => (p.kind === "text" ? [p.text] : []));
 const overlays = (shell: FakeShell): string[] => texts(shell.scene().layers.find((l) => l.name === "overlays")?.primitives ?? []);
 const placed = (shell: FakeShell, kind: string): Placement[] =>
   Object.values(shell.doc().placements).filter((p) => shell.doc().objects[p.object]?.kind === kind).sort((a, b) => a.state.localeCompare(b.state));

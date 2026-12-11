@@ -1,7 +1,7 @@
 import { reasonOf } from "../toast-text";
 import type { Field } from "../view/view-model-types";
 import { NEAR_SQUARE_DEG } from "../snapping/near-square";
-import { FLOOR_BASE, ceilingAlong, deckLabel, deckView, halfWallTop, roundMm, wallHelperDimension, wallRange, type Document, shown, offAxisAngle, straightenPlans } from "@fm/domain";
+import { FLOOR_BASE, MIN_WALL_TOP, ceilingAlong, deckLabel, deckView, execute, halfWallTop, roundMm, wallHelperDimension, wallRange, type Document, shown, offAxisAngle, straightenPlans } from "@fm/domain";
 import { field, numberField, parseNumber, type FieldCommand, type Properties } from "./fields";
 import { wallSideCommand, wallSideFields } from "./wall-finish";
 
@@ -25,7 +25,7 @@ export function wallFields(doc: Document, wallId: string): Properties {
       field("Wall", "length", "Length", shown(h.length), "m"),
       numberField("Wall", "thickness", "Thickness", shown(wall.thickness), "m", 0.05),
       field("Wall", "base", "Base", base ? deckLabel(base) : "Floor", null),
-      { ...field("Wall", "toCeiling", "To ceiling", String(full), null, false), toggle: true },
+      ...toCeilingFields(doc, wallId, full),
       full ? field("Wall", "top", "Top", top, "m") : numberField("Wall", "top", "Top", top, "m", 0.01),
       ...angleField(doc, wallId),
       ...straightenField(doc, wallId),
@@ -35,7 +35,6 @@ export function wallFields(doc: Document, wallId: string): Properties {
 }
 
 export function wallFieldCommand(doc: Document, wallId: string, fieldId: string, value: string): FieldCommand {
-  const range = wallRange(doc, wallId);
   switch (fieldId) {
     case "thickness": {
       const thickness = parseNumber(value);
@@ -47,17 +46,48 @@ export function wallFieldCommand(doc: Document, wallId: string, fieldId: string,
     }
     case "straighten":
       return { type: "straightenWalls", wallId };
-    case "toCeiling":
+    case "toCeiling": {
       if (value === "true") return { type: "setWallTop", wallId, top: "ceiling" };
       if (value !== "false") return null;
-      // Switched off, the wall keeps its height above its base as a fixed top and stops following the ceiling; typing a
-      // lower Top makes it a half wall (decks.56). Under a slope a full wall rises to the highest ceiling over it, and a
-      // fixed top may reach only the lowest (I17, roofs.17): it takes that, so the switch is never refused.
-      return range ? { type: "setWallTop", wallId, top: roundMm(Math.min(range.top, ceilingAlong(doc, wallId)) - range.bottom) } : null;
+      const top = offTop(doc, wallId);
+      return top === null ? null : { type: "setWallTop", wallId, top };
+    }
     default:
       if (fieldId.startsWith("left.") || fieldId.startsWith("right.")) return wallSideCommand(doc, wallId, fieldId, value);
       return null;
   }
+}
+
+/**
+ * The fixed top a full wall takes when "To ceiling" is switched off, or null without a range: its height above its base,
+ * stopping following the ceiling; typing a lower Top then makes it a half wall (decks.56). Under a slope a full wall
+ * rises to the highest ceiling over it and a fixed top may reach only the lowest (I17, roofs.17), so it takes the
+ * lowest ceiling along it.
+ */
+function offTop(doc: Document, wallId: string): number | null {
+  const range = wallRange(doc, wallId);
+  return range ? roundMm(Math.min(range.top, ceilingAlong(doc, wallId)) - range.bottom) : null;
+}
+
+/**
+ * The "To ceiling" switch (heights.10). Switching it off stores the lowest ceiling along the wall (`offTop`); where that
+ * is under a half wall's minimum, the switch is off with the half wall's refusal under it (attic.05, .31). The refusal
+ * is the I17 violation on this wall itself, not `reasonOf`'s: validation finds a door on the wall (I12) first.
+ */
+function toCeilingFields(doc: Document, wallId: string, full: boolean): Field[] {
+  const reason = full ? lowWallReason(doc, wallId) : null;
+  const toggle: Field = { ...field("Wall", "toCeiling", "To ceiling", String(full), null, reason !== null), toggle: true };
+  return reason === null ? [toggle] : [toggle, { ...field("Wall", "toCeiling.reason", "", reason, null), hint: true }];
+}
+
+/** Why a full wall can't take a fixed top, or null: a dry run only where the top would be under `MIN_WALL_TOP`. */
+function lowWallReason(doc: Document, wallId: string): string | null {
+  const top = offTop(doc, wallId);
+  if (top === null || top >= MIN_WALL_TOP) return null;
+  const r = execute(doc, { type: "setWallTop", wallId, top });
+  if (r.ok) return null;
+  const v = r.error.violations.find((x) => x.invariant === "I17" && x.entities.some((k) => k.table === "walls" && k.id === wallId));
+  return v ? (v.plain ?? v.message) : null;
 }
 
 /** A wall off both axes by more than 0 and at most 1° shows its angle, read-only (straight.11): an invisible slant, found. */

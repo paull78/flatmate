@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { COLORS } from "@fm/editor";
 import { clickAt, moveTo, type WorldPoint } from "./support/canvas";
-import { openProject, waitSaved } from "./support/app-driver";
+import { openProject, waitSaved, canvasOf, expectNear } from "./support/app-driver";
 import { placeIn } from "./support/mcp-listing";
 import { startMcp } from "./support/mcp-stdio";
 import { drawChain, pieces, type Piece } from "./support/pieces";
@@ -11,8 +11,9 @@ import { distance, expectPixel, pixelAt } from "./support/pixels";
 import { deleteProjects } from "./support/stored";
 import { pickCard, showGroup } from "./support/palette";
 import { SERVER } from "./support/server";
+import { hex } from "./support/probe3d";
 
-// Milestone 2 of the furnish cycle in a real browser (step 15), with the library cycle's rail and cards: the palette's
+// Milestone 2 of the furnish cycle in a real browser, with the library cycle's rail and cards: the palette's
 // groups and card shapes (AC-13, AC-16; library AC-01–AC-03), a bathroom laid out by clicks with corner pieces turned into their corners (AC-13, AC-14, AC-04), a Small
 // single bed in a 0.95 m room (AC-17), and one piece of every new kind placed over MCP, with its class legend (AC-15),
 // the retired blocks refused (AC-16), and the SVG and PDF exports filling each shape (AC-13). Stored rows are read from
@@ -28,8 +29,6 @@ const fillPoints = (d: string): number => d.split(/[ML]/).length - 1;
 
 /** The 22 MCP pieces' fill point counts, sorted: corner basin and Corner box 3, corner shower 10, round table and Round box 32. */
 const SHAPES = [3, 3, ...Array.from({ length: 12 }, () => 4), 10, 20, 20, 32, 32, 33, 33, 33];
-
-const canvasOf = (page: Page) => page.getByTestId("canvas");
 
 let projects: string[] = [];
 let contexts: BrowserContext[] = [];
@@ -61,11 +60,6 @@ function newProject(): string {
   return name;
 }
 
-function expectNear(p: WorldPoint, want: WorldPoint, within = 0.001): void {
-  expect(Math.abs(p.x - want.x), `x ${p.x} vs ${want.x}`).toBeLessThanOrEqual(within);
-  expect(Math.abs(p.y - want.y), `y ${p.y} vs ${want.y}`).toBeLessThanOrEqual(within);
-}
-
 /** The one stored piece of `kind`. */
 function pieceOf(all: Piece[], kind: string): Piece {
   const found = all.filter((p) => p.kind === kind);
@@ -74,8 +68,6 @@ function pieceOf(all: Piece[], kind: string): Piece {
   if (piece === undefined) throw new Error(`no ${kind}`);
   return piece;
 }
-
-const hex = (rgb: number[]): string => `#${rgb.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 
 /** The rail's groups and each group's cards in order: a kind, or a kind and its seat-count preset (library.05). */
 const RAIL: [string, string[]][] = [
@@ -115,11 +107,11 @@ const RAIL: [string, string[]][] = [
   ["Storage", ["wardrobe", "drawers", "storageChest", "shelf", "glassCabinet", "halfGlassCabinet", "tvUnit", "cornerWardrobe", "wallTv", "pegboard", "coatHooks", "coatStand"]],
   ["Sets", ["bedAndNightstands", "sofaAndRug"]],
   ["Basic", ["block", "roundBlock", "cornerBlock", "plant", "palm", "fern", "rosette", "radiator", "wheelWell", "beam", "woodStove", "fireplace", "electricFireplace", "wallUnit", "rug", "roundRug", "picture", "mirror", "clock", "ceilingLight", "globePendant", "domePendant", "linearPendant", "trackLight", "ceilingFan", "wallLight", "candleSconce", "floorLamp", "tripodLamp"]],
-  ["Stairs", ["stair", "openStair", "storageStair", "storageSteps", "winderStair", "shipsLadder", "alternatingTread", "rungLadder", "spiralStair"]],
+  ["Stairs", ["stair", "openStair", "storageStair", "storageSteps", "winderStair", "shipsLadder", "alternatingTread", "rungLadder", "spiralStair", "stairFromBelow"]],
   ["Floors", []], // floor finishes: cards by motif, not kind (finishes.08)
 ];
 
-test("the palette's rail shows ten groups, one at a time, as a dark pill; 90 cards in the spec's order, each shape on its card (an aggregate's parts) with a detail beyond its outline, a bold name and a grey size; no retired block; the group survives a reload; search hides the rail and cards (AC-01, AC-02, AC-03, AC-13, AC-16)", async ({ page }) => {
+test("the palette's rail shows ten groups, one at a time, as a dark pill; 111 cards in the spec's order, each shape on its card (an aggregate's parts) with a detail beyond its outline, a bold name and a grey size; no retired block; the group survives a reload; search hides the rail and cards (AC-01, AC-02, AC-03, AC-13, AC-16)", async ({ page }) => {
   await page.goto("/?name=Alice&server=off");
   await expect(canvasOf(page)).toBeVisible();
   await expect(page.getByTestId("palette-column")).toHaveJSProperty("offsetWidth", 312); // library.08
@@ -149,7 +141,7 @@ test("the palette's rail shows ten groups, one at a time, as a dark pill; 90 car
     expect(cards.map((c) => c.id), group).toEqual(ids); // only this group's cards
     all.push(...cards);
   }
-  expect(all).toHaveLength(110);
+  expect(all).toHaveLength(111);
   for (const gone of ["kitchenBlock", "bathroomBlock", "builtInDesk"]) expect(all.some((c) => c.id === gone)).toBe(false);
   // Floors shows its switch and a card per motif (checked in finishes.spec); the last group shown is Floors.
   await expect(page.getByTestId("finishes-switch")).toBeVisible();

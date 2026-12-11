@@ -3,6 +3,7 @@ import { TABLE_NAMES, unwrap, type TableName } from "@fm/protocol";
 import { execute } from "../src/commands/execute";
 import type { Command } from "../src/commands/types";
 import { emptyDocument, type Document, sameGuards } from "../src/model";
+import { roofOf } from "../src/roof";
 import { rectangleRoom } from "../src/scripts";
 import { deserialize, serialize } from "../src/serialize";
 import { validateDocument } from "../src/validate";
@@ -16,7 +17,7 @@ function run(doc: Document, commands: Command[]): Document {
 
 /**
  * A room with a label, a second layout, a placed bed, a door, a dimension, a project field, an underlay, a logo, a
- * shed ceiling, a sheet, a section, a platform with the bed on it and a hole in it, a named area, a roof window: at least one
+ * shed ceiling, a sheet, a section, a platform with the bed on it and a hole in it, a named area, a roof window, a dormer: at least one
  * row in every table.
  */
 function fullDocument(): Document {
@@ -34,19 +35,22 @@ function fullDocument(): Document {
     { type: "addSheet", opId: "sheet", after: null, kind: "plan", drawings: [{ layout: "s0", deck: null }] },
     { type: "addSection", a: { x: 1, y: 1 }, b: { x: 3, y: 1 }, side: 1 },
   ]);
-  // No deck command until step 02 (deck rules and commands): the row and the bed's surface go in directly.
-  // The platform's edges hold the bed's footprint (1.15–2.85 × 0.7–2.8, inside the deck since step 06) and keep off
+  // No deck command: the row and the bed's surface go in directly.
+  // The platform's edges hold the bed's footprint (1.15–2.85 × 0.7–2.8, inside the deck) and keep off
   // the walls' inner faces.
   // Its east strip, clear of the bed, holds a hole (stairwell.03): written directly until the hole commands exist.
   const platform = { id: "stage/k0", name: "Platform", at: { x: 2, y: 1.7 }, w: 2.6, d: 2.2, rotation: 0, top: 0.45, solid: true, finish: null, ...sameGuards("none") };
   const hole = { id: "well/h0", deck: platform.id, at: { x: 3.1, y: 1.5 }, w: 0.4, d: 0.5, guard: { kind: "none" as const, height: 1 } };
-  // A named area, written directly until the area commands exist (areas step 02).
+  // A named area, written directly until the area commands exist.
   const area = { id: "nook/a0", name: "Kitchen", at: { x: 1, y: 1 }, w: 1, d: 0.8 };
-  // A roof window, written directly until the roof window commands exist (roofwin step 02).
-  const roofWindow = { id: "sky/r0", at: { x: 2, y: 1.5 }, w: 0.78, l: 1.18 };
+  // A roof window, written directly until the roof window commands exist.
+  // It stores the slope it keeps (attic.30): the fixture's own roof's, so it stays valid under I28 whatever the box gives.
+  const roofWindow = { id: "sky/r0", at: { x: 2, y: 1.5 }, w: 0.78, l: 1.18, falls: roofOf(doc).falls };
+  // A dormer on the low side, clear of the roof window; flat-roofed so its back stays under the shed's high wall (dormers.07).
+  const dormer = { id: "dorm/m0", falls: roofOf(doc).falls, at: 0.8, w: 0.8, height: 2.7, pitch: 0 };
   const bed = doc.placements["bed/p0"];
   if (!bed) throw new Error("the fixture has no bed");
-  return { ...doc, decks: { [platform.id]: platform }, deckHoles: { [hole.id]: hole }, areas: { [area.id]: area }, roofWindows: { [roofWindow.id]: roofWindow }, placements: { ...doc.placements, [bed.id]: { ...bed, deck: platform.id } } };
+  return { ...doc, decks: { [platform.id]: platform }, deckHoles: { [hole.id]: hole }, areas: { [area.id]: area }, roofWindows: { [roofWindow.id]: roofWindow }, dormers: { [dormer.id]: dormer }, placements: { ...doc.placements, [bed.id]: { ...bed, deck: platform.id } } };
 }
 
 /** The first row of a table, preferring one whose ID derives from an operation ID, and that operation ID. */
@@ -98,11 +102,12 @@ describe("every table", () => {
     { type: "addDimension", opId, a: { x: 0, y: 0 }, b: { x: 1, y: 0 }, offset: 0 },
     { type: "addSheet", opId, after: null, kind: "plan", drawings: [{ layout: "s0", deck: null }] },
     { type: "addRoofWindow", opId, at: { x: 2, y: 1.5 }, w: 0.78, l: 1.18 },
+    { type: "addDormer", opId, falls: "-y", at: 3, w: 0.8 },
   ];
   const opIdTables = TABLE_NAMES.filter((t) => firstRow(doc, t).opId !== null);
 
   it("the fixture derives IDs from operation IDs in every table that has opId-derived rows", () => {
-    expect(opIdTables).toEqual(["joints", "walls", "decks", "deckHoles", "states", "objects", "placements", "openings", "dimensions", "sheets", "areas", "roofWindows"]);
+    expect(opIdTables).toEqual(["joints", "walls", "decks", "deckHoles", "states", "objects", "placements", "openings", "dimensions", "sheets", "areas", "roofWindows", "dormers"]);
   });
 
   it.each(opIdTables)("an operation ID already used in %s is refused by every create command", (table) => {

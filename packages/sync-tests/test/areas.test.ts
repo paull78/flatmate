@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Command } from "@fm/domain";
-import { Net, sharedRoom, type Client } from "./net";
+import { Net, sharedRoom, run } from "./net";
 
 // Named areas through the real server (areas.05, .09): a stored table on the wire, I26 checked on the server, so two
 // clients drawing overlapping areas at once converge with one of them refused. sharedRoom: a 6 × 4 room.
 
-const run = (c: Client, command: Command): void => void c.shell.send({ type: "command", command });
 const add = (opId: string, x: number, name: string): Command => ({ type: "addArea", opId, at: { x, y: 2 }, w: 2, d: 2, name });
 
 describe("named areas against the real server", () => {

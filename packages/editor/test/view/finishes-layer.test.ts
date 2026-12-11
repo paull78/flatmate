@@ -4,9 +4,10 @@ import { finishesLayer, visibleRooms } from "../../src/view/finishes-layer";
 import { roomFinishes } from "../../src/view/finish/rooms";
 import { mixColour } from "../../src/view/finish/geometry";
 import { CANVAS_STYLE, LOOK_STYLE, PRESENTATION_STYLE } from "../../src/view/plan-style";
-import type { LayerName, Primitive, Scene } from "../../src/view/scene-types";
+import type { Primitive } from "../../src/view/scene-types";
 import { labelledDoc, withCommands } from "../builders";
 import { FakeShell } from "../fake-shell";
+import { layer, segments, polygons } from "../scene-readers";
 
 // The floors layer on the canvas (AC-03, AC-06 screen thresholds; finishes.03, .16, .18).
 
@@ -18,10 +19,7 @@ function finished(finish: Finish): Document {
 }
 const motif = (m: MotifId, more: Partial<Finish> = {}): Finish => ({ ...motifDefaults(m), ...more });
 
-const polygons = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "polygon" ? [p] : []));
-const segments = (ps: readonly Primitive[]) => ps.flatMap((p) => (p.kind === "segment" ? [p] : []));
 const at = (doc: Document, zoom: number): readonly Primitive[] => finishesLayer(roomFinishes(doc), CANVAS_STYLE, visibleRooms(doc, zoom, MIN));
-const layer = (scene: Scene, name: LayerName): readonly Primitive[] => scene.layers.find((l) => l.name === name)?.primitives ?? [];
 
 describe("the floors layer (AC-03)", () => {
   it("a finished room draws a polygon in its base colour and its lines; an unfinished one nothing", () => {

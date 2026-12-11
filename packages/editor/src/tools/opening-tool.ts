@@ -1,5 +1,6 @@
 import { execute, hitCandidates, newOpeningId, openingDefaults, suggestOpening, wallOpenableAt, type Command, type Document, type Opening, type OpeningKind } from "@fm/domain";
-import { ROOF_WINDOW_CHOICE, armedOpening } from "../armed-opening";
+import { BALCONY_ROOF_WINDOW_CHOICE, DORMER_CHOICE, ROOF_WINDOW_CHOICE, armedOpening } from "../armed-opening";
+import { dormerPointer } from "./dormer-tool";
 import { assertNever, type Point } from "@fm/protocol";
 import { runCommand } from "../commit";
 import { visibleDoc } from "../document/open-document";
@@ -22,7 +23,8 @@ export function openingPointer(state: EditorState, tool: OpeningToolState, e: Po
   if (!state.document || !pointer) return { state, effects: [] };
   // A roof window has its own pointer (roofwin.17); past this branch the armed value is a wall opening's kind.
   const kind = armedOpening(visibleDoc(state.document), state.openingKind);
-  if (kind === ROOF_WINDOW_CHOICE) return roofWindowPointer(state, tool, e, host);
+  if (kind === DORMER_CHOICE) return dormerPointer(state, tool, e, host); // dormers.09
+  if (kind === ROOF_WINDOW_CHOICE || kind === BALCONY_ROOF_WINDOW_CHOICE) return roofWindowPointer(state, tool, e, host, kind === ROOF_WINDOW_CHOICE ? "plain" : "balcony");
   switch (e.type) {
     case "pointerMove":
     case "pointerUp":
@@ -45,7 +47,7 @@ function withPreview(state: EditorState, tool: OpeningToolState, kind: OpeningKi
   const s = doc && state.pointer ? suggestion(state, doc, state.pointer.world, kind) : null;
   let preview: OpeningPreview | null = null;
   if (doc && s) preview = { opening: s.opening, ok: s.refused === null && execute(doc, addCommand(s.opening, PREVIEW_OP)).ok, refused: s.refused };
-  return { ...state, tool: { name: "opening", state: { ...tool, preview, roofWindow: null } }, snap: null, hover: null, hoverHandle: null };
+  return { ...state, tool: { name: "opening", state: { ...tool, preview, roofWindow: null, dormer: null } }, snap: null, hover: null, hoverHandle: null };
 }
 
 /** Why a red preview is refused (clarity.03). A preview keeps no error: worked out only when the rest fires. */

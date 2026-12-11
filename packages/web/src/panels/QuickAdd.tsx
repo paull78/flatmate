@@ -39,6 +39,11 @@ export type QuickAddProps = {
   noMatch?: boolean;
 };
 
+/** A row's detail as it follows the label: " · " before a preset's, a space before an alias's. */
+const detailText = (row: PaletteResult): string => (row.detail === null ? "" : row.preset !== null ? ` · ${row.detail}` : ` ${row.detail}`);
+/** A row's label and detail as one text. */
+const rowText = (row: PaletteResult): string => `${row.label}${detailText(row)}`;
+
 /** One result row, a plain function so the DOM-free tests see its handlers (layout-states.38). */
 function rowElement(row: PaletteResult, index: number, active: boolean, tile: PaletteCard | undefined, { onPick, onHover }: Pick<QuickAddProps, "onPick" | "onHover">) {
   return (
@@ -49,6 +54,7 @@ function rowElement(row: PaletteResult, index: number, active: boolean, tile: Pa
       aria-selected={active}
       className="quick-add-row"
       data-kind={row.kind}
+      title={rowText(row)} // whole, as the label shows at most two lines (sweep AC-07)
       onMouseDown={keepFocus}
       onMouseEnter={() => onHover(index)}
       onClick={() => onPick(index)}
@@ -56,7 +62,7 @@ function rowElement(row: PaletteResult, index: number, active: boolean, tile: Pa
       <span className="quick-add-symbol">{tile ? <SymbolSvg primitives={tileLook(tile)} w={tile.w} d={tile.d} size={ROW_SYMBOL} /> : null}</span>
       <span className="quick-add-label">
         {boldLabel(row.label, row.matched)}
-        {row.detail !== null ? <span className="quick-add-detail">{row.preset !== null ? ` · ${row.detail}` : ` ${row.detail}`}</span> : null}
+        {row.detail !== null ? <span className="quick-add-detail">{detailText(row)}</span> : null}
       </span>
       <span className="quick-add-group">{row.group}</span>
     </li>

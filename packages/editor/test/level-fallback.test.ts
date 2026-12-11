@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
-import { viewedLevel } from "../src/state";
 import { zoneChips } from "../src/view/zone-chips";
 import { roomDoc, withCommands } from "./builders";
 import { FakeRemote } from "./fake-remote";
 import { FakeShell } from "./fake-shell";
+import { viewedHeight } from "./scene-readers";
 
 // The viewed level falls back to the floor (spec "Levels", last paragraph; levels.09, .19, .31; AC-08): when the
 // viewed deck is deleted or is no longer a level, a gesture in progress is cancelled, nothing is sent and the viewed
@@ -43,13 +43,12 @@ const ON_MATTRESS = { x: 1.4, y: 2.2 };
 const ON_BUNK_MATTRESS = { x: 4.4, y: 2.6 };
 const LOFT_TOP = { x: 0.7, y: 2.9 }; // the loft's empty top
 const BUNK_TOP = { x: 3.6, y: 3.5 }; // Bunk's empty top
-const height = (shell: FakeShell): number | undefined => viewedLevel(shell.state)?.height;
 const idleSelect = { name: "select", state: { kind: "idle" } };
 
 function atLoft(doc: Document = loftDoc()): FakeRemote {
   const r = FakeRemote.open(doc);
   r.shell.ui({ type: "setViewedLevel", deck: LOFT });
-  expect(height(r.shell)).toBeGreaterThan(0);
+  expect(viewedHeight(r.shell)).toBeGreaterThan(0);
   return r;
 }
 
@@ -73,7 +72,7 @@ describe("a fallback to the floor cancels a gesture (AC-08)", () => {
     r.remote({ type: "deleteEntities", ids: [{ table: "decks", id: LOFT }] });
     expect(r.shell.state.tool).toEqual(idleSelect);
     expect(r.shell.state.toast?.text).toBe("Drawing changed remotely");
-    expect(height(r.shell)).toBe(0);
+    expect(viewedHeight(r.shell)).toBe(0);
     expect(r.shell.state.viewedDeck).toBeNull();
     r.shell.up(to);
     expect(r.submits()).toEqual([]);
@@ -85,7 +84,7 @@ describe("a fallback to the floor cancels a gesture (AC-08)", () => {
     const r = atLoft(withBunk());
     const to = dragFrom(r, ON_BUNK_MATTRESS);
     r.remote({ type: "deleteEntities", ids: [{ table: "decks", id: LOFT }] });
-    expect(height(r.shell)).toBe(0);
+    expect(viewedHeight(r.shell)).toBe(0);
     expect(r.shell.state.tool).toEqual(idleSelect);
     expect(r.shell.state.toast).toBeNull(); // the fallback ended it, not the remote-change rule
     r.shell.up(to);
@@ -99,7 +98,7 @@ describe("a fallback to the floor cancels a gesture (AC-08)", () => {
     box.shell.moveTo({ x: 7, y: 5 });
     expect(box.shell.state.tool.state.kind).toBe("box");
     box.remote({ type: "setDeck", deckId: LOFT, top: 1 });
-    expect(height(box.shell)).toBe(0);
+    expect(viewedHeight(box.shell)).toBe(0);
     expect(box.shell.state.tool).toEqual(idleSelect);
     box.shell.up({ x: 7, y: 5 }); // at the floor this box would select the sofa and the mattress
     expect(box.shell.state.selection).toEqual([]);
@@ -109,7 +108,7 @@ describe("a fallback to the floor cancels a gesture (AC-08)", () => {
     press.shell.moveTo({ x: 1.4, y: 2.2 });
     press.shell.down({ x: 1.4, y: 2.2 });
     press.remote({ type: "deleteEntities", ids: [{ table: "decks", id: LOFT }] });
-    expect(height(press.shell)).toBe(0);
+    expect(viewedHeight(press.shell)).toBe(0);
     expect(press.shell.state.tool).toEqual({ name: "object", state: { kind: "idle", ghost: null, rotation: 0, pressing: null, stair: null, preview: null, offer: null } });
     press.shell.up({ x: 1.4, y: 2.2 }); // at the floor this click would place a chair
     expect(press.submits()).toEqual([]);
@@ -121,7 +120,7 @@ describe("a fallback to the floor cancels a gesture (AC-08)", () => {
     r.shell.key("ArrowDown");
     expect(r.shell.state.tool.state.kind).toBe("nudging");
     r.remote({ type: "setDeck", deckId: LOFT, top: 1 });
-    expect(height(r.shell)).toBe(0);
+    expect(viewedHeight(r.shell)).toBe(0);
     expect(r.shell.state.tool).toEqual(idleSelect);
     r.shell.fireTimer("nudge"); // an open run would commit here
     expect(r.submits()).toEqual([]);
@@ -134,7 +133,7 @@ describe("a fallback to the floor cancels a gesture (AC-08)", () => {
     box.shell.down({ x: -1, y: -1 });
     box.shell.moveTo({ x: 7, y: 5 });
     box.remote({ type: "setDeck", deckId: LOFT, top: 2.3 });
-    expect(height(box.shell)).toBe(2.3);
+    expect(viewedHeight(box.shell)).toBe(2.3);
     expect(box.shell.state.viewedDeck).toBe(LOFT);
     expect(box.shell.state.tool.state.kind).toBe("box");
     box.shell.up({ x: 7, y: 5 });
@@ -145,7 +144,7 @@ describe("a fallback to the floor cancels a gesture (AC-08)", () => {
     const drag = atLoft(withBed());
     const to = dragFrom(drag, ON_MATTRESS);
     drag.remote({ type: "setDeck", deckId: LOFT, top: 2.3 });
-    expect(height(drag.shell)).toBe(2.3);
+    expect(viewedHeight(drag.shell)).toBe(2.3);
     expect(drag.shell.state.toast?.text).toBe("Drawing changed remotely");
     expect(drag.shell.state.selection).toEqual([{ table: "placements", id: MATTRESS }]);
     drag.shell.up(to);
@@ -158,7 +157,7 @@ describe("a fallback to the floor cancels a gesture (AC-08)", () => {
     const drag = atLoft(withBunk());
     const to = dragFrom(drag, ON_BUNK_MATTRESS);
     drag.remote({ type: "setDeck", deckId: LOFT, top: 2.3 });
-    expect(height(drag.shell)).toBe(2.3);
+    expect(viewedHeight(drag.shell)).toBe(2.3);
     expect(drag.shell.state.viewedDeck).toBe(LOFT);
     expect(drag.shell.state.tool).toEqual(idleSelect);
     expect(drag.shell.state.toast).toBeNull();
@@ -196,10 +195,10 @@ describe("a fallback to the floor cancels a gesture (AC-08)", () => {
     // Under a 2.00 ceiling the floor's cut is 1.00, so a 1.10 loft is a level; at 2.50 the cut is 1.20 and it is not.
     const low = withCommands(roomDoc(), { type: "setCeiling", height: 2 }, loft("loft", { x: 1.4, y: 2.2 }, { top: 1.1 }), ...onDeck("bed", LOFT, { x: 1.4, y: 2.8 }));
     const r = atLoft(low);
-    expect(height(r.shell)).toBe(1.1);
+    expect(viewedHeight(r.shell)).toBe(1.1);
     const to = dragFrom(r, ON_MATTRESS);
     r.remote({ type: "setCeiling", height: 2.5 });
-    expect(height(r.shell)).toBe(0);
+    expect(viewedHeight(r.shell)).toBe(0);
     expect(r.shell.state.viewedDeck).toBeNull();
     expect(r.shell.state.tool).toEqual(idleSelect);
     r.shell.up(to);
@@ -212,7 +211,7 @@ describe("a fallback to the floor cancels a gesture (AC-08)", () => {
     shell.click(LOFT_TOP);
     expect(shell.state.selection).toEqual([{ table: "decks", id: LOFT }]);
     shell.ui({ type: "setField", fieldId: "top", value: "2.30" });
-    expect(height(shell)).toBe(2.3);
+    expect(viewedHeight(shell)).toBe(2.3);
     expect(shell.state.viewedDeck).toBe(LOFT);
     expect(shell.state.selection).toEqual([{ table: "decks", id: LOFT }]);
   });
@@ -222,14 +221,14 @@ describe("a fallback to the floor cancels a gesture (AC-08)", () => {
     lowered.remote({ type: "setDeck", deckId: LOFT, top: 1 });
     expect(lowered.shell.state.viewedDeck).toBeNull();
     lowered.remote({ type: "setDeck", deckId: LOFT, top: 2.15 });
-    expect(height(lowered.shell)).toBe(0);
+    expect(viewedHeight(lowered.shell)).toBe(0);
 
     const readded = atLoft();
     readded.remote({ type: "deleteEntities", ids: [{ table: "decks", id: LOFT }] });
     expect(readded.shell.state.viewedDeck).toBeNull();
     readded.remote(loft("loft", { x: 1.4, y: 2.2 }));
     expect(readded.doc.decks[LOFT]).toBeDefined();
-    expect(height(readded.shell)).toBe(0);
+    expect(viewedHeight(readded.shell)).toBe(0);
   });
 
   it("› my own undo of the loft's delete brings it back without moving the view up", () => {
@@ -237,14 +236,14 @@ describe("a fallback to the floor cancels a gesture (AC-08)", () => {
     shell.ui({ type: "setViewedLevel", deck: LOFT });
     shell.click(LOFT_TOP);
     shell.key("Delete");
-    expect(height(shell)).toBe(0);
+    expect(viewedHeight(shell)).toBe(0);
     shell.key("z", { meta: true });
     expect(shell.doc().decks[LOFT]).toBeDefined();
-    expect(height(shell)).toBe(0);
+    expect(viewedHeight(shell)).toBe(0);
   });
 });
 
-describe("a collaborator's change to a deck of the viewed level (gate M3, levels.46)", () => {
+describe("a collaborator's change to a deck of the viewed level (levels.46)", () => {
   const ghost = (r: FakeRemote) => (r.shell.state.tool.name === "object" ? r.shell.state.tool.state.ghost : undefined);
   const pressing = (r: FakeRemote) => {
     const tool = r.shell.state.tool;
@@ -259,7 +258,7 @@ describe("a collaborator's change to a deck of the viewed level (gate M3, levels
     r.shell.down(ON_BUNK_MATTRESS);
     expect(r.shell.state.tool.state.kind).toBe("pressing");
     r.remote({ type: "setDeck", deckId: BUNK, top: 2 });
-    expect(height(r.shell)).toBe(2.15);
+    expect(viewedHeight(r.shell)).toBe(2.15);
     expect(r.shell.state.tool).toEqual(idleSelect);
     expect(r.shell.state.toast).toBeNull();
     const to = { x: ON_BUNK_MATTRESS.x, y: ON_BUNK_MATTRESS.y - 0.3 };
@@ -279,7 +278,7 @@ describe("a collaborator's change to a deck of the viewed level (gate M3, levels
     r.shell.down(chip.at);
     expect(pressing(r)?.chip?.placementId).toBe("bunk-bed/p0");
     r.remote({ type: "setDeck", deckId: BUNK, top: 2 });
-    expect(height(r.shell)).toBe(2.15);
+    expect(viewedHeight(r.shell)).toBe(2.15);
     expect(r.shell.state.tool).toEqual(idleSelect);
     r.shell.up(chip.at);
     expect(r.submits()).toEqual([]);
@@ -294,7 +293,7 @@ describe("a collaborator's change to a deck of the viewed level (gate M3, levels
     r.shell.down(BUNK_TOP);
     expect(pressing(r)?.target?.kind).toBe("deck");
     r.remote({ type: "setDeck", deckId: BUNK, top: 2.3 });
-    expect(height(r.shell)).toBe(2.15);
+    expect(viewedHeight(r.shell)).toBe(2.15);
     expect(r.shell.state.tool).toEqual(idleSelect);
     const to = { x: BUNK_TOP.x, y: BUNK_TOP.y - 0.3 };
     r.shell.moveTo(to);
@@ -310,7 +309,7 @@ describe("a collaborator's change to a deck of the viewed level (gate M3, levels
     expect(ghost(r)?.surface).toBe(LOFT);
     expect(ghost(r)?.range.bottom).toBeCloseTo(2.15, 6);
     r.remote({ type: "setDeck", deckId: LOFT, top: 2.3 });
-    expect(height(r.shell)).toBe(2.3);
+    expect(viewedHeight(r.shell)).toBe(2.3);
     const followed = ghost(r);
     expect(followed?.surface).toBe(LOFT);
     expect(followed?.range.bottom).toBeCloseTo(2.3, 6);
@@ -325,7 +324,7 @@ describe("a collaborator's change to a deck of the viewed level (gate M3, levels
     r.shell.moveTo(ON_MATTRESS);
     expect(ghost(r)?.surface).toBe(LOFT);
     r.remote({ type: "setDeck", deckId: BUNK, top: 2.45 });
-    expect(height(r.shell)).toBe(2.45);
+    expect(viewedHeight(r.shell)).toBe(2.45);
     expect(ghost(r)?.noFloor).toBe(true);
     expect(ghost(r)?.fits).toBe(false);
   });

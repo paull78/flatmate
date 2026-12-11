@@ -1,22 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { execute, unwrap, type Command, type Document } from "@fm/domain";
+import type { Command, Document } from "@fm/domain";
 import type { Point } from "@fm/protocol";
 import { hitTest } from "../src/tools/hit-test";
 import { COLORS } from "../src/view/colors";
-import type { LayerName, Primitive } from "../src/view/scene-types";
-import { roomDoc } from "./builders";
+import type { Primitive } from "../src/view/scene-types";
+import { roomDoc, withCommands } from "./builders";
 import { FakeShell } from "./fake-shell";
+import { shellLayer } from "./scene-readers";
 
 // Selecting a roof window (roofwin.09, .11, AC-04): as a deck hole is selected. Step 8 of the hit list, after room tags
 // and before a hole, a deck and a labelled floor; a piece or a wall over it wins, and the right-click list always offers
 // it; a press on it not selected alone acts as floor; box selection never takes it; selected, it holds a press under
 // pieces. R toasts "A roof window follows its slope"; Cmd+D does nothing. roomDoc's room is 0–6 × 0–4.
 
-const run = (doc: Document, ...cmds: Command[]): Document => cmds.reduce((d, c) => unwrap(execute(d, c)).doc, doc);
 const SKY = "sky/r0";
 /** A shed falling −y with a Large window centred at (2, 2): 1.61–2.39 × about 1.49–2.51 on the plan. */
 const withWindow = (...more: Command[]): Document =>
-  run(roomDoc(), { type: "setCeiling", shape: "shed", pitch: 30, falls: "-y", height: 2.5 }, { type: "addRoofWindow", opId: "sky", at: { x: 2, y: 2 }, w: 0.78, l: 1.18 }, ...more);
+  withCommands(roomDoc(), { type: "setCeiling", shape: "shed", pitch: 30, falls: "-y", height: 2.5 }, { type: "addRoofWindow", opId: "sky", at: { x: 2, y: 2 }, w: 0.78, l: 1.18 }, ...more);
 /** A nightstand whose footprint (its `at` is the back edge) is 1.775–2.225 × 1.6–2.0, under the window. */
 const bed: Command = { type: "placeObject", deck: null, opId: "bed", state: "s0", object: { kind: "nightstand" }, at: { x: 2, y: 2 } };
 const ON_PIECE = { x: 2, y: 1.8 };
@@ -26,7 +26,6 @@ const rightClick = (s: FakeShell, p: Point): void => {
   s.up(p, {}, 2);
 };
 const rows = (s: FakeShell): string[] => s.view().underPointer?.rows.map((r) => r.label) ?? [];
-const layer = (shell: FakeShell, name: LayerName): readonly Primitive[] => shell.scene().layers.find((l) => l.name === name)?.primitives ?? [];
 const coloured = (ps: readonly Primitive[], color: string): number => ps.filter((p) => p.kind === "segment" && p.color === color).length;
 
 describe("selecting a roof window", () => {
@@ -51,6 +50,45 @@ describe("selecting a roof window", () => {
     expect(hitTest(shell.state, ON_PIECE)?.ref).toEqual({ table: "roofWindows", id: SKY });
   });
 
+  it("over a piece, clicks cycle the piece, the window, the piece (roofpick AC-01)", () => {
+    const shell = FakeShell.withDocument(withWindow(bed));
+    const seen: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      shell.click(ON_PIECE);
+      seen.push(shell.state.selection.map((r) => r.table).join());
+    }
+    expect(seen).toEqual(["placements", "roofWindows", "placements"]);
+  });
+
+  it("with a hole under them too: the piece, the window, the hole, the piece (roofpick AC-02)", () => {
+    const doc = withWindow(
+      { type: "addDeck", opId: "plat", preset: "platform", at: { x: 2, y: 2 }, w: 2, d: 2 },
+      { type: "addDeckHole", opId: "well", deck: "plat/k0", at: { x: 2, y: 1.8 }, w: 0.8, d: 0.8 },
+      bed,
+    );
+    const shell = FakeShell.withDocument(doc);
+    const seen: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      shell.click(ON_PIECE);
+      seen.push(shell.state.selection.map((r) => r.table).join());
+    }
+    expect(seen).toEqual(["placements", "roofWindows", "deckHoles", "placements"]);
+  });
+
+  it("a dormer under a piece: the piece, the dormer, the piece (roofpick AC-03)", () => {
+    const doc = withCommands(roomDoc(),
+      { type: "setCeiling", shape: "shed", pitch: 30, falls: "-y", height: 2.5 },
+      { type: "addDormer", opId: "dm", falls: "-y", at: 3, w: 1.6, pitch: 5 },
+      { type: "placeObject", deck: null, opId: "desk", state: "s0", object: { kind: "nightstand" }, at: { x: 3, y: 0.5 } });
+    const shell = FakeShell.withDocument(doc);
+    const seen: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      shell.click({ x: 3, y: 0.3 });
+      seen.push(shell.state.selection.map((r) => r.table).join());
+    }
+    expect(seen).toEqual(["placements", "dormers", "placements"]);
+  });
+
   it("not selected, a press on it and a drag draws a box; box selection never takes it", () => {
     const shell = FakeShell.withDocument(withWindow());
     shell.moveTo({ x: 1.0, y: 1.0 });
@@ -71,12 +109,12 @@ describe("selecting a roof window", () => {
     const doc = withWindow();
     const tagAt = Object.values(doc.zoneLabels)[0]?.at;
     if (tagAt) {
-      const tagged = run(doc, { type: "setRoofWindow", id: SKY, at: tagAt });
+      const tagged = withCommands(doc, { type: "setRoofWindow", id: SKY, at: tagAt });
       const shell = FakeShell.withDocument(tagged);
       shell.click(tagAt);
       expect(shell.state.selection[0]?.table).toBe("zoneLabels");
     }
-    const holed = run(doc,
+    const holed = withCommands(doc,
       { type: "addDeck", opId: "plat", preset: "platform", at: { x: 2, y: 2 }, w: 2, d: 2 },
       { type: "addDeckHole", opId: "well", deck: "plat/k0", at: { x: 2, y: 2 }, w: 0.6, d: 0.6 });
     const shell = FakeShell.withDocument(holed);
@@ -106,7 +144,7 @@ describe("selecting a roof window", () => {
 
   it("selected or hovered, it draws in the selection colour", () => {
     const shell = FakeShell.withDocument(withWindow());
-    const shown = (): Primitive[] => (["overheads", "deckLabels", "overlays"] as const).flatMap((n) => [...layer(shell, n)]);
+    const shown = (): Primitive[] => (["overheads", "deckLabels", "overlays"] as const).flatMap((n) => [...shellLayer(shell, n)]);
     expect(coloured(shown(), COLORS.wallSelected)).toBe(0);
     shell.click({ x: 2, y: 2.3 });
     expect(coloured(shown(), COLORS.wallSelected)).toBeGreaterThanOrEqual(8);
