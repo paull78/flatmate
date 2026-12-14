@@ -1,4 +1,5 @@
 import type { Command, DeckPreset, EntityRef, MotifId, SheetKind } from "@fm/domain";
+import type { Lighting3d } from "../view3d/types";
 
 /** A sheet's fields as a command sets them. */
 export type SheetEdit = Omit<Extract<Command, { type: "setSheet" }>, "type" | "sheetId">;
@@ -98,6 +99,7 @@ export type UiAction =
   | { type: "removeLogo" }
   // The 3D view's panel (heights.18, .19): show or hide, corner or split, a quarter turn; never edits.
   | { type: "toggle3d" }
+  | { type: "set3dLighting"; lighting: Partial<Lighting3d> }
   | { type: "toggleRoof3d" } // this viewer's Roof switch in the 3D panel (roofs.13)
   | { type: "set3dSize"; size: "corner" | "split" }
   | { type: "turn3d"; by: 1 | -1 }

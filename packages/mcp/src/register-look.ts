@@ -35,17 +35,15 @@ export function registerLook(tool: Tool, tools: DrawingTools): void {
         "from yaw and tilt (default: the panel's first view): floors, walls, decks and every piece at its " +
         "height, in parts and material colours where its kind has them, else as a coloured box (walls facing the camera " +
         "hidden, the ceiling not drawn), to check heights; no region, no rulers; `roof` shows it from outside, " +
-        "`centre` and `zoom` frame it, `lofts` false hides lofts. " +
+        "`centre` and `zoom` frame it, `lofts` false hides lofts. Lighting: `shadows` true, `roofShadows` false; `sunDirection` 0–360° (315 default), `sunHeight` 5–90° (55 default). " +
         "With view \"section\": a section (its letter) in the layout; no region, no rulers. " +
-        "Tracing a plan picture (the underlay): when get_drawing lists an underlay, draw the plan from it. 1) look at " +
-        "the whole plan. 2) If look's caption starts with UNSCALED, find the longest dimension printed on the plan, look " +
-        "at a small region (about 1 m across) around each of its two ends, read each end in metres off the rulers, and " +
-        "call scale_underlay with the two points and the printed length. 3) Check a second printed dimension on the " +
-        "rulers; if it is off by more than 2 %, stop and ask the user to set the scale with the Scale tool." +
-        " 4) Trace the outer shell with add_walls, at the thickness the picture shows; look after " +
-        "each batch, zoom on regions to check, fix with set_wall_length and move_joint. 5) Then the inner walls, " +
-        "the doors (add_door), the windows (add_window) and the room names printed on the plan (label_room). Leave " +
-        "furniture drawn on the plan out: layouts are the user's.",
+        "Tracing a plan picture (the underlay): when get_drawing lists one, inspect it. If look's caption starts with " +
+        "UNSCALED, find the longest printed dimension; zoom to small (~1 m) regions at both ends, read their metre " +
+        "coordinates from rulers, and call scale_underlay with both points and its length. Check a second printed " +
+        "dimension; if off by more than 2 %, stop and ask the user to set scale with the Scale tool. Trace the outer " +
+        "shell with add_walls at its shown thickness; look after each batch, zoom on regions to check, fix with " +
+        "set_wall_length and move_joint. Then add inner walls, doors (add_door), windows (add_window), and room names " +
+        "(label_room). Leave furniture drawn on the plan out: layouts are the user's.",
       inputSchema: strict(SCHEMAS.look),
     },
     async (args) => lookResult(await tools.look(args)),

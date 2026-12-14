@@ -55,7 +55,7 @@ describe("the MCP server (in memory, no stdio)", () => {
     expect(TOOL_NAMES).toHaveLength(58);
     const look = tools.find((t) => t.name === "look");
     expect(look?.inputSchema.required).toBeUndefined();
-    expect(Object.keys(look?.inputSchema.properties ?? {})).toEqual(["region", "view", "yaw", "tilt", "layout", "section", "roof", "centre", "zoom", "lofts"]);
+    expect(Object.keys(look?.inputSchema.properties ?? {})).toEqual(["region", "view", "yaw", "tilt", "layout", "section", "roof", "centre", "zoom", "lofts", "shadows", "roofShadows", "sunDirection", "sunHeight"]);
     expect(look?.outputSchema).toBeUndefined();
     expect(tools.find((t) => t.name === "scale_underlay")?.inputSchema.required).toEqual(["a", "b", "distance"]);
     // set_options (toolsreview AC-01, in place of set_desk, set_chairs and set_opens_into): the options' text lives in

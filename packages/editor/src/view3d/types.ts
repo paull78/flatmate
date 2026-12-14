@@ -106,7 +106,7 @@ export type Point3 = { x: number; y: number; z: number };
  * middle disc out to the plate's rim, surroundings.16); `outline: false` leaves out its outline edges but not its
  * `lines` (a floor pattern's shapes, shown.12; the ground's faces).
  */
-export type Face3d = { points: readonly Point3[]; holes: readonly (readonly Point3[])[]; color: string; owner: string; lines?: readonly Line3d[]; outline?: false };
+export type Face3d = { points: readonly Point3[]; holes: readonly (readonly Point3[])[]; color: string; owner: string; lines?: readonly Line3d[]; outline?: false; glass?: true };
 /**
  * A segment drawn with a face's edges, in its own colour, over that face or the faces round it: a floor's pattern
  * joint (finishes.12), or one of Grid's lines over the ground's rings (surroundings.16).
@@ -138,4 +138,5 @@ export type View3d = { items: readonly Item3d[]; bounds: Bounds3; hidden: Readon
  * What the shell's 3D panel draws: the scene, the camera's view and the panel's size (heights.18, camera3d.16). The scene
  * keeps its identity while only the view changes, so a renderer builds its triangles once per scene (real3d.11).
  */
-export type View3dFrame = { scene: View3d; view: Camera3dView; size: "corner" | "split" };
+export type Lighting3d = Readonly<{ shadows: boolean; roofShadows: boolean; sunDirection: number; sunHeight: number }>;
+export type View3dFrame = { scene: View3d; view: Camera3dView; size: "corner" | "split"; lighting?: Lighting3d; roofCasters?: readonly Face3d[] };

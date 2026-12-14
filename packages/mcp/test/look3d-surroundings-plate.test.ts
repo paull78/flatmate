@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SURROUNDINGS, type LookScene3d } from "@fm/editor";
 import { look3dPixels } from "../src/look3d-png";
-import { DRAWN, PLATE_SHARE, TOLERANCE, scene3d, studio, surrounded } from "./look3d-kit";
+import { DRAWN, PLATE_SHARE, TOLERANCE, lightAndShade, scene3d, studio, surrounded } from "./look3d-kit";
 
 // Look's 3D picture with each surroundings: the plate round the house, Grid's lines (the border is look3d-border-*).
 
@@ -11,11 +11,11 @@ describe("look in 3D with surroundings (surroundings.03, .13, .14)", () => {
     // perspective (camera3d.08). Catches a plate lost between the scene and the raster, such as quads wound the wrong way and culled by raster3d.
     // Its exact colour: the studio's own greys come within 8 of Interior's slab (1.6 % of None's pixels at tilt 10).
     const plate = SURROUNDINGS[value].ground;
-    const want = [1, 3, 5].map((k) => parseInt(plate.slice(k, k + 2), 16));
+    const wants = lightAndShade(plate).map((c) => [(c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff]); // in the sun or the house's shadow
     const share = (scene: LookScene3d): number => {
       const { pixels } = look3dPixels(scene);
       let n = 0;
-      for (let i = 0; i < pixels.length; i += 4) if ([0, 1, 2].every((c) => pixels[i + c] === want[c])) n++;
+      for (let i = 0; i < pixels.length; i += 4) if (wants.some((want) => [0, 1, 2].every((c) => pixels[i + c] === want[c]))) n++;
       return n / (pixels.length / 4);
     };
     const least = PLATE_SHARE[value];

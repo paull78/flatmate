@@ -6,7 +6,7 @@ The 3D view shows the drawing; the plan edits it. This document covers what the 
 
 - **Read-only.** Clicks and drags in the panel never reach the plan; nothing is selected in 3D. Pieces and decks selected on the plan draw in the selection blue.
 - **Built from plan shape and height range.** Rooms' floors, each wall's mitred outline and range, each opening's range (`openingRange`) and a To ceiling window's top line (`openingOutline`), decks, guard runs, and each piece's drawn shape, pose and range in the viewed layout. Nothing is stored for 3D.
-- **Per viewer.** `View3dState` in `packages/editor/src/view3d-state.ts` is `{ open, size, roof, lofts }` and the camera's view (`yaw`, `tilt`, `pivot`, `zoom`, `projection`), starting as `CLOSED_3D`, never synced, saved or undone.
+- **Per viewer.** `View3dState` in `packages/editor/src/view3d-state.ts` holds the panel size and visibility, the roof and loft switches, the lighting settings, and the camera's view (`yaw`, `tilt`, `pivot`, `zoom`, `projection`), starting as `CLOSED_3D`, never synced, saved or undone.
 - **Plain data first.** `view3dItems` (`view3d/items.ts`) turns the document into `Item3d` values (`floor`, `wall`, `deck`, `guard`, `piece`, in `view3d/types.ts`); `faces3d` (`view3d/faces.ts`) turns each into faces. The panel and project cards draw them with WebGL2, Claude's `look` with `raster3d`, through one camera uniform (`view3dUniform`). `raster3d` gives a sample on an edge two triangles share to exactly one of them (the top-left rule, the edge worked out in one fixed order), so no crack shows along a seam.
 - **Finishes.** The panel follows the viewer's Finishes switch ([finishes.md](finishes.md)). A project card's 3D (`cardFrame3d`) always shows finishes, selects nothing, has no ground or background, and draws a trailer only on wheels ([cards.md](cards.md)).
 - During the Day/Night flip ([layouts.md](layouts.md)) pieces take the plan's tweened poses; a piece in one layout only shows until the middle of the flip, or from it.
@@ -15,7 +15,7 @@ The 3D view shows the drawing; the plan edits it. This document covers what the 
 
 ## The camera
 
-One camera (`camera3d` in `view3d/camera3d.ts`) is built from the framed box and a view: **yaw** (counter-clockwise from +x; 225 south-west), **tilt**, **pivot** (the plan point it turns round, on the plane at half the box's height, inside the box; null for the centre), **zoom** (1 the whole house) and **projection**. Everything draws in perspective, 35° across (`FIELD_OF_VIEW`), tilt 17.5° to 90°, so no ray climbs; orthographic is for tests and frozen pictures. It starts at `DEFAULT_VIEW` (225, 35, centre, zoom 1). The light comes from the north-west.
+One camera (`camera3d` in `view3d/camera3d.ts`) is built from the framed box and a view: **yaw** (counter-clockwise from +x; 225 south-west), **tilt**, **pivot** (the plan point it turns round, on the plane at half the box's height, inside the box; null for the centre), **zoom** (1 the whole house) and **projection**. Everything draws in perspective, 35° across (`FIELD_OF_VIEW`), tilt 17.5° to 90°, so no ray climbs; orthographic is for tests and frozen pictures. It starts at `DEFAULT_VIEW` (225, 35, centre, zoom 1).
 
 **Frame and zoom.** The box runs from the floor to the highest ceiling round every wall (`shellBounds`); its sphere (`frameSphere`) just fits the view at zoom 1, pulled back with surroundings ([surroundings.md](surroundings.md)), so turning never zooms. Zoom brings the eye toward the pivot, no nearer than the sphere's radius plus the pivot's offset (`maxZoom`): all drawn stays in front of the eye. The near plane is at least 0.25 m out. Without walls nothing draws.
 
@@ -27,10 +27,10 @@ One camera (`camera3d` in `view3d/camera3d.ts`) is built from the framed box and
 
 | Size | Where | How big |
 |---|---|---|
-| `corner` | floats over the plan's bottom-right, above the dock | `min(420px, 45%)` wide, `min(340px, half the stage above the dock)` tall |
+| `corner` | floats over the plan's bottom-right, above the dock | `min(420px, 45% + 24px)` wide, `min(340px, half the stage above the dock)` tall |
 | `split` | docked in the strip under the plan | the dock's height: 0.46 of the stage, 0.74 with Larger |
 
-With a section open in the strip too, the two sit side by side: the section takes 0.20 to 0.80 of the width (0.56 at first), and Swap changes sides (`frames-state.ts`; the strip is in [sections.md](sections.md)). The title bar holds the surroundings menu, the Roof and Lofts switches (when they apply), turns, corner or dock, Swap and Larger when docked, and Close. A closed panel leaves a "3D" chip. The picture fills the panel at the shorter side's scale (`fitView3d`).
+With a section open in the strip too, the two sit side by side: the section takes 0.20 to 0.80 of the width (0.56 at first), and Swap changes sides (`frames-state.ts`; the strip is in [sections.md](sections.md)). The title bar holds the Surroundings and Lighting menus, the Roof and Lofts switches (when they apply), turns, corner or dock, Swap and Larger when docked, and Close. A closed panel leaves a "3D" chip. The picture fills the panel at the shorter side's scale (`fitView3d`).
 
 **Gestures.** A drag orbits round the pivot, 0.4° a pixel. A pinch or Ctrl/⌘ with the wheel zooms at the cursor's point on the pivot's plane. The wheel and a middle drag slide the pivot. The panel sends pixels (`orbit3d`, `zoom3d`, `pan3d`); the editor owns the maths. A tooltip names the gestures. A double-click returns to the whole house; opening a drawing resets zoom and pan.
 
@@ -47,8 +47,17 @@ A `Face3d` is a flat ring with holes, a colour, its owner (`itemKey`, as `wall/<
 - **Wound from outside.** Every builder lists every side of its solid, counter-clockwise seen from outside, through `orient(points, n)` in `view3d/prism.ts`, stating the outward normal it means. `triangles3d` winds each triangle as its face, and both renderers cull back faces. Nothing depends on the camera or is sorted.
 - **No bottom faces.** Prisms and slabs list sides and top only: the camera always looks down.
 - **Depth.** A depth buffer hides what is behind. Fills are pushed back by `FACE3D_POLYGON_OFFSET` (`render/src/shaders3d.ts`), so edges draw on top, in `#6f6d68`.
-- **Shading.** Flat colour per face: the top shade facing up, else lit or shaded by its direction to the light (`sideShade`).
+- **Shading.** Flat colour per face: the top shade facing up, else lit or shaded by its direction to the light (`sideShade`). The material's base shades stay fixed. A face turned toward the chosen sun is marked sunlit, and cast shadows darken only those faces (below).
+- **Glass.** A face in the glass colour is marked `glass` (`sceneFaces`): drawn after the fills and edges, far to near by its triangles' centres (`sortGlass` in `render/src/glass-order.ts`), depth-tested but never writing depth, blended at `GLASS_OPACITY` 0.35 over what lies behind. Every glass kind is see-through: windows, glazed doors and leaves, the sliding glass door, roof and balcony windows, Glass guards and Glass handrails. Glass casts no shadow.
 - **Ties.** A panel (a door front, a handle, a hob ring) stands 0.5 mm off its face, 0.25 mm more for each panel it overlaps. A pattern sits 1 mm above its floor (`patternLift`).
+
+## The sun
+
+The sun button opens the **Lighting** menu with **Shadows**, **Sun direction**, **Sun height**, and **Roof casts shadows**. Shadows start on, with the sun at 315° (northwest) and 55° above the horizon. Direction is clockwise from drawing north. Height is 5° to 90° above the horizon. Drag either slider, or use its arrow keys, to move the shadows as you adjust the angle. Enter an exact angle in its degree field. Turning the camera leaves the sun in the same place. Turning shadows off keeps the angle and roof settings. Project cards use the fixed preview sun.
+
+- **What casts.** Walls cast even when the cutaway hides them, along with pieces, decks, guards and the trailer. The Lofts switch off takes its levels out of the casters. The ground receives shadows. Glass and the ground cast none.
+- **Roof casts shadows.** Off by default. This switch includes the roof covering and its framing in the shadow map, independently of the Roof button that draws the roof. Under a flat ceiling, the enclosed floor rooms cast from ceiling height. You can look into a room with the roof's shadow in place.
+- **How.** A sunlit point with something between it and the sun draws at 0.8 of its colour. A face's own lines shade with it, while outlines keep their edge colour. The 2048² shadow map is drawn from the sun in both renderers. WebGL redraws the map when the sun or the casters change. The edges are hard.
 
 `sceneFaces` (`view3d/scene-faces.ts`) gives floors, the walls not hidden, decks, guards and pieces, then the roof when shown (its roof windows with it, [roofs.md](roofs.md#the-roof-in-3d)) and the trailer. The ground is drawn apart, first.
 
@@ -102,16 +111,18 @@ A deck is its slab ([heights-decks.md](heights-decks.md)) extruded with its hole
 
 ## look in 3D
 
-`look` with `view: "3d"` ([mcp.md](mcp.md)) takes `yaw`, `tilt`, `layout`, `roof`, `centre`, `zoom` and `lofts`, the panel's view by default; the same values give the panel's camera. `lookScene3d` (`view3d/look3d.ts`) returns faces, bounds, the view and colours, never pixels, and refuses a tilt outside 17.5 to 90, a centre outside the house, a zoom under 1 or past the stop (naming the closest), a drawing without walls and an unknown layout. It always shows finishes, selects nothing and has no flip. The MCP draws it with `raster3d` at 1100 px square through the panel's uniform. The caption names the layout, the angles, the centre and zoom when set, what the cutaway, Roof or Lofts switch shows, and any surroundings as not part of the drawing.
+`look` with `view: "3d"` ([mcp.md](mcp.md)) takes `yaw`, `tilt`, `layout`, `roof`, `centre`, `zoom`, `lofts`, `shadows`, `roofShadows`, `sunDirection` and `sunHeight`, the panel's view by default; the same values give the panel's camera and lighting. `lookScene3d` (`view3d/look3d.ts`) returns faces, bounds, the view and colours, never pixels, and refuses a tilt outside 17.5 to 90, a centre outside the house, a zoom under 1 or past the stop (naming the closest), a drawing without walls and an unknown layout. It always shows finishes, selects nothing and has no flip. The MCP draws it with `raster3d` at 1100 px square through the panel's uniform. The caption names the layout, the angles, the centre and zoom when set, what the cutaway, Roof or Lofts switch shows, and any surroundings as not part of the drawing.
 
 ## Testing
 
-Two renderers draw one picture: the panel's WebGL picture of the sample studio agrees with `look`'s PNG on 97 % of pixels within 8 per channel (96.5 % zoomed in). Frozen pictures stay orthographic. On the samples, every drawn point lies 0.30 m or more before the eye at the stop (`camera-clearance.test.ts`).
+Two renderers draw one picture, shadows and glass included: the panel's WebGL picture of the sample studio agrees with `look`'s PNG on 97 % of pixels within 8 per channel (96.5 % zoomed in). Sections and the PDF draw no sun and no see-through glass; they are unchanged. Frozen pictures stay orthographic. On the samples, every drawn point lies 0.30 m or more before the eye at the stop (`camera-clearance.test.ts`).
 
 ## Limits
 
 - The eye stays outside, 17.5° or more down (no undersides drawn); no vertical pan or keyboard zoom.
-- No lights or shadows beyond flat shading; nothing see-through.
+- The sun is set by angle. There is no solar position by date or time, light from lamps, soft shadow edge or light tinted by glass. Sheer curtains and a shower screen are opaque.
+- A face is glass by its colour: a colour typed as exactly the glass colour (`#a9cdea`) turns see-through.
+- A face's own line in exactly the edge colour (`#6f6d68`) never shades: the seam pass keeps a wall's outline as such lines, so a joint typed in that colour stays lit in a shadow.
 - No selecting or editing in 3D.
 - The frame reads only walls and ceilings, never door leaves or the roof's overhang: a wide door leaf swinging outward from a very small room can run off the picture.
 - A leaf has one pose ([openings-drawn.md](openings-drawn.md)). No piece's parts read another's.
@@ -122,4 +133,4 @@ Two renderers draw one picture: the panel's WebGL picture of the sample studio a
 
 ## At levels
 
-The 3D view has no viewed level and no cut: changing the viewed level never changes it, and every level draws at once ([levels.md](levels.md)), unless the Lofts switch is off: then every level above the floor is hidden with its decks, guards, walls and pieces, and platforms, which are no level, stay. The camera reads no level: the pivot's plane is at half the framed box's height whatever the levels. Walls never draw thin or dashed in 3D. Rooms' floors draw at 0.00. A platform is a solid slab from the floor to its top, its pieces on its top. A loft is a hollow slab with room under it, its pieces on its top, the walls standing on it from its top (`wallRange`) with their openings, and its guards. The cutaway asks the same question of every wall, a loft's included: a room on one side only. Claude's `look` in 3D shows the same, for the layout it names.
+The 3D view has no viewed level and no cut: changing the viewed level never changes it, and every level draws at once ([levels.md](levels.md)), unless the Lofts switch is off: then every level above the floor is hidden with its decks, guards, walls and pieces, and platforms, which are no level, stay. The camera reads no level: the pivot's plane is at half the framed box's height whatever the levels. Walls never draw thin or dashed in 3D. Rooms' floors draw at 0.00. A platform is a solid slab from the floor to its top, its pieces on its top. A loft is a hollow slab with room under it, its pieces on its top, the walls standing on it from its top (`wallRange`) with their openings, and its guards. The cutaway asks the same question of every wall, a loft's included: a room on one side only. Every level casts and receives the sun's shadows at once: a loft shades the room under its south-east edge, and with the Lofts switch off the hidden levels cast nothing. Claude's `look` in 3D shows the same, for the layout it names.

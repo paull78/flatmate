@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { SURROUNDINGS, type Bounds3, type Point3 } from "@fm/editor";
+import { SHADOW, SUN } from "@fm/render";
 import { clickAt, drawRectRoom } from "./support/canvas";
 import { startMcp } from "./support/mcp-stdio";
 import { angles3d, clearColour, drag3d, nearColour, offBy, panelPixels, projector3d, rgbOf } from "./support/probe3d";
@@ -284,15 +285,19 @@ async function panelView(page: Page, below = 0): Promise<{ pixel: (x: number, y:
 }
 
 /**
- * The panel's scans along `dirs` from the plate's centre: each starts 4 px past the house's box (a ray out of a convex
- * shape never comes back in) and stops 2 px inside the picture's square. `worst`: the largest channel step; `fade`: the
+ * The panel's scans along `dirs` from the plate's centre: each starts 4 px past the house's box and its shadow on the
+ * ground (the sun's, shadows.01: the fade is read where only the surroundings draw; a ray out of a convex shape never
+ * comes back in) and stops 2 px inside the picture's square. `worst`: the largest channel step; `fade`: the
  * pixels from the first off the ground to the first on the background, each read within 2 per channel; `unseen`: the
  * rings, of the `rings` with a colour of their own, whose colour no two pixels in a row show within 1 per channel.
  */
 async function scans(page: Page, dirs: readonly (keyof typeof DIRECTIONS)[], { ground, background, below }: Fade): Promise<Scan[]> {
   const { pixel, local, square } = await panelView(page, below);
   const [cx, cy] = local({ x: (ROOM.min.x + ROOM.max.x) / 2, y: (ROOM.min.y + ROOM.max.y) / 2, z: -below });
-  const corners = [ROOM.min.x, ROOM.max.x].flatMap((x) => [ROOM.min.y, ROOM.max.y].flatMap((y) => [-below, ROOM.top].map((z) => local({ x, y, z }))));
+  const box = [ROOM.min.x, ROOM.max.x].flatMap((x) => [ROOM.min.y, ROOM.max.y].flatMap((y) => [-below, ROOM.top].map((z) => ({ x, y, z }))));
+  // Each top corner's shadow on the ground: the corner moved away from the sun down to the ground's level.
+  const shadow = box.map((p) => ({ x: p.x - (SUN.x * (p.z + below)) / SUN.z, y: p.y - (SUN.y * (p.z + below)) / SUN.z, z: -below }));
+  const corners = [...box, ...shadow].map((p) => local(p));
   // Each ring whose colour is neither the ground's nor the background's nor the ring's before it (the fade's ends round
   // to those), by its number from 1.
   const colours = fadeColours(ground, background);
@@ -320,8 +325,11 @@ async function scans(page: Page, dirs: readonly (keyof typeof DIRECTIONS)[], { g
   });
 }
 
-/** The 2 × 2 room in a 2400 × 2000 window, its 3D docked in split and larger, in surroundings `value`, at yaw 270. */
-async function smallRoom(page: Page, value: string): Promise<void> {
+/**
+ * The 2 × 2 room in a 2400 × 2000 window, its 3D docked in split and larger, in surroundings `value`, at `yaw` (270 by
+ * default; 90 from the north puts the house's shadow, cast south-east, behind the house: shadows.01).
+ */
+async function smallRoom(page: Page, value: string, yaw: 270 | 90 = 270): Promise<void> {
   await page.setViewportSize({ width: 2400, height: 2000 });
   await room(page, "split", false, [2, 2]);
   await page.getByTestId("view3d-panel").locator(".frame-title").dblclick();
@@ -330,8 +338,8 @@ async function smallRoom(page: Page, value: string): Promise<void> {
   await menu.focus();
   await menu.selectOption(value);
   await expect(menu).toHaveValue(value);
-  await drag3d(page, -112.5, 0); // from yaw 225
-  await expect.poll(async () => (await angles3d(page)).yaw).toBeCloseTo(270, 1);
+  await drag3d(page, yaw === 270 ? -112.5 : 337.5, 0); // from yaw 225, 2.5 px a degree
+  await expect.poll(async () => (await angles3d(page)).yaw).toBeCloseTo(yaw, 1);
 }
 
 // One test per style and view (sweep AC-09): each reads half the screenshots the two views together did, so a loaded
@@ -341,7 +349,8 @@ for (const { value, ground, background, below, not, notFromAbove } of scanned) {
     if (view === "top" && notFromAbove !== undefined) continue;
   test(`radial scans of the panel's fade on ${value} from the ${view} step no more than the ring step plus 2 per channel and show every ring (AC-10)`, async ({ page }) => {
     test.setTimeout(90_000); // a 2400 × 2000 window's screenshots, read twice, under parallel workers
-    await smallRoom(page, value);
+    // From the side, the fade in front of the house is read from the north, where the house's shadow doesn't fall.
+    await smallRoom(page, value, view === "side" ? 90 : 270);
     const limit = ringStep(ground, background) + 2;
     {
       if (view === "top") await drag3d(page, 0, 300); // tilt 90
@@ -349,7 +358,8 @@ for (const { value, ground, background, below, not, notFromAbove } of scanned) {
       const angles = await angles3d(page);
       // From the side, in perspective, the walls' tops stand nearer the eye and cover the plate's sides: only the fade in
       // front of the house, below it on screen, is there to scan.
-      const dirs = (view === "top" ? (["right", "left", "down", "up"] as const) : (["down"] as const)).filter((d) => d !== not?.dir);
+      // From above at yaw 270 the house's shadow, cast south-east, covers the scans right and down (shadows.01).
+      const dirs = (view === "top" ? (["left", "up"] as const) : (["down"] as const)).filter((d) => d !== not?.dir);
       const read = await scans(page, dirs, { ground, background, below });
       console.log(`\n${value} at ${angles.yaw}° ${angles.tilt}° (limit ${limit}): ${read.map((s) => `${s.dir} ${s.length} px, fade ${s.fade} px, worst ${s.worst} at ${s.at}, ${s.rings - s.unseen.length} of ${s.rings} rings seen (unseen ${s.unseen.join(",")}), ${s.from.join(",")} → ${s.to.join(",")}`).join("; ")}\n`);
       for (const s of read) {
@@ -417,8 +427,13 @@ test("Grid's lines draw in the panel (AC-02)", async ({ page }) => {
   await smallRoom(page, "grid");
   await frames(page); // the frame after the last move is drawn
   const { pixel, local } = await panelView(page);
-  const off = (read: number[]): number => offBy(read, rgbOf(plate));
-  const contrast = off(rgbOf(lines));
+  // The house's shadow may lie over the scan (shadows.01): its ends read the plate, lit or shaded alike, and the
+  // lines darken it by a third of their contrast with the plate as it is lit there.
+  const shaded = rgbOf(plate).map((c) => Math.round(c * SHADOW));
+  const offLit = (read: number[]): number => offBy(read, rgbOf(plate));
+  let base = rgbOf(plate);
+  const off = (read: number[]): number => offBy(read, base);
+  const contrastLit = offLit(rgbOf(lines));
   const z = -0.005; // the plate's 5 mm drop
   // In perspective the walls' tops stand nearer the eye and cover the plate round the 2 × 2 room's sides, from above
   // too: from the south at 35°, the line x = 1 crosses the plate in front of the house, inside its solid part.
@@ -426,8 +441,11 @@ test("Grid's lines draw in the panel (AC-02)", async ({ page }) => {
   for (const [a, b] of across) {
     const [p, q] = [local(a), local(b)];
     const n = Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])));
+    const inShade = offBy(pixel(...p), shaded) < offLit(pixel(...p));
+    base = inShade ? shaded : rgbOf(plate);
+    const contrast = inShade ? Math.round(contrastLit * SHADOW) : contrastLit;
     const darkest = Math.max(...Array.from({ length: n + 1 }, (_, i) => off(pixel(p[0] + ((q[0] - p[0]) * i) / n, p[1] + ((q[1] - p[1]) * i) / n))));
-    const what = `across (${a.x}, ${a.y}) to (${b.x}, ${b.y}), ${n} px`;
+    const what = `across (${a.x}, ${a.y}) to (${b.x}, ${b.y}), ${n} px${inShade ? ", in the house's shadow" : ""}`;
     console.log(`\nGrid's lines ${what}: darkest ${darkest} off the plate, the lines ${contrast}\n`);
     expect(Math.max(off(pixel(...p)), off(pixel(...q))), `${what}: the ends lie on the plate`).toBeLessThanOrEqual(2);
     expect(darkest, `${what}: darkest ${darkest} off the plate, the lines ${contrast}`).toBeGreaterThanOrEqual(contrast / 3);

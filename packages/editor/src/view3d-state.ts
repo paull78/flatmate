@@ -1,5 +1,6 @@
 import { outsideDoors, roofOf, trailerOf, type Document } from "@fm/domain";
 import type { UiAction } from "./ports/events";
+import { DEFAULT_LIGHTING_3D, mergeLighting3d, type Lighting3d } from "./lighting";
 import { activeStateId, type EditorState } from "./state";
 import { visibleDoc } from "./document/open-document";
 import type { Mods } from "./types";
@@ -11,20 +12,21 @@ import { view3dItems } from "./view3d/items";
 import { withoutLofts } from "./view3d/lofts";
 import { roofFaces } from "./view3d/roof-faces";
 import { structureFaces } from "./view3d/structure-faces";
+import { roofCasterFaces } from "./view3d/shadow-casters";
 import { STYLE_3D } from "./view3d/style";
 import { framedBounds, surroundingsRow } from "./view3d/surroundings";
-import type { Bounds3, Camera3dView, View3d, View3dFrame } from "./view3d/types";
+import type { Bounds3, Camera3dView, Face3d, View3d, View3dFrame } from "./view3d/types";
 
 // The 3D view's per-viewer state (heights.18, .19, real3d.03, camera3d.06): open, its size and its camera's view (yaw,
 // tilt, pivot, zoom, projection); a preference like the active layout, never synced, saved or undone. Its keys and the panel's buttons change it; the render effect carries the picture's
 // input while it is open.
 
 type View3dSize = View3dFrame["size"];
-export type View3dState = Camera3dView & { open: boolean; size: View3dSize; roof: boolean; lofts: boolean };
+export type View3dState = Camera3dView & { open: boolean; size: View3dSize; roof: boolean; lofts: boolean; lighting: Lighting3d };
 
-export const CLOSED_3D: View3dState = { open: false, size: "corner", ...DEFAULT_VIEW, roof: false, lofts: true };
+export const CLOSED_3D: View3dState = { open: false, size: "corner", ...DEFAULT_VIEW, roof: false, lofts: true, lighting: DEFAULT_LIGHTING_3D };
 
-type View3dUi = Extract<UiAction, { type: "toggle3d" | "set3dSize" | "turn3d" | "orbit3d" | "zoom3d" | "pan3d" | "reset3d" | "toggleRoof3d" | "toggleLofts3d" }>;
+type View3dUi = Extract<UiAction, { type: "toggle3d" | "set3dLighting" | "set3dSize" | "turn3d" | "orbit3d" | "zoom3d" | "pan3d" | "reset3d" | "toggleRoof3d" | "toggleLofts3d" }>;
 
 /**
  * Degrees a pixel of drag turns the view (real3d.04, .26). Right lowers the yaw: the camera circles clockwise, so the
@@ -34,11 +36,14 @@ export const ORBIT_DEG_PER_PX = 0.4;
 
 /** An angle in degrees, 0 to under 360, rounded to a nanodegree so drags summing 0.4° steps read back clean. */
 export const wrapped = (deg: number): number => Math.round((((deg % 360) + 360) % 360) * 1e9) / 1e9 % 360;
+const roofCastersFor = memoLast((doc: Document): Face3d[] => roofCasterFaces(doc, STYLE_3D));
+const NO_ROOF_CASTERS: readonly Face3d[] = [];
 
 export function onView3dUi(state: EditorState, action: View3dUi): EditorState {
   const v = state.view3d;
   switch (action.type) {
     case "toggle3d": return { ...state, view3d: { ...v, open: !v.open } };
+    case "set3dLighting": return { ...state, view3d: { ...v, lighting: mergeLighting3d(v.lighting, action.lighting) } };
     case "set3dSize": return { ...state, view3d: { ...v, open: true, size: action.size } };
     case "turn3d": return { ...state, view3d: { ...v, yaw: wrapped(v.yaw + 90 * action.by) } }; // a quarter turn from wherever it is
     case "orbit3d": {
@@ -90,7 +95,7 @@ export function view3dFrame(state: EditorState): View3dFrame | null {
   // The walls the eye sees from outside, by the camera the frame draws with (camera3d.10, step 05).
   const hidden = v.roof ? "" : idsKey([...hiddenWalls(doc, camera3d(bounds, v))]);
   const scene = sceneFor(doc, layout, f?.from ?? null, f?.to ?? null, f?.t ?? 0, idsKey(selected), hidden, state.finishesOn, true, roof, v.lofts);
-  return scene === null ? null : frameFor(scene, v.yaw, v.tilt, v.pivot?.x ?? null, v.pivot?.y ?? null, v.zoom, v.projection, v.size);
+  return scene === null ? null : frameFor(scene, v.yaw, v.tilt, v.pivot?.x ?? null, v.pivot?.y ?? null, v.zoom, v.projection, v.size, v.lighting, v.lighting.roofShadows ? roofCastersFor(doc) : NO_ROOF_CASTERS);
 }
 
 /**
@@ -143,7 +148,7 @@ const sceneFor = memoLast(
 
 /** The frame by value: the scene, the camera's view and the size, the same object while none changes. */
 const frameFor = memoLast(
-  (scene: View3d, yaw: number, tilt: number, pivotX: number | null, pivotY: number | null, zoom: number, projection: Camera3dView["projection"], size: View3dSize): View3dFrame => ({
-    scene, view: { yaw, tilt, pivot: pivotX === null || pivotY === null ? null : { x: pivotX, y: pivotY }, zoom, projection }, size,
+  (scene: View3d, yaw: number, tilt: number, pivotX: number | null, pivotY: number | null, zoom: number, projection: Camera3dView["projection"], size: View3dSize, lighting?: Lighting3d, roofCasters?: readonly Face3d[]): View3dFrame => ({
+    scene, view: { yaw, tilt, pivot: pivotX === null || pivotY === null ? null : { x: pivotX, y: pivotY }, zoom, projection }, size, ...(lighting ? { lighting } : {}), ...(roofCasters ? { roofCasters } : {}),
   }),
 );

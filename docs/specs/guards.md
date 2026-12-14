@@ -143,7 +143,7 @@ People and Claude name a side by where it faces on the plan at the deck's curren
 
 ## In 3D and in sections
 
-- **A guard** (`guardBoxes` in `packages/editor/src/view3d/guard-faces.ts`): a top rail on posts, in the `metal` slot. Glass is an opaque pane in the windows' glass colour under the top rail, with no posts. With less than 0.04 m under the ceiling there is only as much rail as fits.
+- **A guard** (`guardBoxes` in `packages/editor/src/view3d/guard-faces.ts`): a top rail on posts, in the `metal` slot. Glass is a see-through pane in the windows' glass colour under the top rail, with no posts ([view3d.md](view3d.md)). With less than 0.04 m under the ceiling there is only as much rail as fits.
 - **A flight's rails** (`handrail-faces.ts`): a rail sloped with the pitch line on a post at each end of the stretch, in the stair's colours. Glass is a pane from the pitch line up to under the rail, with no posts.
 - **A spiral's rails** (`spiral.ts`): the landing's rail drawn as a guard, and the balustrade on a post at each tread and each end. Glass has panes from the treads' line and no posts.
 - **Sections** ([sections.md](sections.md)): a guard past the section's line draws as thin outlines and is never a cut shape. A stair's rails are part of the stair's faces (`stairFaces`), so a section draws them with the stair.
@@ -162,7 +162,6 @@ The tool list and replies are in [mcp.md](mcp.md), the stair tools' other values
 
 - No rail on part of a side, and no piece standing as the guard. Shelves at an edge are drawn by setting that side to None or lower; a None side above 0.76 m still warns.
 - A stair's rail has no height setting, and `add_stair` takes no sides.
-- Glass is opaque in 3D.
 - No check of a piece against a guard or a rail, and no warning for a stair with no handrail.
 - Claude sees no missing guard: `get_drawing` lists no "No guard" warning and `look` draws no warning marks.
 

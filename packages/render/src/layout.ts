@@ -75,10 +75,12 @@ export const CAP_ROUND = 1;
 /** The 3D view's faces and edges (webgpu.09): world x y z | r g b per vertex, read by both 3D shaders (shaders3d.ts). */
 export const LAYOUT3D: Readonly<{ face3d: { strideFloats: number; attributes: readonly Attribute[] } }> = {
   face3d: {
-    strideFloats: 6,
+    strideFloats: 8,
     attributes: [
       { name: "a_pos", location: 0, floats: 3, offset: 0 },
       { name: "a_color", location: 1, floats: 3, offset: 3 },
+      { name: "a_alpha", location: 2, floats: 1, offset: 6 }, // 1, or GLASS_OPACITY on glass (shadows.05)
+      { name: "a_sunlit", location: 3, floats: 1, offset: 7 }, // 1 on an opaque face toward the sun: it can lie in a shadow (shadows.03)
     ],
   },
 };

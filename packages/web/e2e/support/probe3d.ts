@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { camera3d, type Angles3d, type Bounds3, type Camera3dView, type Point3 } from "@fm/editor";
+import { camera3d, STYLE_3D, type Angles3d, type Bounds3, type Camera3dView, type Point3 } from "@fm/editor";
+import { GLASS_OPACITY } from "@fm/render";
 
 // The 3D panel's pixels (07): the WebGL picture fits a centred square of the panel's host, so a world
 // point lands where the editor's own camera puts it, at the view the panel shows (its data-yaw, data-tilt, data-zoom,
@@ -139,3 +140,6 @@ export const ROOM = { min: { x: -0.1, y: -0.1 }, max: { x: 6.1, y: 4.1 }, top: 2
 
 /** "#rrggbb" for an [r, g, b] read. */
 export const hex = (rgb: number[]): string => `#${rgb.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+
+/** The glass's colour over `under`, as the glass pass blends at GLASS_OPACITY (shadows.06): what a pane shows of what lies behind it. */
+export const glassOver = (under: string): string => hex(rgbOf(STYLE_3D.glass).map((g, c) => Math.round(GLASS_OPACITY * g + (1 - GLASS_OPACITY) * (rgbOf(under)[c] ?? 0))));

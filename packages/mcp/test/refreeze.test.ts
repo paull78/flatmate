@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fixturePieceBoxes, index } from "./fixture-pictures";
-import { changedOutsideMask } from "./refreeze";
+import { changedOutsideMask, notShadowed } from "./refreeze";
 
 // The refreeze check (studio.06, .12): a refrozen picture may change only near the faces a step meant to change.
 
@@ -34,6 +34,19 @@ describe("changedOutsideMask", () => {
   it("a change under the tolerance (8 per channel) is ignored", () => {
     expect(changedOutsideMask(grey(), paint(grey(), 7, 4, 192), maskAt(), SIZE)).toEqual([]);
     expect(changedOutsideMask(grey(), paint(grey(), 7, 4, 191), maskAt(), SIZE)).toEqual([{ x: 7, y: 4 }]);
+  });
+});
+
+describe("notShadowed (shadows.08)", () => {
+  it("a pixel darkened by the shadow factor, or by less (a shadow's edge), is explained", () => {
+    expect(notShadowed(grey(), paint(grey(), 4, 4, 160), new Uint8Array(SIZE * SIZE), SIZE, 0.8)).toEqual([]);
+    expect(notShadowed(grey(), paint(grey(), 4, 4, 180), new Uint8Array(SIZE * SIZE), SIZE, 0.8)).toEqual([]);
+  });
+
+  it("a pixel made lighter, or darker than the shadow, is reported, unless it lies in the mask", () => {
+    expect(notShadowed(grey(), paint(grey(), 4, 4, 230), new Uint8Array(SIZE * SIZE), SIZE, 0.8)).toEqual([{ x: 4, y: 4 }]);
+    expect(notShadowed(grey(), paint(grey(), 4, 4, 100), new Uint8Array(SIZE * SIZE), SIZE, 0.8)).toEqual([{ x: 4, y: 4 }]);
+    expect(notShadowed(grey(), paint(grey(), 4, 4, 100), maskAt([4, 4]), SIZE, 0.8)).toEqual([]);
   });
 });
 

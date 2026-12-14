@@ -2,6 +2,13 @@
 
 What changed in each published version, newest first. The versions are 0.x, so the stored format and Claude's tools may still change between them; the changes that break something come first.
 
+## v0.1.8 · 2026-12-14
+
+- Sunlight casts shadows across rooms, furniture, and the ground. Walls hidden by the cutaway still cast shadows, so the light stays steady as you orbit.
+- Glass is see-through in windows, glazed doors, roof windows, and glass guards and handrails.
+- Both changes appear in the 3D panel, on project cards, and in Claude's 3D `look`.
+- Open Lighting in the 3D panel to turn shadows on or off and drag the sun direction and height. The roof can cast shadows while it is hidden. Claude's 3D `look` accepts the same settings.
+
 ## v0.1.7 · 2026-12-11
 
 ### Claude's tools renamed

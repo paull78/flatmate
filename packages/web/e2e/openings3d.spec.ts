@@ -3,7 +3,7 @@ import { STYLE_3D, type Point3 } from "@fm/editor";
 import { clickAt, drawRectRoom } from "./support/canvas";
 import { pickOpeningKind } from "./support/opening-kind";
 import { distance, screenPixel } from "./support/pixels";
-import { screen3d, panel, ROOM } from "./support/probe3d";
+import { glassOver, screen3d, panel, ROOM } from "./support/probe3d";
 import { canvasOf } from "./support/app-driver";
 
 // Doors and windows in 3D (openings3d): frames, leaves and glass in the panel's real pixels, placed through the editor's
@@ -53,11 +53,12 @@ test("a sliding door's leaf is parked beside its doorway, which stays clear", as
   await expectAt(page, { x: 2.4, y: 4, z: 1 }, [STYLE_3D.background], "the background through the clear doorway");
 });
 
-test("a window's pane shows in the 3D glass, inside a frame in joinery's white", async ({ page }) => {
+test("a window's pane is see-through: the outside shows through the glass, inside a frame in joinery's white (AC-04)", async ({ page }) => {
   // A window large enough that the rail's top, room side of the pane (y 3.9 to 4.0), is over 3 px tall on screen: at
   // the default window, in perspective, the far wall draws smaller and the 2 px strip is all outline.
   await page.setViewportSize({ width: 1600, height: 1200 });
   await roomWith(page, "window", 4);
-  await expectAt(page, { x: 4, y: 4, z: 1.5 }, [STYLE_3D.glass], "the pane");
+  // Beyond the north wall lies only the background: the pane shows it under the glass's tint.
+  await expect.poll(() => offBy(page, { x: 4, y: 4, z: 1.5 }, [glassOver(STYLE_3D.background)]), { message: "the background through the pane" }).toBeLessThanOrEqual(2);
   await expectAt(page, { x: 4, y: 3.95, z: 0.96 }, [STYLE_3D.joinery.top], "the frame's bottom rail, from above");
 });

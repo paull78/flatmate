@@ -77,7 +77,7 @@ describe("triangles3d", () => {
     const lines = [{ a: p(0, 0.2), b: p(3, 0.2), color: "#ff0000" }, { a: p(1.2, 0), b: p(1.2, 0.2), color: "#00ff00" }];
     const floor: Face3d = { points: [p(0, 0), p(3, 0), p(3, 2), p(0, 2)], holes: [], color: "#808080", owner: "floor/f1", lines };
     const { edges } = triangles3d([floor], "#000000");
-    const vertex = (v: number) => Array.from(edges.slice(v * VERTEX_FLOATS, (v + 1) * VERTEX_FLOATS)).map((c, i) => (i < 3 ? c : Math.round(c * 255)));
+    const vertex = (v: number) => Array.from(edges.slice(v * VERTEX_FLOATS, v * VERTEX_FLOATS + 6)).map((c, i) => (i < 3 ? c : Math.round(c * 255)));
     expect(edges.length / VERTEX_FLOATS).toBe(2 * (4 + 2));
     for (let v = 4; v < 12; v++) expect(vertex(v).slice(3)).toEqual([0, 0, 0]); // the outline after the lines
     expect([0, 1, 2, 3].map(vertex)).toEqual([
@@ -99,7 +99,7 @@ describe("triangles3d", () => {
     const lines = [{ a: p(-3, 1), b: p(3, 1), color: "#a9c4b4" }];
     const disc: Face3d = { points: [p(0, 0), p(1, 0), p(0, 1)], holes: [], color: "#dbeee3", owner: "ground/plate", outline: false, lines };
     const { edges } = triangles3d([disc], "#000000");
-    const vertex = (v: number) => Array.from(edges.slice(v * VERTEX_FLOATS, (v + 1) * VERTEX_FLOATS)).map((c, i) => (i < 3 ? c : Math.round(c * 255)));
+    const vertex = (v: number) => Array.from(edges.slice(v * VERTEX_FLOATS, v * VERTEX_FLOATS + 6)).map((c, i) => (i < 3 ? c : Math.round(c * 255)));
     expect([0, 1].map(vertex)).toEqual([
       [-3, 1, Math.fround(-0.005), 0xa9, 0xc4, 0xb4], [3, 1, Math.fround(-0.005), 0xa9, 0xc4, 0xb4],
     ]);

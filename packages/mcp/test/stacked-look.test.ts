@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyDocument, rectangleRoom, type Document } from "@fm/domain";
 import { camera3d, lookScene3d, STYLE_3D, type Angles3d, type Point3 } from "@fm/editor";
+import { GLASS_OPACITY } from "@fm/render";
 import { look3dPixels } from "../src/look3d-png";
 import { run } from "./harness";
 
@@ -21,7 +22,6 @@ function stacked(): Document {
 
 const rgb = (hex: string): number[] => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
 const WALLS = Object.values(STYLE_3D.wall).map(rgb);
-const GLASS = rgb(STYLE_3D.glass);
 const dist = (a: readonly number[], b: readonly number[]): number => Math.max(...[0, 1, 2].map((c) => Math.abs((a[c] ?? 0) - (b[c] ?? 0))));
 
 describe("a window stacked over a door in look (AC-10)", () => {
@@ -29,14 +29,18 @@ describe("a window stacked over a door in look (AC-10)", () => {
   const scene = lookScene3d(stacked(), "s0", view);
   if ("refused" in scene) throw new Error(scene.refused);
   const img = look3dPixels(scene);
+  const bare = look3dPixels({ ...scene, faces: scene.faces.filter((f) => f.glass !== true) }); // what lies behind the glass
   const cam = camera3d(scene.bounds, scene.view); // the camera look drew with
   /** The colour at a point of the wall's inside face (y 0.1). */
-  const at = (p: Point3): number[] => {
+  const pick = (picture: { width: number; height: number; pixels: Uint8Array }) => (p: Point3): number[] => {
     const q = cam.project(p);
-    const [px, py] = [Math.floor(((q.x + 1) / 2) * img.width), Math.floor(((1 - q.y) / 2) * img.height)];
-    const i = 4 * (py * img.width + px);
-    return [0, 1, 2].map((c) => img.pixels[i + c] ?? 0);
+    const [px, py] = [Math.floor(((q.x + 1) / 2) * picture.width), Math.floor(((1 - q.y) / 2) * picture.height)];
+    const i = 4 * (py * picture.width + px);
+    return [0, 1, 2].map((c) => picture.pixels[i + c] ?? 0);
   };
+  const at = pick(img);
+  /** Glass at `p`: the glass colour over what lies behind it, at GLASS_OPACITY (shadows.06). */
+  const glassAt = (p: Point3): number[] => rgb(STYLE_3D.glass).map((g, c) => GLASS_OPACITY * g + (1 - GLASS_OPACITY) * (pick(bare)(p)[c] ?? 0));
   const isWall = (c: number[]): boolean => WALLS.some((w) => dist(c, w) <= 12);
 
   it("the strip between the door and the window, and the wall above the window, read wall", () => {
@@ -45,7 +49,7 @@ describe("a window stacked over a door in look (AC-10)", () => {
   });
 
   it("the window's middle reads glass and the door's middle no wall", () => {
-    expect(dist(at({ x: 3.4, y: 0.1, z: 2.65 }), GLASS)).toBeLessThanOrEqual(24);
+    expect(dist(at({ x: 3.4, y: 0.1, z: 2.65 }), glassAt({ x: 3.4, y: 0.1, z: 2.65 }))).toBeLessThanOrEqual(3);
     expect(isWall(at({ x: 3.4, y: 0.1, z: 1.1 }))).toBe(false);
   });
 });

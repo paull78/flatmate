@@ -30,3 +30,20 @@ export function differs(before: Uint8Array, after: Uint8Array, tolerance = 8): b
   for (let i = 0; i < after.length; i += 4) if ([0, 1, 2].some((c) => Math.abs((before[i + c] ?? 0) - (after[i + c] ?? 0)) > tolerance)) return true;
   return false;
 }
+
+/**
+ * The pixels of `after` that a shadow can't explain (shadows.08): outside `mask`, some channel lighter than `before`
+ * or darker than `before` × `factor`, beyond `tolerance`. A shadow's edge, partly shaded, lies between the two.
+ */
+export function notShadowed(before: Uint8Array, after: Uint8Array, mask: Uint8Array, size: number, factor: number, tolerance = 2): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  for (let k = 0; k < size * size; k++) {
+    if (mask[k]) continue;
+    const wrong = [0, 1, 2].some((c) => {
+      const [was, now] = [before[4 * k + c] ?? 0, after[4 * k + c] ?? 0];
+      return now > was + tolerance || now < was * factor - tolerance;
+    });
+    if (wrong) out.push({ x: k % size, y: Math.floor(k / size) });
+  }
+  return out;
+}

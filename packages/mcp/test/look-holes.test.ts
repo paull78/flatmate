@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { anchorAt, emptyDocument, rectangleRoom, type Command, type Document } from "@fm/domain";
 import { camera3d, lookScene3d, shellBounds, STYLE_3D } from "@fm/editor";
 import { look3dPixels } from "../src/look3d-png";
-import { rgb } from "./pictures";
+import { lightAndShade } from "./look3d-kit";
 import { run } from "./harness";
 
 // Look in 3D through a hole (stairwell.09; AC-12): straight down over the cabin, the pixel at the notch's centre at the
@@ -28,14 +28,17 @@ function pixelAt(doc: Document, p: { x: number; y: number; z: number }): [number
   return [pixels[i] ?? 0, pixels[i + 1] ?? 0, pixels[i + 2] ?? 0];
 }
 const near = (a: readonly number[], b: readonly number[]): boolean => a.every((v, k) => Math.abs(v - (b[k] ?? 0)) <= 8);
-const oak = Object.values(STYLE_3D.deck).map(rgb);
+const rgbOf = (c: number): number[] => [(c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff];
+/** Each shade's colours in the sun and in the sun's shadow (shadows.03). */
+const inLight = (shades: Record<string, string>): number[][] => Object.values(shades).flatMap(lightAndShade).map(rgbOf);
+const oak = inLight(STYLE_3D.deck);
 
 describe("look in 3D through the notch (AC-12)", () => {
   it("the notch shows the ladder, not the loft; the slab beside it shows the loft", () => {
     const doc = run(cabin(), ladder);
     const inHole = pixelAt(doc, { x: 1.9, y: 2.6, z: 2.15 });
     expect(oak.some((c) => near(inHole, c)), String(inHole)).toBe(false);
-    expect(Object.values(STYLE_3D.stair).map(rgb).some((c) => near(inHole, c)), String(inHole)).toBe(true);
+    expect(inLight(STYLE_3D.stair).some((c) => near(inHole, c)), String(inHole)).toBe(true);
     expect(oak.some((c) => near(pixelAt(doc, { x: 0.8, y: 1.5, z: 2.15 }), c))).toBe(true);
   });
 });

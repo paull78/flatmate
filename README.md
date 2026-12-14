@@ -2,7 +2,7 @@
 
 Draw a home as a 2D plan and see it in 3D. A home planner for tiny houses, flats and small homes, in the browser.
 
-The website, with the sample houses, videos and PDFs: [flatmate.ottana.net](https://flatmate.ottana.net).
+See the [sample houses](https://flatmate.ottana.net/#houses) or [watch the app tour](https://flatmate.ottana.net/media/app-tour.mp4).
 
 ![Flatmate with the 20 ft studio open: the plan above, the same house in 3D below](docs/images/app.webp)
 
@@ -24,6 +24,10 @@ You draw walls, rooms, doors and windows, furniture, lofts, stairs and the roof 
 
 - **Heights and roofs.** Lofts and platforms, half walls, a flat, shed or gable roof, hipped or reaching down to the floor as in an A-frame, with roof windows, dormers and its rafters and beams on show. A desk fits under a loft bed, a bed that would hit the ceiling is refused, and a stair can come up through the floor from below.
 - **Finishes.** Colours, wood, tiles and brick on each side of a wall, floor finishes, and the roof's covering.
+- **Sun and shadows.** Drag the sun's direction and height in 3D. A hidden roof can still shade the room, and window glass is see-through.
+
+  ![The Lighting controls in the 3D view, with the roof hidden and its shadows visible](docs/images/sun-controls.webp)
+
 - **Tiny houses on wheels.** The trailer, its wheel wells and the steps at the doors.
 - **Trace a plan you already have.** Put a picture of a plan under the drawing, set its scale with two clicks, and draw over it.
 - **Print it.** PDF sheets to scale with a title block, one per layout or section, plus PNG and SVG.

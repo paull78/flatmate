@@ -75,12 +75,16 @@ function caster(faces: readonly Face3d[], cam: Camera3d, cull = true) {
   };
 }
 
-function check(label: string, faces: Face3d[], bounds: Bounds3, angles: Angles3d | Camera3dView, background = STYLE_3D.background): { checked: number; wrong: string[] } {
+function check(label: string, all: Face3d[], bounds: Bounds3, angles: Angles3d | Camera3dView, background = STYLE_3D.background): { checked: number; wrong: string[] } {
+  // Opaque faces only: glass hides nothing behind it, and blends where it lies (shadows.06, raster3d-glass.test).
+  const faces = all.filter((f) => f.glass !== true);
   const cam = camera3d(bounds, angles);
   const view = view3dUniform(bounds, angles);
   const tris = triangles3d(faces, STYLE_3D.edge);
-  const bare = raster3d({ fill: tris.fill, edges: new Float32Array(0) }, view, SIZE, background);
-  const full = raster3d(tris, view, SIZE, background);
+  // Nothing casts: the oracle checks depth, by each face's own colour, not the sun's shadows (shadows.03).
+  const sunless = new Float32Array(0);
+  const bare = raster3d({ fill: tris.fill, edges: new Float32Array(0) }, view, SIZE, background, sunless);
+  const full = raster3d(tris, view, SIZE, background, sunless);
   const cast = caster(faces, cam);
   const toClip = (px: number): number => (px / SIZE) * 2 - 1;
   const colour = (img: { pixels: Uint8Array }, i: number, j: number): string => `#${[0, 1, 2].map((c) => (img.pixels[4 * (j * SIZE + i) + c] ?? 0).toString(16).padStart(2, "0")).join("")}`;
@@ -105,7 +109,7 @@ function check(label: string, faces: Face3d[], bounds: Bounds3, angles: Angles3d
   }
   // Outlines: points along each edge segment; where one lies behind the nearest face, that face must cover the pixel,
   // unless a visible outline crosses it too (a top's edge right over a hidden bottom edge, seen straight down).
-  const stride = 6; // LAYOUT3D.face3d: x, y, z, then the colour
+  const stride = 8; // LAYOUT3D.face3d: x, y, z, the colour, alpha and sunlit
   const segments: [Point3, Point3][] = [];
   for (let k = 0; k + 2 * stride <= tris.edges.length; k += 2 * stride) {
     segments.push([{ x: tris.edges[k] ?? 0, y: tris.edges[k + 1] ?? 0, z: tris.edges[k + 2] ?? 0 }, { x: tris.edges[k + stride] ?? 0, y: tris.edges[k + stride + 1] ?? 0, z: tris.edges[k + stride + 2] ?? 0 }]);

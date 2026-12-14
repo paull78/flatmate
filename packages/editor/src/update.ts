@@ -211,7 +211,7 @@ function onUi(state: EditorState, action: UiAction, host: Host): Step {
     case "importLogo":
     case "removeLogo":
       return onLogoUi(state, action, host);
-    case "toggle3d":
+    case "toggle3d": case "set3dLighting":
     case "set3dSize":
     case "turn3d":
     case "orbit3d":

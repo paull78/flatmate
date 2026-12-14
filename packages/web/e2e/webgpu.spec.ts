@@ -170,7 +170,8 @@ test("the 3D WGSL draws: depths in WebGPU's range, the nearer face, edges in the
     uniform.set([0, 1], at("depth"));
     const ubo = device.createBuffer({ size: uniform.byteLength, usage: 0x40 | 0x8 });
     device.queue.writeBuffer(ubo, 0, uniform);
-    const tri = (cx: number, cy: number, z: number, rgb: number[]): number[] => [cx - 0.15, cy - 0.15, z, ...rgb, cx + 0.15, cy - 0.15, z, ...rgb, cx, cy + 0.15, z, ...rgb];
+    // LAYOUT3D.face3d: position, colour, alpha 1 and sunlit 0 (shadows.06).
+    const tri = (cx: number, cy: number, z: number, rgb: number[]): number[] => [cx - 0.15, cy - 0.15, z, ...rgb, 1, 0, cx + 0.15, cy - 0.15, z, ...rgb, 1, 0, cx, cy + 0.15, z, ...rgb, 1, 0];
     const fill = new Float32Array([
       ...tri(-0.6, 0.5, -0.999, [1, 0, 0]), // near end: visible
       ...tri(0, 0.5, 0.999, [0, 1, 0]), // far end: visible
@@ -178,7 +179,7 @@ test("the 3D WGSL draws: depths in WebGPU's range, the nearer face, edges in the
       ...tri(0, -0.4, 0.3, [1, 1, 0]), // two overlapping: the nearer (−0.3, magenta) wins
       ...tri(0, -0.4, -0.3, [1, 0, 1]),
     ]);
-    const edge = new Float32Array([-0.9, -0.85, 0, 1, 0.5, 0, 0.9, -0.85, 0, 1, 0.5, 0]); // an edge in its vertex colour
+    const edge = new Float32Array([-0.9, -0.85, 0, 1, 0.5, 0, 1, 0, 0.9, -0.85, 0, 1, 0.5, 0, 1, 0]); // an edge in its vertex colour
     const vb = (data: Float32Array) => {
       const b = device.createBuffer({ size: data.byteLength, usage: 0x20 | 0x8 });
       device.queue.writeBuffer(b, 0, data);
@@ -191,7 +192,7 @@ test("the 3D WGSL draws: depths in WebGPU's range, the nearer face, edges in the
       colorAttachments: [{ view: color.createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: "clear", storeOp: "store" }],
       depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" },
     });
-    for (const [p, data, count] of [[fills, fill, fill.length / 6], [lines, edge, 2]] as const) {
+    for (const [p, data, count] of [[fills, fill, fill.length / 8], [lines, edge, 2]] as const) {
       pass.setPipeline(p);
       pass.setBindGroup(0, device.createBindGroup({ layout: p.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ubo } }] }));
       pass.setVertexBuffer(0, vb(data));

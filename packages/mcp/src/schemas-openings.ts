@@ -1,5 +1,5 @@
 import { SHUTTER_BOX, HEAD_CLEAR, defaultOpeningHeights, MAX_DIMENSION_OFFSET, MIN_SECTION_LENGTH, OPENING_KINDS, OPENING_KIND_IDS, type OpeningKind } from "@fm/domain";
-import { DEFAULT_ANGLES, lowestTilt, TILT_MAX } from "@fm/editor";
+import { DEFAULT_ANGLES, lowestTilt, SUN_BEARING_MAX, SUN_BEARING_MIN, SUN_HEIGHT_MAX, SUN_HEIGHT_MIN, TILT_MAX } from "@fm/editor";
 import { z } from "zod";
 import { id, layout, m, MAX_SIZE, name, point } from "./schema-parts";
 
@@ -110,6 +110,10 @@ export const LAYOUT_AND_VIEW_SCHEMAS = {
     centre: point.optional().describe("3D only: the plan point in metres the camera turns round, the picture's centre, at half the house's height, inside the house's box; default the house's centre"),
     zoom: z.number().optional().describe("3D only: how close, the whole house being the least and the default; more comes closer, up to the closest the centre allows (a refusal names it)"),
     lofts: z.boolean().optional().describe("3D only: false hides the lofts and what stands on them, as the 3D view's Lofts switch; default true"),
+    shadows: z.boolean().optional().describe("3D only: whether faces cast shadows; default true"),
+    roofShadows: z.boolean().optional().describe("3D only: let the roof and its framing cast while hidden; default false"),
+    sunDirection: z.number().min(SUN_BEARING_MIN).max(SUN_BEARING_MAX).optional().describe(`3D only: compass bearing, north 0°, east 90°; ${SUN_BEARING_MIN} to ${SUN_BEARING_MAX}°; default 315°`),
+    sunHeight: z.number().min(SUN_HEIGHT_MIN).max(SUN_HEIGHT_MAX).optional().describe(`3D only: degrees above the horizon, ${SUN_HEIGHT_MIN} to ${SUN_HEIGHT_MAX}°; default 55°`),
   },
   scale_underlay: {
     a: point.describe("One end of a printed dimension, in plan metres read off look's rulers; it stays where it is"),

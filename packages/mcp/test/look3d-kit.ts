@@ -1,5 +1,6 @@
 import { execute, SURROUNDINGS_VALUES, unwrap, type Document, type Surroundings } from "@fm/domain";
 import { lookScene3d, type Angles3d, type LookScene3d } from "@fm/editor";
+import { SHADOW } from "@fm/render";
 import { drawing, index } from "./fixture-pictures";
 
 // The studio under each surroundings, and pixel helpers, for the look-in-3D tests split across look3d-*.test.ts so they
@@ -36,6 +37,12 @@ export const cleanFloorPixels = (px: Uint8Array, n: number, floors: ReadonlySet<
   }
   return found;
 };
-export const floorColours = (scene: LookScene3d): Set<number> => new Set(scene.faces.filter((f) => f.owner.startsWith("floor/")).map((f) => parseInt(f.color.slice(1), 16)));
+/** A colour as 0xrrggbb and as it draws in the sun's shadow (shadows.03): a probe for a face takes either. */
+export const lightAndShade = (hex: string): number[] => {
+  const c = parseInt(hex.slice(1), 16);
+  const shade = [16, 8, 0].reduce((n, s) => n | (Math.round(((c >> s) & 0xff) * SHADOW) << s), 0);
+  return [c, shade];
+};
+export const floorColours = (scene: LookScene3d): Set<number> => new Set(scene.faces.filter((f) => f.owner.startsWith("floor/")).flatMap((f) => lightAndShade(f.color)));
 export const YAWS = Array.from({ length: 24 }, (_, i) => 15 * i);
 export const TILTS = Array.from({ length: 17 }, (_, i) => 10 + 5 * i);

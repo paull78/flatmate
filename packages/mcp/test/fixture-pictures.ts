@@ -52,6 +52,6 @@ export function fixturePieceBoxes(p: Picture, kinds: readonly string[]): Face3d[
 }
 
 /** `faces` drawn by raster3d with the camera the picture was frozen with. */
-export function fixturePixels(p: Picture, faces: readonly Face3d[], style: Style3d = STYLE_3D): Raster3d {
-  return rasterFaces(faces, packView3d(p.matrix, p.bounds), style);
+export function fixturePixels(p: Picture, faces: readonly Face3d[], style: Style3d = STYLE_3D, casters?: readonly Face3d[]): Raster3d {
+  return rasterFaces(faces, packView3d(p.matrix, p.bounds), style, casters);
 }

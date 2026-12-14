@@ -25,6 +25,24 @@ function frameOf(s: FakeShell) {
 }
 
 describe("the 3D frame keeps its identity (AC-04)", () => {
+  it("keeps lighting in the memoized frame and across camera actions and closing", () => {
+    const s = open3d();
+    const original = frameOf(s);
+    s.moveTo({ x: 0, y: 2 });
+    expect(frameOf(s)).toBe(original);
+    s.ui({ type: "set3dLighting", lighting: { shadows: false, roofShadows: true, sunDirection: 360, sunHeight: 5 } });
+    const changed = frameOf(s);
+    expect(changed).not.toBe(original);
+    expect(changed.lighting).toEqual({ shadows: false, roofShadows: true, sunDirection: 360, sunHeight: 5 });
+    s.ui({ type: "orbit3d", dx: 4, dy: 2 });
+    s.ui({ type: "reset3d" });
+    s.ui({ type: "toggle3d" });
+    s.ui({ type: "toggle3d" });
+    expect(frameOf(s).lighting).toBe(changed.lighting);
+    s.ui({ type: "set3dLighting", lighting: { sunDirection: 361, sunHeight: 91 } });
+    expect(frameOf(s).lighting).toBe(changed.lighting);
+  });
+
   it("is the same object across a pan and a zoom", () => {
     const s = open3d();
     const before = frameOf(s);

@@ -121,7 +121,7 @@ export type DrawingTools = {
   copyLayout(args: { layout: string; name: string }): Promise<Reply>;
   addDimension(args: { from: Point; to: Point; offset: number }): Promise<Reply>;
   addSection(args: { a: Point; b: Point; side: "left" | "right"; depth?: number | undefined }): Promise<Reply>;
-  look(args: { region?: Region | undefined; view?: "plan" | "3d" | "section" | undefined; yaw?: number | undefined; tilt?: number | undefined; layout?: string | undefined; section?: string | undefined; roof?: boolean | undefined; centre?: { x: number; y: number } | undefined; zoom?: number | undefined; lofts?: boolean | undefined }): Promise<LookReply>;
+  look(args: { region?: Region | undefined; view?: "plan" | "3d" | "section" | undefined; yaw?: number | undefined; tilt?: number | undefined; layout?: string | undefined; section?: string | undefined; roof?: boolean | undefined; centre?: { x: number; y: number } | undefined; zoom?: number | undefined; lofts?: boolean | undefined; shadows?: boolean | undefined; roofShadows?: boolean | undefined; sunDirection?: number | undefined; sunHeight?: number | undefined }): Promise<LookReply>;
   scaleUnderlay(args: { a: Point; b: Point; distance: number }): Promise<Reply>;
   addSheet(args: SheetArgs & { kind: SheetKind; title: string; after?: string | undefined }): Promise<Reply>;
   setSheet(args: SheetArgs & { sheet: string }): Promise<Reply>;

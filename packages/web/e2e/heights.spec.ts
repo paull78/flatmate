@@ -3,7 +3,8 @@ import { COLORS, STYLE_3D, type Point3 } from "@fm/editor";
 import { clickAt, drawRectRoom, type WorldPoint } from "./support/canvas";
 import { openProject, canvasOf } from "./support/app-driver";
 import { distance, expectPixel, screenPixel } from "./support/pixels";
-import { meanY3d, panelPixels, screen3d, panel, ROOM } from "./support/probe3d";
+import { glassOver, hex, meanY3d, panelPixels, rgbOf, screen3d, panel, ROOM } from "./support/probe3d";
+import { SHADOW } from "@fm/render";
 import { deleteProjects } from "./support/stored";
 import { SERVER } from "./support/server";
 import { expectNoToast } from "./support/toasts";
@@ -183,14 +184,16 @@ test.describe("the 3D view on WebGL2 (heights.34)", () => {
     await studio(page);
     await expect3d(page, { x: 1.5, y: 2, z: 2.5 }, COLORS.objectSelected, "the bed's top, turn 0");
     await expect3d(page, { x: 3, y: 4, z: 2.5 }, STYLE_3D.wall.top, "the far (north) wall's top, turn 0");
-    // The floor just inside the hidden wall: a drawn wall would stand between it and the eye (in any projection).
-    await expect3d(page, { x: 3, y: 0.4, z: 0 }, STYLE_3D.floor, "floor just inside the hidden south wall, turn 0");
+    // The floor just inside the hidden wall: a drawn wall would stand between it and the eye (in any projection). At x 5,
+    // clear of the raised bed's shadow, which the north-west sun casts south-east of it (shadows.01).
+    await expect3d(page, { x: 5, y: 0.4, z: 0 }, STYLE_3D.floor, "floor just inside the hidden south wall, turn 0");
     await page.keyboard.press("]");
     await page.keyboard.press("]");
     await expect(panel(page)).toHaveAttribute("data-yaw", "45");
     await expect3d(page, { x: 1.5, y: 2, z: 2.5 }, COLORS.objectSelected, "the bed's top, turn 2");
     await expect3d(page, { x: 3, y: 0, z: 2.5 }, STYLE_3D.wall.top, "the far (south) wall's top, turn 2");
-    await expect3d(page, { x: 3, y: 3.6, z: 0 }, STYLE_3D.floor, "floor just inside the hidden north wall, turn 2");
+    // The hidden north wall still casts (shadows.20): the floor just inside it lies in its shade.
+    await expect3d(page, { x: 3, y: 3.6, z: 0 }, hex(rgbOf(STYLE_3D.floor).map((c) => Math.round(c * SHADOW))), "floor just inside the hidden north wall, in its shade, turn 2");
   });
 
   test("WEBGL_lose_context leaves a note in the panel; the plan keeps editing (real3d AC-13)", async ({ page }) => {
@@ -221,7 +224,7 @@ test.describe("the 3D view on WebGL2 (heights.34)", () => {
       await page.keyboard.press("3");
       await page.keyboard.press("Shift+Digit3");
       await expect(panel(page)).toHaveAttribute("data-size", "split");
-      await expect3d(page, { x: 4, y: 4, z: 1.5 }, STYLE_3D.glass, "the window's pane");
+      await expect3d(page, { x: 4, y: 4, z: 1.5 }, glassOver(STYLE_3D.background), "the background through the window's pane (AC-04)");
       await expect3d(page, { x: 1, y: 4, z: 1.5 }, STYLE_3D.wall.shaded, "the far wall beside the door (its room face looks south, away from the light)");
       await page.keyboard.press("]"); // from the south-west the door's open leaf stands in front of its doorway (openings3d.09)
       await expect3d(page, { x: 2.5, y: 4, z: 1 }, STYLE_3D.background, "the background through the door");

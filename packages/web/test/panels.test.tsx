@@ -252,7 +252,7 @@ describe("the 3D panel's surroundings menu (surroundings.15, AC-06)", () => {
   });
 
   it("the 3D panel's header shows the Roof switch, pressed when on (roofs.13), named Outside under a flat ceiling", () => {
-    const base = { open: true, size: "corner" as const, yaw: 225, tilt: 35, pivot: null, zoom: 1, projection: "perspective" as const, lofts: null, layout: "Layout", surroundings: { value: "", options, canEdit: true } };
+    const base = { open: true, size: "corner" as const, yaw: 225, tilt: 35, pivot: null, zoom: 1, projection: "perspective" as const, lighting: { shadows: true, roofShadows: false, sunDirection: 315, sunHeight: 55 }, lofts: null, layout: "Layout", surroundings: { value: "", options, canEdit: true } };
     const panel = (roof: boolean | null, outside = false) => renderToStaticMarkup(<View3dPanel view3d={{ ...base, roof, outside }} frames={viewFixture().frames} send={send} hostRef={null} onSwap={send} />);
     expect(panel(null)).not.toContain('data-action="roof3d"');
     expect(panel(false)).toMatch(/data-action="roof3d"[^>]*aria-pressed="false"/);
@@ -262,8 +262,14 @@ describe("the 3D panel's surroundings menu (surroundings.15, AC-06)", () => {
     expect(panel(true, true)).toContain("Hide the outside walls");
   });
 
+  it("offers the compact accessible Lighting control in the 3D header", () => {
+    const view3d = { open: true, size: "corner" as const, yaw: 225, tilt: 35, pivot: null, zoom: 1, projection: "perspective" as const, lighting: { shadows: true, roofShadows: false, sunDirection: 315, sunHeight: 55 }, roof: null, lofts: null, outside: false, layout: "Layout", surroundings: { value: "", options, canEdit: true } };
+    const html = renderToStaticMarkup(<View3dPanel view3d={view3d} frames={viewFixture().frames} send={send} hostRef={null} onSwap={send} />);
+    expect(html).toMatch(/data-testid="lighting-button"[^>]*aria-label="Lighting"[^>]*aria-haspopup="true"[^>]*aria-expanded="false"/);
+  });
+
   it("the 3D panel's header passes the view model's canEdit through to the menu", () => {
-    const view3d = { open: true, size: "corner" as const, yaw: 225, tilt: 35, pivot: null, zoom: 1, projection: "perspective" as const, roof: null, lofts: null, outside: false, layout: "Layout", surroundings: { value: "outside", options, canEdit: false } };
+    const view3d = { open: true, size: "corner" as const, yaw: 225, tilt: 35, pivot: null, zoom: 1, projection: "perspective" as const, lighting: { shadows: true, roofShadows: false, sunDirection: 315, sunHeight: 55 }, roof: null, lofts: null, outside: false, layout: "Layout", surroundings: { value: "outside", options, canEdit: false } };
     const panel = (canEdit: boolean) =>
       renderToStaticMarkup(<View3dPanel view3d={{ ...view3d, surroundings: { ...view3d.surroundings, canEdit } }} frames={viewFixture().frames} send={send} hostRef={null} onSwap={send} />);
     const selectTag = (html: string) => /<select[^>]*data-testid="surroundings-menu"[^>]*>/.exec(html)?.[0] ?? "no menu";

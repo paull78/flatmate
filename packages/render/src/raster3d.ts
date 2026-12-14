@@ -1,5 +1,8 @@
 import { colorChannels } from "@fm/editor";
 import { LAYOUT3D } from "./layout";
+import { DEFAULT_SUN, SHADOW, type SunVector } from "./light";
+import { sortGlass } from "./glass-order";
+import { inShadow, shadowMap, sunFrame } from "./shadow-map";
 import { FACE3D_POLYGON_OFFSET } from "./shaders3d";
 import { VIEW3D_UNIFORM, type View3dField } from "./view3d";
 
@@ -18,15 +21,17 @@ const OFFSET_FACTOR = FACE3D_POLYGON_OFFSET.factor;
 
 export type Raster3d = { width: number; height: number; pixels: Uint8Array };
 
-type Vertex = { x: number; y: number; z: number; r: number; g: number; b: number };
-/** A vertex in clip space, before the divide by w. */
-type Clip = { x: number; y: number; z: number; w: number; r: number; g: number; b: number };
+/** A vertex on screen: `iw` is 1/w and `wx`, `wy`, `wz` its world point times `iw`, for perspective-correct interpolation. */
+type Vertex = { x: number; y: number; z: number; r: number; g: number; b: number; alpha: number; sunlit: number; iw: number; wx: number; wy: number; wz: number };
+/** A vertex in clip space, before the divide by w, with its world point. */
+type Clip = { x: number; y: number; z: number; w: number; r: number; g: number; b: number; alpha: number; sunlit: number; wx: number; wy: number; wz: number };
 
 /** Inside the near plane: clip z ≥ −w, as WebGL clips (camera3d.19). */
 const nearSide = (c: Clip): number => c.z + c.w;
 const between = (a: Clip, b: Clip): Clip => {
   const t = nearSide(a) / (nearSide(a) - nearSide(b));
-  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t, w: a.w + (b.w - a.w) * t, r: a.r, g: a.g, b: a.b };
+  const at = (u: number, v: number): number => u + (v - u) * t;
+  return { x: at(a.x, b.x), y: at(a.y, b.y), z: at(a.z, b.z), w: at(a.w, b.w), r: a.r, g: a.g, b: a.b, alpha: a.alpha, sunlit: a.sunlit, wx: at(a.wx, b.wx), wy: at(a.wy, b.wy), wz: at(a.wz, b.wz) };
 };
 
 /** A polygon cut by the near plane (Sutherland–Hodgman, one plane), its order kept; empty when wholly behind it. */
@@ -39,7 +44,7 @@ function clipNear(points: readonly Clip[]): Clip[] {
     if (ina) out.push(a);
     if (ina !== inb) out.push(between(a, b));
   });
-  return out.map((p) => ({ ...p, r: points[0]?.r ?? p.r, g: points[0]?.g ?? p.g, b: points[0]?.b ?? p.b })); // a face's one colour
+  return out.map((p) => ({ ...p, r: points[0]?.r ?? p.r, g: points[0]?.g ?? p.g, b: points[0]?.b ?? p.b, alpha: points[0]?.alpha ?? p.alpha, sunlit: points[0]?.sunlit ?? p.sunlit })); // a face's one colour
 }
 
 /** A segment cut by the near plane; empty when wholly behind it. */
@@ -53,9 +58,10 @@ function clipNearLine([a, b]: readonly Clip[]): Clip[] {
 
 /**
  * The picture of `fill` and `edges` (LAYOUT3D.face3d vertices) through `view` (packView3d) as `size` × `size` RGBA
- * pixels, rows from the top, on `background`.
+ * pixels, rows from the top, on `background`. A sunlit sample (shadows.03) that `casters` (the fills by default: the
+ * ground is none) hide from the sun draws its colour × SHADOW.
  */
-export function raster3d(geometry: { fill: Float32Array; edges: Float32Array }, view: Float32Array, size: number, background: string): Raster3d {
+export function raster3d(geometry: { fill: Float32Array; glass?: Float32Array; edges: Float32Array }, view: Float32Array, size: number, background: string, casters: Float32Array = geometry.fill, sun: SunVector = DEFAULT_SUN): Raster3d {
   const n = size * SS;
   const field = (name: View3dField["name"]): Float32Array => {
     const f = VIEW3D_UNIFORM.find((u) => u.name === name);
@@ -69,41 +75,57 @@ export function raster3d(geometry: { fill: Float32Array; edges: Float32Array }, 
   // As FACE3D_VS: clip x, y from rows 0 and 1, clip z = (row 2 − centre) / half range, w from row 3.
   const clip = (a: Float32Array, i: number): Clip => ({
     x: dot(row0, a, i), y: dot(row1, a, i), z: (dot(row2, a, i) - (depth[0] ?? 0)) / (depth[1] ?? 1), w: perspective ? dot(row3, a, i) : 1,
-    r: a[i + 3] ?? 0, g: a[i + 4] ?? 0, b: a[i + 5] ?? 0,
+    r: a[i + 3] ?? 0, g: a[i + 4] ?? 0, b: a[i + 5] ?? 0, alpha: a[i + 6] ?? 1, sunlit: a[i + 7] ?? 0, wx: a[i] ?? 0, wy: a[i + 1] ?? 0, wz: a[i + 2] ?? 0,
   });
   // Then the divide and the viewport, y down.
-  const vertex = (c: Clip): Vertex => ({ x: ((c.x / c.w + 1) / 2) * n, y: ((1 - c.y / c.w) / 2) * n, z: 0.5 * (c.z / c.w) + 0.5, r: c.r, g: c.g, b: c.b });
+  const vertex = (c: Clip): Vertex => ({ x: ((c.x / c.w + 1) / 2) * n, y: ((1 - c.y / c.w) / 2) * n, z: 0.5 * (c.z / c.w) + 0.5, r: c.r, g: c.g, b: c.b, alpha: c.alpha, sunlit: c.sunlit, iw: 1 / c.w, wx: c.wx / c.w, wy: c.wy / c.w, wz: c.wz / c.w });
+  // The sun's map, once per picture (shadows.02).
+  const frame = sunFrame(casters, undefined, sun);
+  const map = frame ? shadowMap(casters, frame) : null;
+  const shade = (q: { x: number; y: number; z: number }): number => (frame && map && inShadow(map, frame, q) ? SHADOW : 1);
 
   const zbuf = new Float32Array(n * n).fill(1);
   const [br, bg, bb] = colorChannels(background);
   const color = new Float32Array(n * n * 3);
   for (let i = 0; i < n * n; i++) color.set([br, bg, bb], i * 3);
-  const plot = (x: number, y: number, z: number, v: Vertex): void => {
+  const plot = (x: number, y: number, z: number, v: Vertex, world?: () => { x: number; y: number; z: number }): void => {
     if (x < 0 || y < 0 || x >= n || y >= n) return;
     const k = y * n + x;
     if (z > (zbuf[k] ?? 1)) return; // LEQUAL
     zbuf[k] = z;
-    color[k * 3] = v.r;
-    color[k * 3 + 1] = v.g;
-    color[k * 3 + 2] = v.b;
+    const s = world ? shade(world()) : 1; // only a sunlit sample asks
+    color[k * 3] = v.r * s;
+    color[k * 3 + 1] = v.g * s;
+    color[k * 3 + 2] = v.b * s;
+  };
+  // Glass (shadows.06): depth tested, never written, blended over what is there.
+  const blend = (x: number, y: number, z: number, v: Vertex): void => {
+    if (x < 0 || y < 0 || x >= n || y >= n) return;
+    const k = y * n + x;
+    if (z > (zbuf[k] ?? 1)) return;
+    for (const [c, value] of [v.r, v.g, v.b].entries()) color[k * 3 + c] = v.alpha * value + (1 - v.alpha) * (color[k * 3 + c] ?? 0);
   };
 
-  for (let t = 0; t + 3 * STRIDE <= geometry.fill.length; t += 3 * STRIDE) {
-    const corners = [clip(geometry.fill, t), clip(geometry.fill, t + STRIDE), clip(geometry.fill, t + 2 * STRIDE)];
-    const kept = perspective ? clipNear(corners) : corners; // a fan, in the triangle's own order
-    const [first] = kept;
-    if (!first) continue;
-    for (let k = 1; k + 1 < kept.length; k++) {
-      const [b, c] = [kept[k], kept[k + 1]];
-      if (b && c) triangle(vertex(first), vertex(b), vertex(c), n, plot);
+  const fills = (data: Float32Array, put: typeof plot): void => {
+    for (let t = 0; t + 3 * STRIDE <= data.length; t += 3 * STRIDE) {
+      const corners = [clip(data, t), clip(data, t + STRIDE), clip(data, t + 2 * STRIDE)];
+      const kept = perspective ? clipNear(corners) : corners; // a fan, in the triangle's own order
+      const [first] = kept;
+      if (!first) continue;
+      for (let k = 1; k + 1 < kept.length; k++) {
+        const [b, c] = [kept[k], kept[k + 1]];
+        if (b && c) triangle(vertex(first), vertex(b), vertex(c), n, put);
+      }
     }
-  }
+  };
+  fills(geometry.fill, plot);
   for (let t = 0; t + 2 * STRIDE <= geometry.edges.length; t += 2 * STRIDE) {
     const ends = [clip(geometry.edges, t), clip(geometry.edges, t + STRIDE)];
     const kept = perspective ? clipNearLine(ends) : ends;
     const [a, b] = kept;
     if (a && b) line(vertex(a), vertex(b), plot);
   }
+  if (geometry.glass && geometry.glass.length > 0) fills(sortGlass(geometry.glass, view), blend); // last, far to near
 
   const pixels = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
@@ -123,7 +145,7 @@ export function raster3d(geometry: { fill: Float32Array; edges: Float32Array }, 
  * One filled triangle if it faces the camera, sample centres inside it with a top-left rule; depth pushed back by the
  * offset. Counter-clockwise in clip space (y up) is clockwise in this y-down raster: a positive area here is a back face.
  */
-function triangle(a: Vertex, b: Vertex, c: Vertex, n: number, plot: (x: number, y: number, z: number, v: Vertex) => void): void {
+function triangle(a: Vertex, b: Vertex, c: Vertex, n: number, plot: (x: number, y: number, z: number, v: Vertex, world?: () => { x: number; y: number; z: number }) => void): void {
   const area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
   if (area >= 0) return; // a back face, or edge on
   const [p, q, r] = [a, c, b];
@@ -150,7 +172,13 @@ function triangle(a: Vertex, b: Vertex, c: Vertex, n: number, plot: (x: number, 
         if (!(w > 0 || (w === 0 && owns[i]))) inside = false;
       });
       if (!inside) continue;
-      plot(x, y, p.z + zx * (cx - p.x) + zy * (cy - p.y) + offset, p);
+      // The world point under the sample, perspective-correct: each corner's weight is the area opposite it.
+      const world = p.sunlit > 0 ? () => {
+        const [l0, l1, l2] = [edgeSide(q, r, cx, cy), edgeSide(r, p, cx, cy), edgeSide(p, q, cx, cy)];
+        const iw = l0 * p.iw + l1 * q.iw + l2 * r.iw;
+        return { x: (l0 * p.wx + l1 * q.wx + l2 * r.wx) / iw, y: (l0 * p.wy + l1 * q.wy + l2 * r.wy) / iw, z: (l0 * p.wz + l1 * q.wz + l2 * r.wz) / iw };
+      } : undefined;
+      plot(x, y, p.z + zx * (cx - p.x) + zy * (cy - p.y) + offset, p, world);
     }
   }
 }
@@ -169,7 +197,7 @@ function edgeSide(u: Vertex, v: Vertex, cx: number, cy: number): number {
 }
 
 /** One line about one output pixel wide (SS samples across), depth interpolated along it. */
-function line(a: Vertex, b: Vertex, plot: (x: number, y: number, z: number, v: Vertex) => void): void {
+function line(a: Vertex, b: Vertex, plot: (x: number, y: number, z: number, v: Vertex, world?: () => { x: number; y: number; z: number }) => void): void {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
@@ -179,9 +207,12 @@ function line(a: Vertex, b: Vertex, plot: (x: number, y: number, z: number, v: V
     const x = a.x + dx * t;
     const y = a.y + dy * t;
     const z = a.z + (b.z - a.z) * t;
+    // A face's own line on a sunlit face asks the sun's map at its world point, perspective-correct (shadows.29).
+    const iw = a.iw + (b.iw - a.iw) * t;
+    const world = a.sunlit > 0 ? () => ({ x: (a.wx + (b.wx - a.wx) * t) / iw, y: (a.wy + (b.wy - a.wy) * t) / iw, z: (a.wz + (b.wz - a.wz) * t) / iw }) : undefined;
     for (let k = 0; k < SS; k++) {
       const o = k - (SS - 1) / 2;
-      plot(Math.floor(x + across.x * o), Math.floor(y + across.y * o), z, a);
+      plot(Math.floor(x + across.x * o), Math.floor(y + across.y * o), z, a, world);
     }
   }
 }

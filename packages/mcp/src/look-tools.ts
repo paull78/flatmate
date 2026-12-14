@@ -1,5 +1,5 @@
 import { orderedStates } from "@fm/domain";
-import { DEFAULT_ANGLES, LOOK_LONG_SIDE, lookPicture, lookScene3d, lookSection, type LookPicture } from "@fm/editor";
+import { DEFAULT_ANGLES, LOOK_LONG_SIDE, SUN_BEARING_MAX, SUN_BEARING_MIN, SUN_HEIGHT_MAX, SUN_HEIGHT_MIN, lookPicture, lookScene3d, lookSection, type LookPicture } from "@fm/editor";
 import { toSvg } from "@fm/export";
 import { look3dPng } from "./look3d-png";
 import { svgToPng } from "./rasterise";
@@ -32,13 +32,16 @@ function rendered(picture: LookPicture | { refused: string }): LookReply {
 
 export function lookTools({ session, edit }: ToolKit): LookTools {
   return {
-    async look({ region, view = "plan", yaw, tilt, layout: state, section, roof, centre, zoom, lofts }) {
+    async look({ region, view = "plan", yaw, tilt, layout: state, section, roof, centre, zoom, lofts, shadows, roofShadows, sunDirection, sunHeight }) {
       const doc = session.drawing();
       if (doc === null) return fail(NO_DRAWING);
       if (view !== "plan" && region) return fail("A region applies to the plan view only");
       if (view === "plan" && (yaw !== undefined || tilt !== undefined)) return fail("A yaw and a tilt apply to the 3D view only");
       if (view !== "3d" && roof !== undefined) return fail("A roof applies to the 3D view only");
       if (view !== "3d" && (centre !== undefined || zoom !== undefined || lofts !== undefined)) return fail("A centre, a zoom and lofts apply to the 3D view only");
+      if (view !== "3d" && (shadows !== undefined || roofShadows !== undefined || sunDirection !== undefined || sunHeight !== undefined)) return fail("Lighting settings apply to the 3D view only");
+      if (sunDirection !== undefined && !(sunDirection >= SUN_BEARING_MIN && sunDirection <= SUN_BEARING_MAX)) return fail(`Sun direction is ${SUN_BEARING_MIN} to ${SUN_BEARING_MAX} degrees`);
+      if (sunHeight !== undefined && !(sunHeight >= SUN_HEIGHT_MIN && sunHeight <= SUN_HEIGHT_MAX)) return fail(`Sun height is ${SUN_HEIGHT_MIN} to ${SUN_HEIGHT_MAX} degrees`);
       if (view === "section" && (yaw !== undefined || tilt !== undefined)) return fail("A yaw and a tilt apply to the 3D view only");
       if (view !== "section" && section !== undefined) return fail('A section applies to view "section" only');
       if (region && !(region.min.x < region.max.x && region.min.y < region.max.y)) return fail(FLAT_REGION);
@@ -49,7 +52,7 @@ export function lookTools({ session, edit }: ToolKit): LookTools {
       if (view === "3d") {
         const angles = { yaw: yaw ?? DEFAULT_ANGLES.yaw, tilt: tilt ?? DEFAULT_ANGLES.tilt };
         // The ranges and refusals are the editor's (real3d.23, camera3d.11): the panel's camera from the same values.
-        const scene = lookScene3d(doc, state ?? first, angles, undefined, roof ?? false, "perspective", { centre: centre ?? null, zoom: zoom ?? 1, lofts: lofts ?? true });
+        const scene = lookScene3d(doc, state ?? first, angles, undefined, roof ?? false, "perspective", { centre: centre ?? null, zoom: zoom ?? 1, lofts: lofts ?? true, shadows, roofShadows, sunDirection, sunHeight });
         if ("refused" in scene) return fail(scene.refused);
         return { png: look3dPng(scene), text: scene.caption, isError: false };
       }

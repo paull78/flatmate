@@ -4,8 +4,8 @@ import type { Face3d, Point3, Ring } from "./types";
 
 // The 3D view's one shading rule (heights.06) and the plain extrusion every box and wall body uses.
 
-/** The light, from the north-west, fixed in the world. */
-const LIGHT: Point = { x: -Math.SQRT1_2, y: Math.SQRT1_2 };
+/** The light, from the north-west, fixed in the world: the sun's direction on the plan (shadows.01, `SUN` in @fm/render). */
+export const LIGHT: Point = { x: -Math.SQRT1_2, y: Math.SQRT1_2 };
 
 /** A side's colour: lit when its outward normal `n` looks toward the light. */
 export function sideShade(n: Point, shades: Shades): string {

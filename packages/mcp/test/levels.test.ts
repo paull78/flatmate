@@ -132,7 +132,7 @@ describe("the MCP surface", () => {
     const client = await connect();
     const { tools } = await client.listTools();
     expect(tools).toHaveLength(58);
-    expect(Object.keys(tools.find((t) => t.name === "look")?.inputSchema.properties ?? {})).toEqual(["region", "view", "yaw", "tilt", "layout", "section", "roof", "centre", "zoom", "lofts"]);
+    expect(Object.keys(tools.find((t) => t.name === "look")?.inputSchema.properties ?? {})).toEqual(["region", "view", "yaw", "tilt", "layout", "section", "roof", "centre", "zoom", "lofts", "shadows", "roofShadows", "sunDirection", "sunHeight"]);
   });
 
   it("the instructions explain levels and the floor level's landing rule; no text keeps the old rule (levels.38)", async () => {

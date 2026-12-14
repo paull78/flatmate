@@ -5,7 +5,7 @@ import { LAYOUT3D, packView3d, raster3d, triangles3d } from "@fm/render";
 import { look3dPixels, look3dPng } from "../src/look3d-png";
 import { decodePng } from "./png-decode";
 import { drawing, fixtureFaces, index, yawOf } from "./fixture-pictures";
-import { LOOK_PNG_BUDGET_BYTES, TOLERANCE } from "./look3d-kit";
+import { LOOK_PNG_BUDGET_BYTES, TOLERANCE, lightAndShade } from "./look3d-kit";
 // Look's 3D picture on raster3d (real3d.02, .11, .13): its faces, kinds and culling, timed (AC-12), and within the
 // reply's PNG budget (AC-15); held to the painter's frozen pictures (AC-16) in look3d-frozen-even and -odd.
 
@@ -70,7 +70,7 @@ describe("look in 3D on raster3d", () => {
     }
     const view = packView3d(p.matrix, p.bounds);
     const culled = raster3d(tris, view, 400, STYLE_3D.background).pixels;
-    const twoSided = raster3d({ fill: both, edges: tris.edges }, view, 400, STYLE_3D.background).pixels;
+    const twoSided = raster3d({ fill: both, glass: tris.glass, edges: tris.edges }, view, 400, STYLE_3D.background).pixels;
     let differ = 0;
     for (let i = 0; i < culled.length; i += 4) if ([0, 1, 2].some((c) => Math.abs((culled[i + c] ?? 0) - (twoSided[i + c] ?? 0)) > TOLERANCE)) differ++;
     if (differ / (400 * 400) > 0.002) failures.push(`${p.file}: ${((100 * differ) / (400 * 400)).toFixed(2)} % differ`);
@@ -87,8 +87,8 @@ describe("look in 3D on raster3d", () => {
     const img = look3dPixels(scene);
     const q = camera3d(scene.bounds, scene.view).project({ x: 2.85, y: 1.85, z: 0.45 }); // west of where the new seed's sofa stands
     const i = 4 * (Math.floor(((1 - q.y) / 2) * img.height) * img.width + Math.floor(((q.x + 1) / 2) * img.width));
-    const want = [1, 3, 5].map((k) => parseInt(STYLE_3D.deck.top.slice(k, k + 2), 16));
-    expect([0, 1, 2].map((c) => Math.abs((img.pixels[i + c] ?? 0) - (want[c] ?? 0)))).toSatisfy((d: number[]) => d.every((v) => v <= TOLERANCE));
+    const wants = lightAndShade(STYLE_3D.deck.top).map((c) => [(c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff]); // in the sun or a shadow (shadows.03)
+    expect(wants.some((want) => [0, 1, 2].every((c) => Math.abs((img.pixels[i + c] ?? 0) - (want[c] ?? 0)) <= TOLERANCE))).toBe(true);
   });
 
   it("the studio's PNG is within the reply budget and decodes to raster3d's exact pixels (AC-15)", () => {

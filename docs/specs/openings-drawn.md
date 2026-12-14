@@ -58,7 +58,7 @@ A kind with `dressings` may carry a sheer curtain (`sheer`: "glass" hangs to the
 ## Limits
 
 - A leaf is only drawn. A parked sliding leaf can cover a neighbouring opening or run past its wall's end.
-- Nothing in 3D is see-through: glass is an opaque colour (`glass` in `view3d/style.ts`).
+- Glass is see-through and tinted at one opacity, and casts no shadow ([view3d.md](view3d.md)); a curtain's strips are opaque.
 - No sheer or shutter box on a door or doorway ([openings.md](openings.md#limits)).
 
 ## At levels

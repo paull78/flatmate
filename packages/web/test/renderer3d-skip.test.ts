@@ -4,13 +4,15 @@ import { colorChannels, sceneFaces, STYLE_3D, type Face3d, type View3dFrame } fr
 // The WebGL 3D renderer skips a frame it has drawn (AC-05). The editor keeps a frame's identity while
 // nothing it shows changes, so a pan, a hover or a drag's moves hand the renderer the same object.
 
-const built = vi.hoisted(() => ({ calls: 0, faces: 0 }));
+// While the sun's map is drawn (its framebuffer bound), builds count in `map`, not in the picture's (shadows.02).
+const built = vi.hoisted(() => ({ calls: 0, faces: 0, inMap: false, map: 0 }));
 vi.mock("@fm/editor", async (importOriginal) => {
   const real = await importOriginal<typeof import("@fm/editor")>();
   return {
     ...real,
     sceneFaces: (...args: Parameters<typeof real.sceneFaces>) => {
-      built.calls++;
+      if (built.inMap) built.map++;
+      else built.calls++;
       return real.sceneFaces(...args);
     },
   };
@@ -21,7 +23,7 @@ vi.mock("@fm/render", async (importOriginal) => {
   return {
     ...real,
     triangles3d: (...args: Parameters<typeof real.triangles3d>) => {
-      built.faces += args[0].length;
+      if (!built.inMap) built.faces += args[0].length;
       return real.triangles3d(...args);
     },
   };
@@ -48,9 +50,11 @@ function fakeGl(calls: Map<string, number>, args = new Map<string, unknown[]>(),
   return new Proxy({}, {
     get(_, name: string) {
       return (...given: unknown[]) => {
-        calls.set(name, (calls.get(name) ?? 0) + 1);
+        if (name === "bindFramebuffer") built.inMap = given[1] !== null;
+        const counted = built.inMap && (name === "drawArrays" || name === "bufferData" || name === "clear") ? `map:${name}` : name;
+        calls.set(counted, (calls.get(counted) ?? 0) + 1);
         args.set(name, given);
-        if (name === "drawArrays") drawn.push(given[2]);
+        if (counted === "drawArrays") drawn.push(given[2]);
         return name in answers ? answers[name] : {};
       };
     },
@@ -73,6 +77,8 @@ describe("WebGL 3D skips a same frame", () => {
     resize = null;
     built.calls = 0;
     built.faces = 0;
+    built.inMap = false;
+    built.map = 0;
     const gl = fakeGl(calls, args, drawn);
     canvas = { width: 0, height: 0, clientWidth: 300, clientHeight: 200, getContext: () => gl, addEventListener() {}, removeEventListener() {}, remove() {} };
     vi.stubGlobal("document", { createElement: () => canvas });
@@ -117,6 +123,42 @@ describe("WebGL 3D skips a same frame", () => {
     expect(calls.get("bufferData")).toBe(2); // fills and edges, once
   });
 
+  it("draws the sun's map once while the scene stays, however the view turns (shadows.02, .20)", () => {
+    const r = renderer();
+    const f = frame(0);
+    r.render(f);
+    flush();
+    r.render({ ...f, view: frame(1).view });
+    flush();
+    expect(draws()).toBe(2);
+    expect(calls.get("map:drawArrays")).toBe(1);
+  });
+
+  it("skips all shadow-map draws when shadows are disabled", () => {
+    const r = renderer();
+    r.render({ ...frame(), lighting: { shadows: false, roofShadows: false, sunDirection: 315, sunHeight: 55 } });
+    flush();
+    expect(calls.get("map:drawArrays") ?? 0).toBe(0);
+    expect(calls.get("activeTexture") ?? 0).toBe(0);
+    expect(args.get("uniform1f")?.[1]).toBe(1);
+  });
+
+  it("rebuilds the map and receiver flags when sun angles or explicit roof casters change", () => {
+    const r = renderer();
+    const f = frame();
+    r.render(f);
+    flush();
+    const roof: Face3d[] = [{ points: [{ x: 0, y: 0, z: 2 }, { x: 1, y: 0, z: 2 }, { x: 1, y: 1, z: 2 }], holes: [], color: "#808080", owner: "roof" }];
+    r.render({ ...f, lighting: { shadows: true, roofShadows: true, sunDirection: 90, sunHeight: 35 }, roofCasters: roof });
+    flush();
+    r.render({ ...f, lighting: { shadows: true, roofShadows: true, sunDirection: 180, sunHeight: 70 }, roofCasters: roof });
+    flush();
+    r.render({ ...f, lighting: { shadows: true, roofShadows: true, sunDirection: 180, sunHeight: 70 }, roofCasters: [...roof] });
+    flush();
+    expect(calls.get("map:drawArrays")).toBe(4);
+    expect(built.calls).toBe(3); // roof casters affect the map, not the receiver geometry
+  });
+
   it("rebuilds for a new frame", () => {
     const r = renderer();
     r.render(frame(0));
@@ -136,6 +178,20 @@ describe("WebGL 3D skips a same frame", () => {
     flush();
     expect(draws()).toBe(2);
     expect(built.calls).toBe(1);
+  });
+
+  it("rebuilds ground receiver flags when the sun direction changes", () => {
+    const r = renderer();
+    const f = frame();
+    const ground: Face3d[] = [{ points: [{ x: -1, y: -1, z: 0 }, { x: 5, y: -1, z: 0 }, { x: 5, y: 4, z: 0 }, { x: -1, y: 4, z: 0 }], holes: [], color: "#dddddd", owner: "ground", outline: false }];
+    const scene = { ...f.scene, ground };
+    const houseFaces = sceneFaces(scene).length;
+    r.render({ ...f, scene });
+    flush();
+    const first = built.faces;
+    r.render({ ...f, scene, lighting: { shadows: true, roofShadows: false, sunDirection: 90, sunHeight: 55 } });
+    flush();
+    expect(built.faces - first).toBe(houseFaces + ground.length); // receiver and ground buffers both carry sunlit flags
   });
 
   it("redraws the same frame at a new devicePixelRatio (browser zoom, another screen)", () => {

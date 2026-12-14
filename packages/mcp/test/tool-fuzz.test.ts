@@ -14,7 +14,8 @@ import { mulberry32 } from "./pictures";
 // keeps accepting a plain edit, and a second editor on the same project ends with the same drawing.
 
 const SEED = 20261022;
-const EPISODES = 6;
+// Optional look lighting fields reshape the fixed-seed stream; a seventh episode retains the existing coverage floors.
+const EPISODES = 7;
 /** Calls per episode; each episode starts on a freshly seeded project, since random deletes wear the drawing down. */
 const STEPS = 100;
 /** A call taking longer than this hangs: the session's own timeout (2 s in the harness) answers well before it. */

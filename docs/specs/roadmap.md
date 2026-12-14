@@ -4,7 +4,7 @@ What Flatmate does not do yet and is meant to: one paragraph per feature, with w
 
 ## Next, in this order
 
-The attic features are done and walked through together, Claude's tools reviewed, and v0.1.7 released with the seven sample houses. The entries below keep their order.
+The attic features are done and walked through together, Claude's tools reviewed, and v0.1.7 released with the seven sample houses.
 
 **Pieces outside the walls.** An outdoor AC unit first (on a pad, or on brackets at an elevation), then gas bottles, a water tank and bins, standing against an outer wall's outside face, shared by every layout like an opening and listed under no room. Out: the line between the indoor and outdoor units, outdoor furniture. The fit rule (I10 in `packages/domain/src/queries/fit.ts`) keeps every piece inside one room or one deck; this group needs one exception to it, with a plain reason when the piece isn't against an outside face. Claude: `place_object` and `move_object` take a piece against a wall's outside face, and `get_drawing` lists it under no room.
 
@@ -13,8 +13,6 @@ The attic features are done and walked through together, Claude's tools reviewed
 **Furniture from your own outline.** A "Draw to fit" tile takes a straight, L or U footprint and offers two to four proposals of ordinary pieces that all fit, each with a one-line reason; picking one places them in every layout as one changeset. First wardrobes (modules of 45 to 120 cm, a filler panel up to 0.10 m), then kitchens (sink, hob, dishwasher, fridge and counters by a fixed table of rules). Out: islands, wall cabinets, editing a placed run as a whole. It needs pure generator functions in `@fm/editor`, tested by tables and properties, and two Claude tools to ask for proposals and place one. Claude: a reading tool giving an outline's proposals, and one placing a proposal in every layout, all or none.
 
 **Homes on several floors.** A storey is a level that carries rooms: its own walls, outer walls copied up once and never linked, the floor below as a reference, a height and a traced picture per floor, stairs between floors, stacked 3D, a sheet per floor and Claude on any floor. Built whole or not at all. To settle: how many floors, basements and split levels, and roofs over a stepped house. Levels come only from decks (`levels` in `packages/domain/src/queries/levels.ts`), and the ceiling and the underlay are one row each (`CEILING_ID`, `UNDERLAY_ID` in `packages/domain/src/model.ts`); floors need a level that owns walls and rooms, and a ceiling and a picture per floor. Claude: a floor on every tool that draws or places, `get_drawing` and `look` per floor, a tool adding a storey, and the instructions' Levels paragraph rewritten.
-
-**3D shadows and glass.** Lighting with shadows, and see-through glass for windows, a glass shower screen, a Glass guard and a sheer curtain. Both 3D renderers draw opaque faces with a depth buffer and flat shading; glass needs transparent faces drawn after the opaque ones, far to near, without writing depth.
 
 **An eye-level 3D view.** Standing in a room, the eye placed on the plan. The eye stays outside today (`camera3d.ts`); inside needs clipping near the eye, bottom faces (`prism`, `slabPrism`), head soffits (`wallFaces`), a ceiling and no cutaway. Claude: `look`'s 3D takes an eye on the plan and a direction.
 
@@ -99,6 +97,10 @@ The attic features are done and walked through together, Claude's tools reviewed
 **Better-looking parts.** More parts per kind, tapered cylinders and rounded boxes, the toilet first, each judged against a reference picture. It needs new part shapes in `packages/editor/src/view3d/parts/`.
 
 **More in 3D.** Textures and skies, selecting in 3D, parts that move along a path in a flip (`flipPoses` moves boxes only), palette themes per viewer, and AI renderings from the 3D view (research first).
+
+**More light and glass.** Sheer curtains and a glass shower screen see-through, soft shadow edges, a sun by the time of day or the house's orientation, and lamps that light. Today one sun set by angle casts hard shadows from a 2048² map and glass is one tint ([view3d.md](view3d.md)); sheers need a second opacity, soft edges a filtered lookup, lamps a light per piece.
+
+**A very large drawing's first 3D frame.** On the 50 × 50 test grid (5,100 walls, 2,500 rooms, seeded under `FM_PERF`) the 3D panel's first frame takes 25 to 29 s, against 44 ms when the perf spec last recorded it, and on main the page stops answering until a click times out. Later frames are fast (median 0.1 ms), so the cost is in building the scene, not drawing it. It needs the first frame profiled (`sceneFaces`, `wallSeams`, `triangles3d` and the cutaway on the grid) and a budget for it in the perf spec, which records but never asserts today. Real homes are far smaller, so it waits its turn.
 
 **One clip for walls under the roof.** A wall's top is cut under the ceiling by two paths in 3D, `ceiling-clip.ts` for the roof's planes and `raised-clip.ts` with a dormer's plane over its rectangle, and a section draws its own line of the same ceiling (`section-roof.ts`). One clip that takes the planes and the raised rectangles would serve both views, so a new roof shape (a gable dormer, a roof terrace) is cut once.
 

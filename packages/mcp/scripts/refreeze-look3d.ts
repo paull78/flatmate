@@ -1,9 +1,11 @@
 // Refreezing real3d's AC-16 pictures when a step changes how 3D looks (studio.06, .12). Before the change, `render` a
 // "before" set; after it, `check` that every changed pixel lies within 2 px of the faces the step meant to change (the
 // mask: those faces drawn alone), with diff pictures for the gate; then `write` refreezes only the pictures that changed.
-//   pnpm --filter @fm/mcp refreeze-look3d render <dir>
+//   pnpm --filter @fm/mcp refreeze-look3d render <dir> [--sunless]
 //   pnpm --filter @fm/mcp refreeze-look3d check <dir> --mask decks|caps|openings [--out <diff-dir>]
 //   pnpm --filter @fm/mcp refreeze-look3d check <dir> --mask pieces --kinds shelf,tvUnit [--out <diff-dir>]
+//   pnpm --filter @fm/mcp refreeze-look3d check <dir> --shadow [--mask glass] [--out <diff-dir>]: every changed pixel
+//     darkened by at most SHADOW, or in the mask (shadows.08); <dir> may be the fixtures' own folder, the pictures before
 //   pnpm --filter @fm/mcp refreeze-look3d write <dir>
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,7 +13,8 @@ import { STYLE_3D, type Face3d } from "@fm/editor";
 import { encodePng } from "../src/png";
 import { FIXTURE_DIR, fixtureCapFaces, fixtureFaces, fixtureOpeningFaces, fixturePieceBoxes, fixturePixels, index, type Picture } from "../test/fixture-pictures";
 import { pngPixels } from "../test/pictures";
-import { changedOutsideMask, differs } from "../test/refreeze";
+import { SHADOW } from "@fm/render";
+import { changedOutsideMask, differs, notShadowed } from "../test/refreeze";
 
 const MASK_COLOUR = "#ff00ff";
 
@@ -22,6 +25,8 @@ function maskFaces(kind: string, p: Picture, faces: readonly Face3d[], kinds: re
     case "caps": return fixtureCapFaces(p);
     case "openings": return fixtureOpeningFaces(p);
     case "pieces": return fixturePieceBoxes(p, kinds);
+    case "glass": return faces.filter((f) => f.glass === true);
+    case "none": return [];
     default: throw new Error(`unknown mask "${kind}" (decks, caps, openings, pieces)`);
   }
 }
@@ -36,15 +41,16 @@ switch (mode) {
   case "render": {
     mkdirSync(dir, { recursive: true });
     for (const p of index.pictures) {
-      const img = fixturePixels(p, fixtureFaces(p));
+      const img = fixturePixels(p, fixtureFaces(p), STYLE_3D, rest.includes("--sunless") ? [] : undefined); // --sunless: nothing casts, the pictures before shadows
       writeFileSync(join(dir, p.file), encodePng(img.width, img.height, img.pixels));
     }
     console.log(`rendered ${index.pictures.length} pictures into ${dir}`);
     break;
   }
   case "check": {
-    const kind = option("--mask");
-    if (!kind) throw new Error("check needs --mask");
+    const shadow = rest.includes("--shadow");
+    const kind = option("--mask") ?? (shadow ? "none" : undefined);
+    if (!kind) throw new Error("check needs --mask or --shadow");
     const kinds = option("--kinds")?.split(",") ?? [];
     if (kind === "pieces" && kinds.length === 0) throw new Error("--mask pieces needs --kinds");
     const out = option("--out");
@@ -55,11 +61,11 @@ switch (mode) {
       const img = fixturePixels(p, faces);
       const old = before(dir, p);
       if (!differs(old, img.pixels)) continue;
-      const marked = maskFaces(kind, p, faces, kinds).map((f) => ({ ...f, color: MASK_COLOUR }));
-      const mask = fixturePixels(p, marked, { ...STYLE_3D, edge: MASK_COLOUR }).pixels;
+      const marked = maskFaces(kind, p, faces, kinds).map(({ glass: _, ...f }) => ({ ...f, color: MASK_COLOUR })); // opaque, glass too, so the mask shows
+      const mask = fixturePixels(p, marked, { ...STYLE_3D, edge: MASK_COLOUR }, []).pixels; // nothing casts: the mask in its own colour
       const cells = new Uint8Array(img.width * img.height);
       for (let k = 0; k < cells.length; k++) if (mask[4 * k] === 255 && mask[4 * k + 1] === 0 && mask[4 * k + 2] === 255) cells[k] = 1;
-      const outside = changedOutsideMask(old, img.pixels, cells, img.width);
+      const outside = shadow ? notShadowed(old, img.pixels, cells, img.width, SHADOW) : changedOutsideMask(old, img.pixels, cells, img.width);
       let changed = 0;
       const diff = new Uint8Array(img.pixels);
       for (let k = 0; k < cells.length; k++) {

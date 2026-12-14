@@ -14,13 +14,14 @@ const ICONS = {
   corner: "M3.5 3h9A1.5 1.5 0 0 1 14 4.5v7a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7A1.5 1.5 0 0 1 3.5 3M8.5 8.5H12V11H8.5z",
   roof: "M1.5 8.5 8 3l6.5 5.5M4 7v6h8V7",
   lofts: "M2.5 14V6L8 2.5 13.5 6v8M2.5 9h7v2", // a house in section, a loft's slab across its left half (camera3d.50)
+  sun: "M8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6M8 1.5v1M8 13.5v1M1.5 8h1M13.5 8h1M3.4 3.4l.7.7m7.8 7.8.7.7m0-9.2-.7.7m-7.8 7.8-.7.7",
 } as const;
 
-type FrameButtonProps = { icon: keyof typeof ICONS; title: string; action: string; testId?: string; pressed?: boolean; onClick(): void };
+type FrameButtonProps = { icon: keyof typeof ICONS; title: string; action: string; testId?: string; pressed?: boolean; hasPopup?: boolean; expanded?: boolean; onClick(): void };
 
-export function FrameButton({ icon, title, action, testId, pressed, onClick }: FrameButtonProps) {
+export function FrameButton({ icon, title, action, testId, pressed, hasPopup, expanded, onClick }: FrameButtonProps) {
   return (
-    <button type="button" className="frame-button" data-action={action} data-testid={testId} title={title} aria-label={title} aria-pressed={pressed} onMouseDown={keepFocus} onClick={onClick}>
+    <button type="button" className="frame-button" data-action={action} data-testid={testId} title={title} aria-label={title} aria-pressed={pressed} aria-haspopup={hasPopup ? true : undefined} aria-expanded={expanded} onMouseDown={keepFocus} onClick={onClick}>
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <path d={ICONS[icon]} />
       </svg>
@@ -33,7 +34,7 @@ type FrameHeadProps = { label: string; layout: string; onDoubleClick?: (() => vo
 /** A frame's title bar: its name and layout on the left, its own controls after them. A double-click on the bar itself, not a control, makes it larger. */
 export function FrameHead({ label, layout, onDoubleClick, children }: FrameHeadProps) {
   const onBar = (e: { target: EventTarget }) => {
-    if (e.target instanceof Element && e.target.closest("button, select") === null) onDoubleClick?.();
+    if (e.target instanceof Element && e.target.closest("button, select, input") === null) onDoubleClick?.();
   };
   return (
     <div className="frame-head" onDoubleClick={onBar}>

@@ -17,19 +17,19 @@ const square: Face3d = {
 describe("triangles3d", () => {
   it("writes the edge colour into every edge vertex, the face colour into the fill", () => {
     const { fill, edges } = triangles3d([square], "#123456");
-    expect(FACE3D_VERTEX_FLOATS).toBe(6);
+    expect(FACE3D_VERTEX_FLOATS).toBe(8);
     expect(edges.length / FACE3D_VERTEX_FLOATS).toBe(8); // four edges, two vertices each
-    for (let v = 0; v < edges.length; v += 6) expect([edges[v + 3], edges[v + 4], edges[v + 5]]).toEqual([0x12 / 255, 0x34 / 255, 0x56 / 255].map((c) => Math.fround(c)));
-    for (let v = 0; v < fill.length; v += 6) expect(fill[v + 3]).toBeCloseTo(0x80 / 255, 6);
+    for (let v = 0; v < edges.length; v += 8) expect([edges[v + 3], edges[v + 4], edges[v + 5]]).toEqual([0x12 / 255, 0x34 / 255, 0x56 / 255].map((c) => Math.fround(c)));
+    for (let v = 0; v < fill.length; v += 8) expect(fill[v + 3]).toBeCloseTo(0x80 / 255, 6);
   });
 });
 
-/** `layout(location = N) in vecK name;` in a GLSL vertex shader. */
-const glslInputs = (src: string) => [...src.matchAll(/layout\(location = (\d+)\) in vec(\d) (\w+);/g)].map((m) => ({ location: Number(m[1]), floats: Number(m[2]), name: m[3] }));
-/** The `vs` entry point's `@location(N) name: vecKf` parameters in WGSL. */
+/** `layout(location = N) in vecK name;` (or `float`, one) in a GLSL vertex shader. */
+const glslInputs = (src: string) => [...src.matchAll(/layout\(location = (\d+)\) in (?:vec(\d)|float) (\w+);/g)].map((m) => ({ location: Number(m[1]), floats: Number(m[2] ?? 1), name: m[3] }));
+/** The `vs` entry point's `@location(N) name: vecKf` (or `f32`, one) parameters in WGSL. */
 const wgslInputs = (src: string) => {
   const params = /fn vs\(([\s\S]*?)\)\s*->/.exec(src)?.[1] ?? "";
-  return [...params.matchAll(/@location\((\d+)\) (\w+): vec(\d)f/g)].map((m) => ({ location: Number(m[1]), floats: Number(m[3]), name: m[2] }));
+  return [...params.matchAll(/@location\((\d+)\) (\w+): (?:vec(\d)f|f32)/g)].map((m) => ({ location: Number(m[1]), floats: Number(m[3] ?? 1), name: m[2] }));
 };
 
 describe("the 3D shaders read LAYOUT3D.face3d", () => {
@@ -115,6 +115,6 @@ describe("the 3D uniform and entry points (webgpu.12)", () => {
   });
 
   it("vertexLayout3d is face3d's one buffer", () => {
-    expect(vertexLayout3d()).toEqual({ arrayStride: 24, stepMode: "vertex", attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }, { shaderLocation: 1, offset: 12, format: "float32x3" }] });
+    expect(vertexLayout3d()).toEqual({ arrayStride: 32, stepMode: "vertex", attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }, { shaderLocation: 1, offset: 12, format: "float32x3" }, { shaderLocation: 2, offset: 24, format: "float32" }, { shaderLocation: 3, offset: 28, format: "float32" }] });
   });
 });

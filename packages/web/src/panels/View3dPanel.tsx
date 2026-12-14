@@ -3,6 +3,7 @@ import type { UiAction, ViewModel } from "@fm/editor";
 import { IS_MAC, keyLabel } from "../keys";
 import { FrameButton, FrameHead, FrameSeparator } from "./Frame";
 import { SurroundingsMenu } from "./SurroundingsMenu";
+import { LightingMenu } from "./LightingMenu";
 import { view3dWheel } from "./view3d-wheel";
 
 type Props = { view3d: NonNullable<ViewModel["view3d"]>; frames: ViewModel["frames"]; send(action: UiAction): void; hostRef: Ref<HTMLDivElement>; onSwap(): void };
@@ -89,6 +90,7 @@ export function View3dPanel({ view3d, frames, send, hostRef, onSwap }: Props) {
       {view3d.open ? (
         <FrameHead label="3D" layout={view3d.layout} onDoubleClick={docked ? larger : undefined}>
           <SurroundingsMenu menu={view3d.surroundings} send={send} />
+          <LightingMenu lighting={view3d.lighting} send={send} />
           {view3d.roof === null ? null : (
             <FrameButton
               icon="roof"

@@ -247,6 +247,16 @@ describe("look at a section", () => {
     expect((await tools.look({ layout: day })).isError).toBe(false); // the plan draws a layout's pieces (mcp.03)
   });
 
+  it("lighting arguments apply to 3D only and enforce the shared sun bounds", async () => {
+    const { tools } = await setup();
+    for (const extra of [{ shadows: false }, { roofShadows: true }, { sunDirection: 360 }, { sunHeight: 5 }]) {
+      expect(await tools.look(extra)).toMatchObject({ isError: true, text: "Lighting settings apply to the 3D view only" });
+    }
+    expect(await tools.look({ view: "3d", sunDirection: -1 })).toMatchObject({ isError: true, text: "Sun direction is 0 to 360 degrees" });
+    expect(await tools.look({ view: "3d", sunHeight: 91 })).toMatchObject({ isError: true, text: "Sun height is 5 to 90 degrees" });
+    expect((await tools.look({ view: "3d", sunDirection: 360, sunHeight: 5 })).isError).toBe(false);
+  });
+
   it("the plan view still takes a region, and marks a section", async () => {
     const { tools } = await setup();
     summary(await tools.addSection({ a: A, b: B, side: "left" }));
